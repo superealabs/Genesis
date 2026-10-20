@@ -108,6 +108,8 @@ public class DockerUtils {
         variables.put( "frontendDir", StringUtils.majStart(context.getProjectName())
                 + StringUtils.majStart(context.getWebappFolder()));
         variables.put("hasFrontendEnvironments", !frontendEnvironments.isEmpty());
+        variables.put("frontendHasEnvFile", frontendFramework != null
+                && !"angular".equalsIgnoreCase(frontendFramework.getCoreFramework()));
         variables.put("hasBackendEnvironments", !environments.isEmpty());
         variables.put("backendVolumes", toVolumeMaps(volumes));
         variables.put("frontendVolumes", toVolumeMaps(frontendVolumes));

@@ -9,7 +9,9 @@
           dockerfile: Dockerfile
         container_name: frontend
         ports:
-          - "${frontendPort}:${frontendPort}"{{/if}}
+          - "$[FRONTEND_PORT]:${frontendPort}"{{/if}}
+        {{#if isFrontendDockerized and frontendHasEnvFile}}env_file:
+          - ./${frontendDir}/.env{{/if}}
         {{#if isFrontendDockerized and hasFrontendVolume}}volumes:{{/if}}
           {{#if isFrontendDockerized and frontendNeedVolume}}- ./${frontendDir}:/app
           {{/if}}{{#if isFrontendDockerized}}{{#each frontendVolumes}}
@@ -27,7 +29,9 @@
           dockerfile: Dockerfile
         container_name: backend
         ports:
-          - "${backendPort}:${backendPort}"{{/if}}
+          - "$[BACKEND_PORT]:${backendPort}"{{/if}}
+        {{#if isBackendDockerized}}env_file:
+          - ./${backendDir}/.env{{/if}}
         {{#if isBackendDockerized and backendHasVolume}}volumes:{{/if}}
           {{#if isBackendDockerized and backendNeedVolume}}- ./${backendDir}:/app
           {{/if}}{{#if isBackendDockerized}}{{#each backendVolumes}}
