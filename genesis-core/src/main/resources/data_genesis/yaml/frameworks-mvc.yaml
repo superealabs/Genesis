@@ -108,8 +108,24 @@
         using ${majStart(projectName)}.Services.Implementation;
         using ${majStart(projectName)}.Services.Interface;
         using ${majStart(projectName)}.Utils;
+        using System.IO;
         
         {{#if databaseType = PostgreSQL}}AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);{{newline}}{{else}}{{removeLine}}{{/if}}
+        // .NET does not load .env files automatically during local execution.
+        var localEnvFile = Path.Combine(Directory.GetCurrentDirectory(), ".env");
+        if (File.Exists(localEnvFile))
+        {
+            foreach (var line in File.ReadAllLines(localEnvFile))
+            {
+                var trimmed = line.Trim();
+                if (trimmed.Length == 0 || trimmed.StartsWith("#") || !trimmed.Contains('=')) continue;
+                var separator = trimmed.IndexOf('=');
+                var key = trimmed[..separator].Trim();
+                var value = trimmed[(separator + 1)..].Trim().Trim('"');
+                Environment.SetEnvironmentVariable(key, value);
+            }
+        }
+
         var builder = WebApplication.CreateBuilder(args);
         
         // Add services to the container.
@@ -231,7 +247,7 @@
               Press F5
         
         - Access the Application:
-          Open your browser and navigate to: https://localhost:7273 or http://localhost:${projectPort}
+          Open your browser and navigate to: https://localhost:${projectPort} or http://localhost:${projectPort}
         
         {{#if useAuthCookie}}- Authentication:
           - Login URL: /Auth/Login
@@ -3427,14 +3443,18 @@
       extension: "yml"
       content: |
         spring:
+          config:
+            import: optional:file:.env[.properties]
+          profiles:
+            active: $[SPRING_PROFILES_ACTIVE:local]
           application:
             name: ${toKebabCase(projectName)}
         
         {{#if useDB}}
           datasource:
-            url: ${connectionString}
-            username: ${databaseUsername}
-            password: ${databasePassword}
+            url: $[SPRING_DATASOURCE_URL]
+            username: $[SPRING_DATASOURCE_USERNAME]
+            password: $[SPRING_DATASOURCE_PASSWORD]
           jpa:
             database-platform : org.hibernate.dialect.${skipEscape(databaseType)}Dialect
             hibernate:
@@ -3448,12 +3468,12 @@
             fetch-registry: ${useEurekaServer}
         
         server:
-          port: ${projectPort}
+          port: $[SERVER_PORT:8080]
         
         logging:
           level:
             eureka: ${loggingLevel}
-            root: ${loggingLevel}
+            root: $[LOGGING_LEVEL_ROOT:INFO]
       destinationPath: "${destinationFolder}/${majStart(projectName)}/src/main/resources/"
 
     - fileType: "WebConfig"
@@ -3467,14 +3487,18 @@
         import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
         import org.springframework.web.servlet.config.annotation.CorsRegistry;
         import org.springframework.data.web.config.EnableSpringDataWebSupport;
+        import org.springframework.beans.factory.annotation.Value;
 
         @EnableSpringDataWebSupport(pageSerializationMode = EnableSpringDataWebSupport.PageSerializationMode.VIA_DTO)
         @Configuration
         public class WebConfig implements WebMvcConfigurer {
+            @Value("$[CORS_ALLOWED_ORIGINS:http://localhost:5173]")
+            private String corsAllowedOrigins;
+
             @Override
             public void addCorsMappings(CorsRegistry registry) {
                 registry.addMapping("/**")
-                    .allowedOriginPatterns("*")
+                    .allowedOriginPatterns(corsAllowedOrigins.split(","))
                     .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                     .allowedHeaders("*")
                     .allowCredentials(true)
@@ -5034,6 +5058,7 @@
         # Environment variables
         .env
         .env.*
+        !.env.example
 
         # Coverage
         .coverage
@@ -5083,9 +5108,17 @@
 
         BASE_DIR = Path(__file__).resolve().parent.parent
 
-        SECRET_KEY = os.getenv('SECRET_KEY', 'replace-this-with-your-secret-key')
-        DEBUG = os.getenv('DEBUG', 'True').lower() == 'true'
-        ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',')
+        ENV_FILE = BASE_DIR / '.env'
+        if ENV_FILE.exists():
+            for line in ENV_FILE.read_text().splitlines():
+                line = line.strip()
+                if line and not line.startswith('#') and '=' in line:
+                    key, value = line.split('=', 1)
+                    os.environ.setdefault(key.strip(), value.strip().strip('"'))
+
+        SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'replace-this-with-your-secret-key')
+        DEBUG = os.getenv('DJANGO_DEBUG', 'true').lower() == 'true'
+        ALLOWED_HOSTS = [host for host in os.getenv('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if host]
 
         INSTALLED_APPS = [
             'django.contrib.admin',

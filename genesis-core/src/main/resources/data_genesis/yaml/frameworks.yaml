@@ -209,14 +209,18 @@
         import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
         import org.springframework.web.servlet.config.annotation.CorsRegistry;
         import org.springframework.data.web.config.EnableSpringDataWebSupport;
+        import org.springframework.beans.factory.annotation.Value;
 
         @EnableSpringDataWebSupport(pageSerializationMode = EnableSpringDataWebSupport.PageSerializationMode.VIA_DTO)
         @Configuration
         public class WebConfig implements WebMvcConfigurer {
+            @Value("$[CORS_ALLOWED_ORIGINS:http://localhost:5173]")
+            private String corsAllowedOrigins;
+
             @Override
             public void addCorsMappings(CorsRegistry registry) {
                 registry.addMapping("/**")
-                    .allowedOriginPatterns("*")
+                    .allowedOriginPatterns(corsAllowedOrigins.split(","))
                     .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                     .allowedHeaders("*")
                     .allowCredentials(true)
@@ -1101,13 +1105,17 @@
       extension: "yml"
       content: |
         spring:
+          config:
+            import: optional:file:.env[.properties]
+          profiles:
+            active: $[SPRING_PROFILES_ACTIVE:local]
           application:
             name: ${toKebabCase(projectName)}
         {{#if useDB}}
           datasource:
-            url: ${connectionString}
-            username: ${databaseUsername}
-            password: ${databasePassword}
+            url: $[SPRING_DATASOURCE_URL]
+            username: $[SPRING_DATASOURCE_USERNAME]
+            password: $[SPRING_DATASOURCE_PASSWORD]
           jpa:
             database-platform: ${hibernateDialect}
             hibernate:
@@ -1132,21 +1140,21 @@
               config: classpath:ehcache.xml
         {{/if}}
         server:
-          port: ${projectPort}
+          port: $[SERVER_PORT:8080]
           servlet:
             context-path: /${toKebabCase(projectName)}
         
         # Logs Configuration
         logging:
           level:
-            root: ${loggingLevel}
+            root: $[LOGGING_LEVEL_ROOT:INFO]
             {{#if useDB}}org.hibernate.SQL: ${loggingLevel}{{/if}}
         
         {{#if useEurekaServer}}
         eureka:
           client:
             service-url:
-              defaultZone: ${eurekaServerURL}
+              defaultZone: $[EUREKA_SERVER_URL:http://localhost:8761/eureka/]
           instance:
             prefer-ip-address: true
             ip-address: $[spring.cloud.client.ip-address]
@@ -1184,8 +1192,8 @@
         
         {{#if useSpringSecurityJWT}}
         jwt:
-          secret: $[JWT_SECRET:Bel0Y8TSTrZyicQgAJdcabCbaMQo3s3BkBmP925Wb3g=]
-          expiration: 36000
+          secret: $[JWT_SECRET]
+          expiration: $[JWT_EXPIRATION:36000]
         {{/if}}
 
         app:
@@ -2922,6 +2930,7 @@
         using System.Text;
         {{/if}}
         using System.Net;
+        using System.IO;
         using Microsoft.OpenApi.Models;
         using Microsoft.EntityFrameworkCore;
         using ${majStart(projectName)}.Data;
@@ -2932,6 +2941,21 @@
         using ${majStart(projectName)}.Services.Implementation;
         using ${majStart(projectName)}.Services.Interface;
         
+        // .NET does not load .env files automatically during local execution.
+        var localEnvFile = Path.Combine(Directory.GetCurrentDirectory(), ".env");
+        if (File.Exists(localEnvFile))
+        {
+            foreach (var line in File.ReadAllLines(localEnvFile))
+            {
+                var trimmed = line.Trim();
+                if (trimmed.Length == 0 || trimmed.StartsWith("#") || !trimmed.Contains('=')) continue;
+                var separator = trimmed.IndexOf('=');
+                var key = trimmed[..separator].Trim();
+                var value = trimmed[(separator + 1)..].Trim().Trim('"');
+                Environment.SetEnvironmentVariable(key, value);
+            }
+        }
+
         var builder = WebApplication.CreateBuilder(args);
         
         var pathBase = builder.Configuration.GetValue<string>("PathBase");
@@ -2976,13 +3000,7 @@
             });{{/if}}
         });
         
-        // Configure Kestrel to listen on both the machine's IP address and localhost
-        builder.WebHost.ConfigureKestrel(options =>
-        {
-            {{#if useEurekaServer}}
-            options.Listen(IPAddress.Parse(localIpAddress), ${projectPort});{{/if}}
-            options.Listen(IPAddress.Loopback, ${projectPort});
-        });
+        // Kestrel reads ASPNETCORE_URLS from the environment, including the generated .env file.
         {{#if useEurekaServer}}
         
         // Add Steeltoe Actuators for application monitoring and diagnostics
@@ -3083,7 +3101,10 @@
         {
           options.AddPolicy("AllowFrontend", policy =>
           {
-            policy.AllowAnyOrigin() 
+            var origins = builder.Configuration["CORS_ALLOWED_ORIGINS"]
+                ?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                ?? Array.Empty<string>();
+            policy.WithOrigins(origins)
             .AllowAnyHeader()
             .AllowAnyMethod();
           });
@@ -6593,6 +6614,10 @@
       extension: "yml"
       content: |
         spring:
+          config:
+            import: optional:file:.env[.properties]
+          profiles:
+            active: $[SPRING_PROFILES_ACTIVE:local]
           application:
             name: ${toKebabCase(projectName)}
         
@@ -6602,7 +6627,7 @@
             fetch-registry: ${useEurekaServer}
         {{#if useEurekaServer}}
             service-url:
-              defaultZone: ${eurekaServerURL}
+              defaultZone: $[EUREKA_SERVER_URL:http://localhost:8761/eureka/]
         
           instance:
               prefer-ip-address: true
@@ -6637,7 +6662,7 @@
                 port: $[server.port]
         {{/if}}
         server:
-          port: ${projectPort}
+          port: $[SERVER_PORT:8080]
         
         logging:
           level:
@@ -6909,16 +6934,18 @@
       extension: "yml"
       content: |
         server:
-          port: ${projectPort}
+          port: $[SERVER_PORT:8080]
         {{#if useGatewaySecurity}}
         {{else}}
         security:
           user:
-            username: ${username}
-            password: ${password}
-            role: ${toUpperCase(role)}
+            username: $[GATEWAY_SECURITY_USERNAME:admin]
+            password: $[GATEWAY_SECURITY_PASSWORD]
+            role: $[GATEWAY_SECURITY_ROLE:USER]
         {{/if}}
         spring:
+          config:
+            import: optional:file:.env[.properties]
           main:
             web-application-type: reactive
           application:
@@ -6930,8 +6957,8 @@
               client:
                 registration:
                   google:
-                    client-id: ${client-id}
-                    client-secret: ${client-secret}
+                    client-id: $[OAUTH_GOOGLE_CLIENT_ID]
+                    client-secret: $[OAUTH_GOOGLE_CLIENT_SECRET]
                 provider:
                   google:
                     authorization-uri: "https://accounts.google.com/o/oauth2/v2/auth"
@@ -6954,7 +6981,7 @@
         eureka: 
           client:
             service-url:
-              defaultZone: ${eurekaServerURL}
+              defaultZone: $[EUREKA_SERVER_URL:http://localhost:8761/eureka/]
           instance:
             prefer-ip-address: true
             ip-address: $[spring.cloud.client.ip-address]
@@ -7920,7 +7947,11 @@
                 inject: [ConfigService],
                 useFactory: (config: ConfigService) => ({
                   {{#if databaseType = PostgreSQL}}type: "postgres",{{/if}}{{#if databaseType = Oracle}}type: "oracle",{{/if}}{{#if databaseType = SQL Server}}type: "mssql",{{/if}}{{#if databaseType = MySQL}}type: "mysql",{{/if}}
-                  url: '${connectionString}',
+                  host: config.get<string>('DATABASE_HOST'),
+                  port: Number(config.get<string>('DATABASE_PORT')),
+                  username: config.get<string>('DATABASE_USER'),
+                  password: config.get<string>('DATABASE_PASSWORD'),
+                  database: config.get<string>('DATABASE_NAME'),
                   synchronize: false,
                   logging: false,
                   namingStrategy: new SnakeNamingStrategy(),
@@ -8018,7 +8049,9 @@
           const app = await NestFactory.create(AppModule);
       
           // Enable CORS
-          app.enableCors();
+          const corsOrigins = (process.env.CORS_ALLOWED_ORIGINS || "")
+            .split(",").map(origin => origin.trim()).filter(Boolean);
+          app.enableCors({ origin: corsOrigins, credentials: true });
       
           // Global API prefix
           app.setGlobalPrefix("api");
@@ -8945,6 +8978,7 @@
 
         .env
         .env.*
+        !.env.example
 
         .idea/
         .vscode/
@@ -8985,9 +9019,18 @@
 
         BASE_DIR = Path(__file__).resolve().parent.parent
 
-        SECRET_KEY = 'replace-this-with-your-secret-key'
-        DEBUG = True
-        ALLOWED_HOSTS = []
+        # Django does not load .env files itself. Load the local file without adding a dependency.
+        ENV_FILE = BASE_DIR / '.env'
+        if ENV_FILE.exists():
+            for line in ENV_FILE.read_text().splitlines():
+                line = line.strip()
+                if line and not line.startswith('#') and '=' in line:
+                    key, value = line.split('=', 1)
+                    os.environ.setdefault(key.strip(), value.strip().strip('"'))
+
+        SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'replace-this-with-your-secret-key')
+        DEBUG = os.getenv('DJANGO_DEBUG', 'True').lower() == 'true'
+        ALLOWED_HOSTS = [host for host in os.getenv('DJANGO_ALLOWED_HOSTS', '').split(',') if host]
 
         INSTALLED_APPS = [
             'django.contrib.admin',
@@ -9033,12 +9076,12 @@
 
         DATABASES = {
             'default': {
-                'ENGINE': '${databaseEngine}',
-                'NAME': '${databaseName}',
-                'USER': '${databaseUsername}',
-                'PASSWORD': '${databasePassword}',
-                'HOST': '${databaseHost}',
-                'PORT': '${databasePort}',
+                'ENGINE': os.getenv('DATABASE_ENGINE', 'django.db.backends.sqlite3'),
+                'NAME': os.getenv('DATABASE_NAME', 'db.sqlite3'),
+                'USER': os.getenv('DATABASE_USER', ''),
+                'PASSWORD': os.getenv('DATABASE_PASSWORD', ''),
+                'HOST': os.getenv('DATABASE_HOST', 'localhost'),
+                'PORT': os.getenv('DATABASE_PORT', ''),
             }
         }
 

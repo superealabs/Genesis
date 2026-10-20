@@ -139,12 +139,12 @@
           },
           {{#if useJWT}}
           "Jwt": {
-            "SecretKey": "Bel0Y8TSTrZyicQgAJdcabCbaMQo3s3BkBmP925Wb3g=",
+            "SecretKey": "$[Jwt__SecretKey]",
             "ExpirationMinutes": 30
           },{{/if}}
           "AllowedHosts": "*"{{#if useDB}},
           "ConnectionStrings": {
-            "DefaultConnection": "${connectionString}"
+            "DefaultConnection": "$[ConnectionStrings__DefaultConnection]"
           }{{/if}},
           "PathBase": "/${toKebabCase(projectName)}"{{#if useEurekaServer}},
           "spring": {
@@ -154,7 +154,7 @@
           },
           "eureka": {
             "client": {
-              "serviceUrl": "${eurekaServerURL}",
+              "serviceUrl": "$[EUREKA_SERVER_URL:http://localhost:8761/eureka/]",
               "shouldFetchRegistry": "false",
               "shouldRegisterWithEureka": true,
               "validateCertificates": false
@@ -272,16 +272,16 @@
             "windowsAuthentication": false,
             "anonymousAuthentication": true,
             "iisExpress": {
-              "applicationUrl": "http://localhost:53034",
-              "sslPort": 44349
+              "applicationUrl": "http://localhost:${projectPort}",
+              "sslPort": ${projectPort}
             }
           }{{else}}"$schema": "http://json.schemastore.org/launchsettings.json",
           "iisSettings": {
             "windowsAuthentication": false,
             "anonymousAuthentication": true,
             "iisExpress": {
-              "applicationUrl": "http://localhost:53034/${toKebabCase(projectName)}",
-              "sslPort": 44349
+              "applicationUrl": "http://localhost:${projectPort}/${toKebabCase(projectName)}",
+              "sslPort": ${projectPort}
             }
           }{{/if}},
           "profiles": {
@@ -309,7 +309,7 @@
                 "dotnetRunMessages": true,
                 "launchBrowser": true,
                 "launchUrl": "",
-                "applicationUrl": "https://localhost:7273;http://localhost:${projectPort}",
+                "applicationUrl": "https://localhost:${projectPort};http://localhost:${projectPort}",
                 "environmentVariables": {
                   "ASPNETCORE_ENVIRONMENT": "Development"
                 }
@@ -318,7 +318,7 @@
               "dotnetRunMessages": true,
               "launchBrowser": true,
               "launchUrl": "swagger",
-              "applicationUrl": "https://localhost:7273/${toKebabCase(projectName)};http://localhost:${projectPort}",
+              "applicationUrl": "https://localhost:${projectPort}/${toKebabCase(projectName)};http://localhost:${projectPort}",
               "environmentVariables": {
                 "ASPNETCORE_ENVIRONMENT": "Development"
               }
@@ -437,7 +437,7 @@
       extension: ""
       content: |
         APP_PORT=${projectPort}
-        {{#if useJWT}}JWT_SECRET=ecadf03942ea050f90abc4ce66eadda7b4183e98ac36a518820f78b0b020d02d
+        {{#if useJWT}}JWT_SECRET=change-me-in-local-env
         JWT_EXPIRES_IN=48h
         BCRYPT_SALT_ROUNDS=12{{/if}}
       destinationPath: "${destinationFolder}/${majStart(projectName)}"
@@ -592,6 +592,8 @@
         def main():
             """Run administrative tasks."""
             os.environ.setdefault('DJANGO_SETTINGS_MODULE', '${projectName}.settings')
+            if len(sys.argv) == 2 and sys.argv[1] == 'runserver':
+                sys.argv.append('0.0.0.0:' + os.getenv('PORT', '8000'))
             try:
                 from django.core.management import execute_from_command_line
             except ImportError as exc:

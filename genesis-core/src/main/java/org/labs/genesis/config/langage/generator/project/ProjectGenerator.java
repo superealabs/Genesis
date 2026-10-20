@@ -189,6 +189,42 @@ public class ProjectGenerator {
             content = engine.simpleRenderAlt(content, Map.of("security.user.username:admin", "${security.user.username:admin}"));
             content = engine.simpleRenderAlt(content, Map.of("security.user.password:admin", "${security.user.password:admin}"));
             content = engine.simpleRenderAlt(content, Map.of("security.user.role:admin", "${security.user.role:USER}"));
+            content = engine.simpleRenderAlt(content, Map.ofEntries(
+                    Map.entry("SERVER_PORT", "${SERVER_PORT}"),
+                    Map.entry("APP_PORT", "${APP_PORT}"),
+                    Map.entry("PORT", "${PORT}"),
+                    Map.entry("ASPNETCORE_URLS", "${ASPNETCORE_URLS}"),
+                    Map.entry("SERVER_PORT:8080", "${SERVER_PORT:8080}"),
+                    Map.entry("SPRING_PROFILES_ACTIVE:local", "${SPRING_PROFILES_ACTIVE:local}"),
+                    Map.entry("LOGGING_LEVEL_ROOT:INFO", "${LOGGING_LEVEL_ROOT:INFO}"),
+                    Map.entry("SPRING_DATASOURCE_URL", "${SPRING_DATASOURCE_URL}"),
+                    Map.entry("SPRING_DATASOURCE_USERNAME", "${SPRING_DATASOURCE_USERNAME}"),
+                    Map.entry("SPRING_DATASOURCE_PASSWORD", "${SPRING_DATASOURCE_PASSWORD}"),
+                    Map.entry("ConnectionStrings__DefaultConnection", "${ConnectionStrings__DefaultConnection}"),
+                    Map.entry("CORS_ALLOWED_ORIGINS:http://localhost:5173", "${CORS_ALLOWED_ORIGINS:http://localhost:5173}"),
+                    Map.entry("EUREKA_SERVER_URL:http://localhost:8761/eureka/", "${EUREKA_SERVER_URL:http://localhost:8761/eureka/}"),
+                    Map.entry("JWT_SECRET", "${JWT_SECRET}"),
+                    Map.entry("JWT_EXPIRATION:36000", "${JWT_EXPIRATION:36000}"),
+                    Map.entry("Jwt__SecretKey", "${Jwt__SecretKey}"),
+                    Map.entry("OAUTH_GOOGLE_CLIENT_ID", "${OAUTH_GOOGLE_CLIENT_ID}"),
+                    Map.entry("OAUTH_GOOGLE_CLIENT_SECRET", "${OAUTH_GOOGLE_CLIENT_SECRET}"),
+                    Map.entry("GATEWAY_SECURITY_USERNAME:admin", "${GATEWAY_SECURITY_USERNAME:admin}"),
+                    Map.entry("GATEWAY_SECURITY_PASSWORD", "${GATEWAY_SECURITY_PASSWORD}"),
+                    Map.entry("GATEWAY_SECURITY_ROLE:USER", "${GATEWAY_SECURITY_ROLE:USER}"),
+                    Map.entry("DATABASE_ENGINE", "${DATABASE_ENGINE}"),
+                    Map.entry("DATABASE_NAME", "${DATABASE_NAME}"),
+                    Map.entry("DATABASE_USER", "${DATABASE_USER}"),
+                    Map.entry("DATABASE_PASSWORD", "${DATABASE_PASSWORD}"),
+                    Map.entry("DATABASE_HOST", "${DATABASE_HOST}"),
+                    Map.entry("DATABASE_PORT", "${DATABASE_PORT}"),
+                    Map.entry("DJANGO_SECRET_KEY", "${DJANGO_SECRET_KEY}"),
+                    Map.entry("DJANGO_DEBUG", "${DJANGO_DEBUG}"),
+                    Map.entry("DJANGO_ALLOWED_HOSTS", "${DJANGO_ALLOWED_HOSTS}"),
+                    Map.entry("REDIS_URL", "${REDIS_URL}"),
+                    Map.entry("jwt.secret", "${jwt.secret}"),
+                    Map.entry("jwt.expiration", "${jwt.expiration}"),
+                    Map.entry("BACKEND_PORT", "${BACKEND_PORT}"),
+                    Map.entry("FRONTEND_PORT", "${FRONTEND_PORT}")));
 
             System.out.println("\nEditing file:");
             System.out.println("Rendered destination path: " + destinationFilePath);
@@ -721,6 +757,8 @@ public class ProjectGenerator {
 
         FilesEdit dockerCompose = dockerConfs.get("docker-compose");
         String dockerComposeContent = engine.render(dockerCompose.getContent(), variables);
+        dockerComposeContent = engine.simpleRenderAlt(dockerComposeContent,
+                Map.of("BACKEND_PORT", "${BACKEND_PORT}", "FRONTEND_PORT", "${FRONTEND_PORT}"));
         Path dockerComposePath = Paths.get(projectPath,
                 dockerCompose.getFileName() + "." + dockerCompose.getExtension());
         Files.writeString(dockerComposePath, dockerComposeContent);
@@ -751,6 +789,7 @@ public class ProjectGenerator {
         } else {
             generateComponentsOnly(context, indicator);
         }
+        EnvironmentConfigurationGenerator.generate(context);
         initGit(context);
         addDockerConfiguration(context);
     }
