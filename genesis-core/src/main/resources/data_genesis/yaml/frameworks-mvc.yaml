@@ -3419,6 +3419,60 @@
     logoPath: "${destinationFolder}/${majStart(projectName)}/src/main/resources/static/images"
     langsPath: "${destinationFolder}/${majStart(projectName)}/src/main/resources/static/i18n"
   additionalFiles:
+    - fileType: "ReadmeFile"
+      fileName: "README"
+      extension: "md"
+      content: |
+        - Project Description:
+        "${projectDescription}"
+
+        - Project Architecture:
+        ```text
+        ${majStart(projectName)}/
+        ├── src/main/java/                      # Application source code
+        │   └── <group>/<project>/
+        │       ├── config/                     # Application configuration
+        │       ├── controllers/                # Generated MVC controllers
+        │       ├── models/                     # Entities and DTOs
+        │       ├── repositories/               # Data access layer
+        │       ├── services/                   # Business logic
+        │       └── utils/                      # Utility classes
+        └── src/main/resources/
+            ├── application.yml                 # Application configuration
+            ├── static/                         # CSS, JavaScript, images and translations
+            └── templates/                      # Thymeleaf views
+        ```
+
+        - Technical Prerequisites:
+          - A JDK compatible with the selected Spring Boot version
+          - Maven or Gradle, depending on the selected build tool
+          - An accessible database containing the schema used for generation
+
+        - Database Configuration:
+          Check `spring.datasource.url`, `spring.datasource.username` and
+          `spring.datasource.password` in `src/main/resources/application.yml`.
+
+        - Run the Application:
+          - Option 1 - Maven:
+              ./mvnw spring-boot:run
+              Windows: mvnw.cmd spring-boot:run
+          - Option 2 - Gradle:
+              ./gradlew bootRun
+              Windows: gradlew.bat bootRun
+
+        - Access the Application:
+          Open your browser and navigate to: http://localhost:${projectPort}
+          The port can be changed using `server.port` in `src/main/resources/application.yml`.
+
+        {{#if useAuthSession}}- Authentication:
+          - Login URL: /login
+          - Default Account :
+            - Username: admin
+            - Email: admin@user.com
+            - Password: Pwd@123
+        {{else}}{{removeLine}}{{/if}}
+      destinationPath: "${destinationFolder}/${majStart(projectName)}/"
+
     - fileType: "MainFile"
       fileName: "${majStart(projectName)}Application"
       extension: "java"
