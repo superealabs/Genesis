@@ -114,7 +114,7 @@ public abstract class AbstractChartRenderer implements VisualizationRenderer {
             unit = "K";
         }
 
-        NumberFormat formatter = NumberFormat.getNumberInstance();
+        NumberFormat formatter = NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag(getConfigString("dashboardLocale", "en")));
 
         int effectiveDecimals = displayValue == Math.rint(displayValue) ? 0 : decimals;
 

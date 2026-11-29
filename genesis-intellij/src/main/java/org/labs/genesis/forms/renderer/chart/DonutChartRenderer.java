@@ -504,24 +504,24 @@ public class DonutChartRenderer extends AbstractChartRenderer {
     private String formatPercent(double value, double total) {
         double percent = value / total * 100;
         if (percent < 0.1 && percent > 0) {
-            return String.format(Locale.US, "%.1f%%", percent);
+            return String.format(Locale.forLanguageTag(getConfigString("dashboardLocale", "en")), "%.1f%%", percent);
         }
-        return String.format(Locale.US, "%.0f%%", percent);
+        return String.format(Locale.forLanguageTag(getConfigString("dashboardLocale", "en")), "%.0f%%", percent);
     }
 
     private String formatNumber(double value) {
         if (value == (long) value) {
             long longValue = (long) value;
             if (longValue >= 1_000_000_000) {
-                return String.format("%.1fB", longValue / 1_000_000_000.0);
+                return String.format(Locale.forLanguageTag(getConfigString("dashboardLocale", "en")), "%.1fB", longValue / 1_000_000_000.0);
             } else if (longValue >= 1_000_000) {
-                return String.format("%.1fM", longValue / 1_000_000.0);
+                return String.format(Locale.forLanguageTag(getConfigString("dashboardLocale", "en")), "%.1fM", longValue / 1_000_000.0);
             } else if (longValue >= 1_000) {
-                return String.format("%.1fK", longValue / 1_000.0);
+                return String.format(Locale.forLanguageTag(getConfigString("dashboardLocale", "en")), "%.1fK", longValue / 1_000.0);
             }
             return Long.toString(longValue);
         }
-        return String.format(Locale.US, "%.1f", value);
+        return String.format(Locale.forLanguageTag(getConfigString("dashboardLocale", "en")), "%.1f", value);
     }
 
     private String fitText(String text, FontMetrics metrics, int maxWidth) {

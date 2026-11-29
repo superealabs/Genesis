@@ -99,6 +99,12 @@ public class DashboardVisualComponent extends JPanel {
         this.gridHeight = Math.max(1, gridHeight);
         this.config = new VisualizationConfig();
         this.context = context;
+        if (context != null && context.getFramework() instanceof org.labs.genesis.config.langage.FrameworkMVC mvc
+                && mvc.getFrontendLayout() != null && mvc.getFrontendLayout().getLangs() != null
+                && !mvc.getFrontendLayout().getLangs().isEmpty()
+                && mvc.getFrontendLayout().getLangs().get(0) != null) {
+            config.setValue("dashboardLocale", mvc.getFrontendLayout().getLangs().get(0).getLocale());
+        }
         this.dataProvider = new DataProvider();
 
         this.renderer =

@@ -530,9 +530,9 @@ public class PieChartRenderer extends AbstractChartRenderer {
         if (total <= 0) return "0%";
         double percent = value * 100.0 / total;
         if (percent < 0.1 && percent > 0) {
-            return String.format(Locale.US, "%.1f%%", percent);
+            return String.format(Locale.forLanguageTag(getConfigString("dashboardLocale", "en")), "%.1f%%", percent);
         }
-        return String.format(Locale.US, "%.0f%%", percent);
+        return String.format(Locale.forLanguageTag(getConfigString("dashboardLocale", "en")), "%.0f%%", percent);
     }
 
     // =========================== EMPTY ===========================

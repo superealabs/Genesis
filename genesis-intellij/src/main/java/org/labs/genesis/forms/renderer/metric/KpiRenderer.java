@@ -94,11 +94,11 @@ public class KpiRenderer implements VisualizationRenderer {
         String suffix = config.getString("valueSuffix", "");
         int decimals = getDecimals(config);
 
-        valueLabel.setText(formatValue(value, prefix, suffix, decimals));
+        valueLabel.setText(formatValue(value, prefix, suffix, decimals, config.getString("dashboardLocale", "en")));
     }
 
-    private String formatValue(double value, String prefix, String suffix, int decimals) {
-        NumberFormat formatter = NumberFormat.getNumberInstance();
+    private String formatValue(double value, String prefix, String suffix, int decimals, String locale) {
+        NumberFormat formatter = NumberFormat.getNumberInstance(java.util.Locale.forLanguageTag(locale));
         formatter.setMinimumFractionDigits(decimals);
         formatter.setMaximumFractionDigits(decimals);
         String formatted = formatter.format(value);

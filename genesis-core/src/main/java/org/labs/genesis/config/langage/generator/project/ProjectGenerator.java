@@ -126,6 +126,9 @@ public class ProjectGenerator {
             System.out.println("Rendered destination: " + destinationFilePath);
             System.out.println();
             FileUtils.copyFile(sourceFilePath, destinationFilePath, "");
+            if (("data_genesis/maven/mvnw".equals(sourceFilePath) || "data_genesis/gradle/gradlew".equals(sourceFilePath)) && !new File(destinationFilePath).setExecutable(true, false)) {
+                System.err.println("Unable to make wrapper executable: " + destinationFilePath);
+            }
         }
     }
 

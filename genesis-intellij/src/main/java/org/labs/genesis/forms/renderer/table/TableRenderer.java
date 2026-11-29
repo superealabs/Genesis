@@ -25,13 +25,14 @@ public class TableRenderer implements VisualizationRenderer {
     private static final int MAX_DISPLAY_ROWS = 100;
     private final Map<String, String> columnHeaders = new HashMap<>();
 
-    private static final NumberFormat NUMBER_FORMAT =
-            NumberFormat.getInstance(Locale.US);
+    private NumberFormat numberFormat = createNumberFormat("en");
 
-    static {
-        NUMBER_FORMAT.setGroupingUsed(true);
-        NUMBER_FORMAT.setMaximumFractionDigits(2);
-        NUMBER_FORMAT.setMinimumFractionDigits(0);
+    private static NumberFormat createNumberFormat(String locale) {
+        NumberFormat formatter = NumberFormat.getInstance(Locale.forLanguageTag(locale));
+        formatter.setGroupingUsed(true);
+        formatter.setMaximumFractionDigits(2);
+        formatter.setMinimumFractionDigits(0);
+        return formatter;
     }
 
     @Getter
@@ -77,6 +78,7 @@ public class TableRenderer implements VisualizationRenderer {
 
     @Override
     public void updateConfig(VisualizationConfig config) {
+        numberFormat = createNumberFormat(config.getString("dashboardLocale", "en"));
 
         Object dataObj =
                 config.getValue(TableData.CONFIG_KEY);
@@ -259,12 +261,12 @@ public class TableRenderer implements VisualizationRenderer {
             }
 
             if (doubleValue == (long) doubleValue) {
-                return NUMBER_FORMAT.format(
+                return numberFormat.format(
                         (long) doubleValue
                 );
             }
 
-            return NUMBER_FORMAT.format(
+            return numberFormat.format(
                     doubleValue
             );
         }
@@ -537,12 +539,12 @@ public class TableRenderer implements VisualizationRenderer {
         }
 
         if (value == (long) value) {
-            return NUMBER_FORMAT.format(
+            return numberFormat.format(
                     (long) value
             );
         }
 
-        return NUMBER_FORMAT.format(value);
+        return numberFormat.format(value);
     }
 
     public void setColumns(List<String> columns) {

@@ -4969,6 +4969,7 @@
             observeDashboardLayouts();
             initializeDashboardPagination();
             observeDashboardChartTheme();
+            observeDashboardLanguage();
             document.querySelector("[data-dashboard-refresh]")?.addEventListener("click", () => window.location.reload());
         });
 
@@ -5234,6 +5235,8 @@
 
             const head = table.querySelector("thead");
             const body = table.querySelector("tbody");
+            head.replaceChildren();
+            body.replaceChildren();
             const headerRow = document.createElement("tr");
 
             columns.forEach(function (column) {
@@ -5285,6 +5288,20 @@
             const options = {attributes: true, attributeFilter: ["data-theme", "class", "style"]};
             observer.observe(document.documentElement, options);
             observer.observe(document.body, options);
+        }
+
+        function observeDashboardLanguage() {
+            new MutationObserver(() => {
+                document.querySelectorAll(".dashboard-widget").forEach(widget => {
+                    const canvas = widget.querySelector("canvas");
+                    if (canvas && window.Chart) Chart.getChart(canvas)?.destroy();
+                    widget.dataset.dashboardRendered = "false";
+                    if (!widget.closest("[hidden]")) {
+                        renderDashboardWidget(widget);
+                        widget.dataset.dashboardRendered = "true";
+                    }
+                });
+            }).observe(document.documentElement, {attributes: true, attributeFilter: ["lang"]});
         }
 
         function getDashboardPrimaryColor() {
@@ -5439,7 +5456,7 @@
             }
 
             const decimals = Number.isFinite(options?.decimals) ? options.decimals : 0;
-            const formatted = new Intl.NumberFormat(undefined,{minimumFractionDigits:decimals,maximumFractionDigits:decimals}).format(numericValue);
+            const formatted = new Intl.NumberFormat(document.documentElement.lang || localStorage.getItem("lang") || "en",{minimumFractionDigits:decimals,maximumFractionDigits:decimals}).format(numericValue);
             return (options?.valuePrefix || "")
                 + formatted
                 + (options?.valueSuffix || "");
@@ -5524,7 +5541,9 @@
             return;
           }
 
+          if (widget.dashboardMap) widget.dashboardMap.remove();
           const map = L.map(container);
+          widget.dashboardMap = map;
 
           L.tileLayer(
             "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -5666,7 +5685,7 @@
 
           const precision = Number.isFinite(decimals) ? decimals : 0;
 
-          return (prefix || "") + new Intl.NumberFormat(undefined,{minimumFractionDigits:precision,maximumFractionDigits:precision}).format(numericValue)+ (suffix || "");
+          return (prefix || "") + new Intl.NumberFormat(document.documentElement.lang || localStorage.getItem("lang") || "en",{minimumFractionDigits:precision,maximumFractionDigits:precision}).format(numericValue)+ (suffix || "");
         }
 
         function showDashboardEmpty(widget) {
@@ -5705,7 +5724,7 @@
                 const decimals =Number.isFinite(options?.decimals)
                         ? options.decimals
                         : 0;
-                const formatted = new Intl.NumberFormat(undefined,{minimumFractionDigits:decimals, maximumFractionDigits:decimals}).format(value);
+                const formatted = new Intl.NumberFormat(document.documentElement.lang || localStorage.getItem("lang") || "en",{minimumFractionDigits:decimals, maximumFractionDigits:decimals}).format(value);
                 return prefix + formatted + suffix;
             }
 
