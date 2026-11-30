@@ -25,7 +25,7 @@ public final class DashboardVisualizationMapper {
         result.setDataSource(new DashboardDataSource(source, sourceType));
         mapFields(result, component.getConfig(), component.getVisualizationItem());
         mapVisualOptions(result, component.getConfig(), component.getVisualizationItem());
-        if (result.getType() == DashboardVisualizationType.MAP) {
+        if (result.getType() == DashboardVisualizationType.MAP || result.getType() == DashboardVisualizationType.SCATTER) {
             addOptionalMapColumn(result, component.getConfig(), "labelColumn");
         }
         mapQueryOptions(result, component.getConfig());
@@ -147,7 +147,7 @@ public final class DashboardVisualizationMapper {
         result.setDataSource(new DashboardDataSource(source, DashboardSourceType.TABLE));
         mapFields(result, config, item);
         mapVisualOptions(result, config, item);
-        if (result.getType() == DashboardVisualizationType.MAP) {
+        if (result.getType() == DashboardVisualizationType.MAP || result.getType() == DashboardVisualizationType.SCATTER) {
             addOptionalMapColumn(result, config, "labelColumn");
         }
         mapQueryOptions(result, config);
@@ -181,7 +181,9 @@ public final class DashboardVisualizationMapper {
             }
             DashboardField field = new DashboardField(parameter.getKey(), normalizeColumnReference(value.toString()), dashboardRole);
             if (dashboardRole == DashboardFieldRole.MEASURE) {
-                field.setStatistic(resolveStatistic(config));
+                field.setStatistic(resolveStatistic(config, "aggregation"));
+            } else if (result.getType() == DashboardVisualizationType.SCATTER && dashboardRole == DashboardFieldRole.VALUE) {
+                field.setStatistic(resolveStatistic(config, "xAxis".equals(parameter.getKey()) ? "xAggregation" : "yAggregation"));
             }
             result.getFields().add(field);
         }
@@ -232,8 +234,8 @@ public final class DashboardVisualizationMapper {
         }
     }
 
-    private static StatisticType resolveStatistic(VisualizationConfig config) {
-        String aggregation = config.getString("aggregation", "NONE")
+    private static StatisticType resolveStatistic(VisualizationConfig config, String key) {
+        String aggregation = config.getString(key, "NONE")
                         .trim()
                         .toUpperCase(Locale.ROOT)
                         .replace(' ', '_');

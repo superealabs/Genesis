@@ -797,11 +797,10 @@ public class DataProvider {
 
         else if (values.size() >= 2) {
 
-            Field<?> xField =
-                    result.field(0);
-
-            Field<?> yField =
-                    result.field(1);
+            Field<?> xField = findResultField(result, values.get(0).getKey());
+            Field<?> yField = findResultField(result, values.get(1).getKey());
+            Field<?> labelField = findResultField(result, "labelColumn");
+            if (labelField == null) labelField = findResultField(result, "groupBy");
 
             if (xField == null
                     || yField == null) {
@@ -812,22 +811,12 @@ public class DataProvider {
             }
 
             for (Record record : result) {
-
-                points.add(
-                        new double[]{
-                                toDouble(
-                                        record.get(
-                                                xField
-                                        )
-                                ),
-
-                                toDouble(
-                                        record.get(
-                                                yField
-                                        )
-                                )
-                        }
-                );
+                Object x = record.get(xField);
+                Object y = record.get(yField);
+                if (x == null || y == null) continue;
+                points.add(new double[]{toDouble(x), toDouble(y)});
+                Object label = labelField == null ? null : record.get(labelField);
+                labels.add(label == null ? "" : String.valueOf(label));
             }
         }
 

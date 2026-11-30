@@ -250,7 +250,11 @@ public class VisualizationPanel extends JPanel {
                         List.of(
                                 VisualizationParameter.text("title", "Title", false),
                                 VisualizationParameter.value("xAxis", "X Axis", true),
+                                VisualizationParameter.text("xAggregation", "X Aggregation", false),
                                 VisualizationParameter.value("yAxis", "Y Axis", true),
+                                VisualizationParameter.text("yAggregation", "Y Aggregation", false),
+                                VisualizationParameter.dimension("groupBy", "Group by", false),
+                                VisualizationParameter.dbColumn("labelColumn", "Point label", false),
                                 VisualizationParameter.text("legendX", "Legend X", false),
                                 VisualizationParameter.text("legendY", "Legend Y", false),
                                 VisualizationParameter.text("valuePrefixX", "Value Prefix X", false),

@@ -90,7 +90,7 @@ public record ChartData(
     }
 
     public boolean isValid() {
-        return hasValidSeries() && hasValidPoints();
+        return hasPoints() ? hasValidPoints() && (labels.isEmpty() || labels.size() == points.length) : hasValidSeries();
     }
 
     private static double[][] copyPoints(double[][] source) {

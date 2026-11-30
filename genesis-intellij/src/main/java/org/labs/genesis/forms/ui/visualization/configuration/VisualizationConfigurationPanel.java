@@ -2,6 +2,7 @@ package org.labs.genesis.forms.ui.visualization.configuration;
 
 import com.intellij.icons.AllIcons;
 import org.labs.genesis.forms.theme.DashboardTheme;
+import org.labs.genesis.forms.renderer.provider.DataProvider;
 import org.labs.genesis.forms.ui.common.RoundedBorder;
 import org.labs.genesis.forms.ui.common.ScrollableContentPanel;
 import org.labs.genesis.forms.ui.visualization.DashboardVisualComponent;
@@ -81,6 +82,7 @@ public class VisualizationConfigurationPanel extends JPanel {
         }
 
         globalOptionsPanel = new GlobalVisualizationOptionsPanel();
+        globalOptionsPanel.setAggregationVisible(!"Scatter Plot".equals(item.name));
         bindGlobalOptionsToConfig();
         contentPanel.add(createGlobalOptionsSection());
         contentPanel.add(Box.createVerticalGlue());
@@ -420,6 +422,11 @@ public class VisualizationConfigurationPanel extends JPanel {
     }
 
     private JComponent createEditor(VisualizationParameter parameter) {
+        if ("xAggregation".equals(parameter.getKey()) || "yAggregation".equals(parameter.getKey())) {
+            JComboBox<String> combo = new JComboBox<>(DataProvider.AGGREGATIONS);
+            styleCombo(combo);
+            return combo;
+        }
         if ("markerType".equals(parameter.getKey()) && parameter.getType() == VisualizationParameterType.TEXT) {
             return createMarkerTypeEditor();
         }

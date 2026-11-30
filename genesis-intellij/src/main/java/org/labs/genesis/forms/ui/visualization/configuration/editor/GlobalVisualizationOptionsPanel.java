@@ -42,6 +42,7 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
     private final List<FilterEditorRow> filterRows = new ArrayList<>();
     private final JButton addFilterButton = new JButton("+ Add filter");
     private Runnable changeListener;
+    private JPanel aggregationPanel;
 
     public GlobalVisualizationOptionsPanel() {
         setOpaque(false);
@@ -56,7 +57,7 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
 
         add(Box.createVerticalStrut(10));
 
-        JPanel aggregationPanel = createSectionPanel("Aggregation");
+        aggregationPanel = createSectionPanel("Aggregation");
         aggregationPanel.add(styleField(aggregationCombo));
         add(aggregationPanel);
 
@@ -88,6 +89,10 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
         sortDirectionCombo.addActionListener(e -> notifyChange());
 
         addFilterRow();
+    }
+
+    public void setAggregationVisible(boolean visible) {
+        aggregationPanel.setVisible(visible);
     }
 
     public Object getLimitValue() {

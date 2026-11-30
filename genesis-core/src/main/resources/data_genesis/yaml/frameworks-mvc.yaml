@@ -5465,6 +5465,7 @@
         function renderScatter(widget, rows, fields, visualOptions) {
             const xField = findField(fields, "VALUE", 0);
             const yField = findField(fields, "VALUE", 1);
+            const labelField = findField(fields, "COLUMN") || findField(fields, "DIMENSION");
             if (!xField || !yField) {
                 showDashboardEmpty(widget);
                 return;
@@ -5473,14 +5474,17 @@
             const options = getDashboardChartOptions(visualOptions, theme, false, context => {
                 const x = formatScatterNumber(context.parsed.x, visualOptions.valuePrefixX, visualOptions.valueSuffixX, visualOptions.decimalsX);
                 const y = formatScatterNumber(context.parsed.y, visualOptions.valuePrefixY, visualOptions.valueSuffixY, visualOptions.decimalsY);
-                return "X: " + x + " | Y: " + y;
+                const label = context.raw.label;
+                return (label ? label + " — " : "") + "X: " + x + " | Y: " + y;
             });
             options.scales = getDashboardScales(visualOptions, false, true, theme);
             new Chart(widget.querySelector("canvas[data-dashboard-target]"), {
                 type: "scatter",
                 data: {datasets: [{
                     label: visualOptions.legendY || yField.column || yField.key,
-                    data: rows.map(row => ({x: toDashboardNumber(row[xField.key]), y: toDashboardNumber(row[yField.key])})),
+                    data: rows.filter(row => row[xField.key] != null && row[yField.key] != null)
+                        .map(row => ({x: toDashboardNumber(row[xField.key]), y: toDashboardNumber(row[yField.key]),
+                            label: labelField && row[labelField.key] != null ? String(row[labelField.key]) : ""})),
                     backgroundColor: colorWithOpacity(theme.primary, 0.65), borderColor: theme.primary,
                     pointRadius: 5, pointHoverRadius: 7, pointBorderWidth: 1
                 }]},

@@ -51,7 +51,7 @@ public class ScatterPlotRenderer extends AbstractChartRenderer {
             boolean tiny = width < 180 || height < 130;
             boolean compact = !tiny && (width < 280 || height < 190);
             boolean medium = !tiny && !compact && (width < 420 || height < 280);
-            drawScatterPlot(g, width, height, tiny, compact, medium, points);
+            drawScatterPlot(g, width, height, tiny, compact, medium, points, data.labels());
         } finally {
             g.dispose();
         }
@@ -109,7 +109,7 @@ public class ScatterPlotRenderer extends AbstractChartRenderer {
     // =========================== MAIN CHART ===========================
     private void drawScatterPlot(Graphics2D g, int width, int height,
                                  boolean tiny, boolean compact, boolean medium,
-                                 double[][] points) {
+                                 double[][] points, java.util.List<String> labels) {
         String legendX = getConfigString("legendX", "");
         String legendY = getConfigString("legendY", "");
 
@@ -123,20 +123,14 @@ public class ScatterPlotRenderer extends AbstractChartRenderer {
         Font yFont = g.getFont().deriveFont(Font.PLAIN, fonts.ySize);
         Font axisFont = g.getFont().deriveFont(Font.PLAIN, fonts.axisSize);
 
-        // Calcul des bornes avec logique adaptative
         double[] bounds = calculateBounds(points);
-        double xMin = bounds[0], xMax = bounds[1], yMin = bounds[2], yMax = bounds[3];
-
         int plotWidthForCalc = width - pad.horizontal * 2 - 60;
         int plotHeightForCalc = height - pad.vertical * 2 - 60;
-
-        double xUpper = calculateUpperBound(xMax, plotWidthForCalc);
-        double yUpper = calculateUpperBound(yMax, plotHeightForCalc);
-        double xTickUnit = calculateTickUnit(xUpper, plotWidthForCalc);
-        double yTickUnit = calculateTickUnit(yUpper, plotHeightForCalc);
+        ScatterAxis xAxis = ScatterAxis.from(bounds[0], bounds[1], plotWidthForCalc);
+        ScatterAxis yAxis = ScatterAxis.from(bounds[2], bounds[3], plotHeightForCalc);
 
         FontMetrics yMetrics = g.getFontMetrics(yFont);
-        int yAxisWidth = tiny ? 3 : computeYAxisWidth(yMetrics, yUpper, yTickUnit);
+        int yAxisWidth = tiny ? 3 : computeYAxisWidth(yMetrics, yAxis);
 
         FontMetrics xMetrics = g.getFontMetrics(xFont);
         int xAxisHeight = tiny ? 6 : xMetrics.getHeight() + 8;
@@ -162,17 +156,17 @@ public class ScatterPlotRenderer extends AbstractChartRenderer {
         }
 
         if (!tiny) {
-            drawHorizontalGrid(g, plotX, plotY, plotWidth, plotHeight, yUpper, yTickUnit);
+            drawHorizontalGrid(g, plotX, plotY, plotWidth, plotHeight, yAxis);
             if (!compact) {
-                drawVerticalGrid(g, plotX, plotY, plotWidth, plotHeight, xUpper, xTickUnit);
+                drawVerticalGrid(g, plotX, plotY, plotWidth, plotHeight, xAxis);
             }
         }
 
         drawAxes(g, plotX, plotY, plotWidth, plotHeight);
 
         if (!tiny) {
-            drawYAxisTicks(g, plotX, plotY, plotHeight, yUpper, yTickUnit, yFont);
-            drawXAxisTicks(g, plotX, plotY, plotWidth, plotHeight, xUpper, xTickUnit, xFont);
+            drawYAxisTicks(g, plotX, plotY, plotHeight, yAxis, yFont);
+            drawXAxisTicks(g, plotX, plotY, plotWidth, plotHeight, xAxis, xFont);
 
             if (showYLegend) {
                 drawYAxisLabel(g, legendY, pad.horizontal, plotY, plotHeight, axisFont);
@@ -183,8 +177,8 @@ public class ScatterPlotRenderer extends AbstractChartRenderer {
             }
         }
 
-        drawPoints(g, points, plotX, plotY, plotWidth, plotHeight, xUpper, yUpper,
-                xMin, yMin, tiny, compact, medium);
+        drawPoints(g, points, plotX, plotY, plotWidth, plotHeight, xAxis, yAxis,
+                tiny, compact, medium, labels);
     }
 
     // =========================== BOUNDS CALCULATION ===========================
@@ -201,85 +195,25 @@ public class ScatterPlotRenderer extends AbstractChartRenderer {
             if (p[1] > yMax) yMax = p[1];
         }
 
-        // Ajouter une marge de 10%
-        double xMargin = (xMax - xMin) * 0.1;
-        double yMargin = (yMax - yMin) * 0.1;
-
-        xMin = Math.max(0, xMin - xMargin);
-        xMax = xMax + xMargin;
-        yMin = Math.max(0, yMin - yMargin);
-        yMax = yMax + yMargin;
-
         return new double[]{xMin, xMax, yMin, yMax};
     }
 
-    // =========================== COMPUTATIONS ===========================
-    private int computeYAxisWidth(FontMetrics metrics, double upper, double tickUnit) {
+    private int computeYAxisWidth(FontMetrics metrics, ScatterAxis axis) {
         int maxW = 0;
-        for (double v = 0; v <= upper + 0.001; v += tickUnit) {
-            String text = formatValue(v);
-            maxW = Math.max(maxW, metrics.stringWidth(text));
+        for (double v = axis.lower; v <= axis.upper + axis.step * 0.001; v += axis.step) {
+            maxW = Math.max(maxW, metrics.stringWidth(formatValue(v)));
         }
         return Math.max(26, maxW + 10);
     }
 
-    private double calculateUpperBound(double maxValue, int chartSize) {
-        if (!Double.isFinite(maxValue) || maxValue <= 0) {
-            return 1.0;
-        }
-
-        int targetTicks;
-        if (chartSize < 180) targetTicks = 4;
-        else if (chartSize < 280) targetTicks = 5;
-        else if (chartSize < 420) targetTicks = 6;
-        else targetTicks = 8;
-
-        double rawStep = maxValue / targetTicks;
-        double magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
-        double normalized = rawStep / magnitude;
-
-        double niceStep;
-        if (normalized <= 1.0) niceStep = 1.0;
-        else if (normalized <= 2.0) niceStep = 2.0;
-        else if (normalized <= 5.0) niceStep = 5.0;
-        else niceStep = 10.0;
-
-        double tickUnit = niceStep * magnitude;
-        return Math.ceil(maxValue / tickUnit) * tickUnit;
-    }
-
-    private double calculateTickUnit(double upperBound, int chartSize) {
-        if (upperBound <= 0 || !Double.isFinite(upperBound)) {
-            return 1.0;
-        }
-
-        int targetTicks;
-        if (chartSize < 180) targetTicks = 4;
-        else if (chartSize < 280) targetTicks = 5;
-        else if (chartSize < 420) targetTicks = 6;
-        else targetTicks = 8;
-
-        double rawStep = upperBound / targetTicks;
-        double magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
-        double normalized = rawStep / magnitude;
-
-        double niceStep;
-        if (normalized <= 1.0) niceStep = 1.0;
-        else if (normalized <= 2.0) niceStep = 2.0;
-        else if (normalized <= 5.0) niceStep = 5.0;
-        else niceStep = 10.0;
-
-        return niceStep * magnitude;
-    }
-
     // =========================== GRID & AXES ===========================
     private void drawHorizontalGrid(Graphics2D g, int x, int y, int width, int height,
-                                    double upper, double tickUnit) {
+                                    ScatterAxis axis) {
         Stroke old = g.getStroke();
         g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1f, new float[]{3f, 3f}, 0f));
         g.setColor(withAlpha(DashboardTheme.BORDER, GRID_ALPHA));
-        for (double v = 0; v <= upper + 0.001; v += tickUnit) {
-            double ratio = v / upper;
+        for (double v = axis.lower; v <= axis.upper + axis.step * 0.001; v += axis.step) {
+            double ratio = axis.position(v);
             int lineY = y + height - (int) Math.round(height * ratio);
             g.drawLine(x, lineY, x + width, lineY);
         }
@@ -287,12 +221,12 @@ public class ScatterPlotRenderer extends AbstractChartRenderer {
     }
 
     private void drawVerticalGrid(Graphics2D g, int x, int y, int width, int height,
-                                  double upper, double tickUnit) {
+                                  ScatterAxis axis) {
         Stroke old = g.getStroke();
         g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1f, new float[]{3f, 3f}, 0f));
         g.setColor(withAlpha(DashboardTheme.BORDER, GRID_ALPHA));
-        for (double v = 0; v <= upper + 0.001; v += tickUnit) {
-            double ratio = v / upper;
+        for (double v = axis.lower; v <= axis.upper + axis.step * 0.001; v += axis.step) {
+            double ratio = axis.position(v);
             int lineX = x + (int) Math.round(width * ratio);
             g.drawLine(lineX, y, lineX, y + height);
         }
@@ -310,11 +244,11 @@ public class ScatterPlotRenderer extends AbstractChartRenderer {
 
     // =========================== TICKS ===========================
     private void drawYAxisTicks(Graphics2D g, int plotX, int plotY, int plotHeight,
-                                double upper, double tickUnit, Font font) {
+                                ScatterAxis axis, Font font) {
         g.setFont(font);
         FontMetrics fm = g.getFontMetrics();
-        for (double v = 0; v <= upper + 0.001; v += tickUnit) {
-            double ratio = v / upper;
+        for (double v = axis.lower; v <= axis.upper + axis.step * 0.001; v += axis.step) {
+            double ratio = axis.position(v);
             int y = plotY + plotHeight - (int) Math.round(plotHeight * ratio);
             g.setColor(DashboardTheme.BORDER);
             g.drawLine(plotX - 4, y, plotX, y);
@@ -327,12 +261,12 @@ public class ScatterPlotRenderer extends AbstractChartRenderer {
     }
 
     private void drawXAxisTicks(Graphics2D g, int plotX, int plotY, int plotWidth, int plotHeight,
-                                double upper, double tickUnit, Font font) {
+                                ScatterAxis axis, Font font) {
         g.setFont(font);
         FontMetrics fm = g.getFontMetrics();
         int axisY = plotY + plotHeight;
-        for (double v = 0; v <= upper + 0.001; v += tickUnit) {
-            double ratio = v / upper;
+        for (double v = axis.lower; v <= axis.upper + axis.step * 0.001; v += axis.step) {
+            double ratio = axis.position(v);
             int x = plotX + (int) Math.round(plotWidth * ratio);
             g.setColor(DashboardTheme.BORDER);
             g.drawLine(x, axisY, x, axisY + 4);
@@ -372,19 +306,16 @@ public class ScatterPlotRenderer extends AbstractChartRenderer {
     // =========================== POINTS ===========================
     private void drawPoints(Graphics2D g, double[][] points, int plotX, int plotY,
                             int plotWidth, int plotHeight,
-                            double xUpper, double yUpper,
-                            double xMin, double yMin,
-                            boolean tiny, boolean compact, boolean medium) {
+                            ScatterAxis xAxis, ScatterAxis yAxis,
+                            boolean tiny, boolean compact, boolean medium, java.util.List<String> labels) {
         int size = getPointSize(tiny, compact, medium);
         Color pointColor = withAlpha(DashboardTheme.ACCENT, POINT_ALPHA);
         Color borderColor = withAlpha(DashboardTheme.ACCENT, POINT_BORDER_ALPHA);
 
-        double xRange = xUpper - xMin;
-        double yRange = yUpper - yMin;
-
-        for (double[] p : points) {
-            double xRatio = (p[0] - xMin) / xRange;
-            double yRatio = (p[1] - yMin) / yRange;
+        for (int index = 0; index < points.length; index++) {
+            double[] p = points[index];
+            double xRatio = xAxis.position(p[0]);
+            double yRatio = yAxis.position(p[1]);
 
             // Clamp values to stay within bounds
             xRatio = Math.max(0, Math.min(1, xRatio));
@@ -405,6 +336,10 @@ public class ScatterPlotRenderer extends AbstractChartRenderer {
                 g.setColor(borderColor);
                 g.draw(ellipse);
                 g.setStroke(old);
+                if (index < labels.size() && !labels.get(index).isBlank()) {
+                    g.setColor(DashboardTheme.TEXT_MUTED);
+                    g.drawString(labels.get(index), (int) (cx + size / 2.0 + 2), (int) (cy - size / 2.0));
+                }
             }
         }
     }
