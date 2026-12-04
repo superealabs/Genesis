@@ -1,9 +1,7 @@
 <script setup lang="ts">
-// Équipe : Equipe.js › Getall() (Siteback : /tequipes)
-import { EquipeService } from '~/services/Equipe'
-const { data } = await useAsyncData('equipe', () => EquipeService.Getall(), { default: () => [] })
-const initials = (m: { nom: string; prenom?: string }) =>
-  `${m.nom?.[0] ?? ''}${m.prenom?.[0] ?? ''}`.toUpperCase()
+// Équipe : services/ui/TeamGrid.ts (Equipe.js › Getall())
+import { useTeamGrid } from '~/services/ui/TeamGrid'
+const { data, initials } = await useTeamGrid()
 </script>
 
 <template>
