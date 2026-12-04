@@ -2,15 +2,8 @@
 import GenesisInput from '@genesis-labs/web-core/core/components/ui/inputs/GenesisInput.vue'
 import IconSearch from '@genesis-labs/web-core/core/components/ui/icons/IconSearch.vue'
 import illus from '~/assets/illustrations/project-illustration.png'
-
-const { s } = usePlayground()
-const search = ref('')
-const lang = ref<number | null>(null)
-const list = computed(() => s.value.frameworks.filter(f =>
-  (lang.value == null || f.languageId === lang.value) &&
-  `${f.name} ${f.coreFramework} ${f.type}`.toLowerCase().includes(search.value.toLowerCase())))
-const langName = (id: number) => s.value.languages.find(l => l.id === id)?.name ?? ''
-const usedLangs = computed(() => s.value.languages.filter(l => s.value.frameworks.some(f => f.languageId === l.id)))
+import { usePgStepFramework } from '~/services/ui/PgStepFramework'
+const { s, search, lang, list, langName, usedLangs } = usePgStepFramework()
 </script>
 
 <template>

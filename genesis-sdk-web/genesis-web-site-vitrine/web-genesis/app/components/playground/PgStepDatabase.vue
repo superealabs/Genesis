@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import illus from '~/assets/illustrations/database.png'
-const { s, selectDatabase } = usePlayground()
+import { usePgStepDatabase } from '~/services/ui/PgStepDatabase'
+const { s, selectDatabase } = usePgStepDatabase()
 </script>
 
 <template>

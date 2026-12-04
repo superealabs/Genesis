@@ -1,5 +1,4 @@
 <script setup lang="ts">
-// Sélecteur de dossier (même rôle que la boîte « Choisir un dossier » de VS Code / IntelliJ)
 import BaseFormPopup from '@genesis-labs/web-core/core/components/layouts/Popup/BaseFormPopup.vue'
 import GenesisButton from '@genesis-labs/web-core/core/components/ui/actions/GenesisButton.vue'
 import GenesisInput from '@genesis-labs/web-core/core/components/ui/inputs/GenesisInput.vue'
@@ -8,29 +7,10 @@ import IconFolderPlus from '@genesis-labs/web-core/core/components/ui/icons/Icon
 import IconChevronUp from '@genesis-labs/web-core/core/components/ui/icons/IconChevronUp.vue'
 import IconHome from '@genesis-labs/web-core/core/components/ui/icons/IconHome.vue'
 import { Z_INDEX } from '@genesis-labs/web-core/core/components/layouts/Popup/popup.types'
-import { FolderService, type FolderList } from '~/services/Folder'
-
 const props = defineProps<{ start?: string }>()
 const emit = defineEmits<{ select: [path: string]; close: [] }>()
-
-const list = ref<FolderList | null>(null)
-const error = ref('')
-const newName = ref('')
-const creating = ref(false)
-
-async function open(path?: string) {
-  error.value = ''
-  try { list.value = await FolderService.List(path) }
-  catch (e: any) { error.value = e?.data?.statusMessage || e?.message || 'Erreur' }
-}
-async function create() {
-  if (!list.value || !newName.value.trim()) return
-  try {
-    list.value = await FolderService.Create(list.value.path, newName.value)
-    newName.value = ''; creating.value = false
-  } catch (e: any) { error.value = e?.data?.statusMessage || e?.message || 'Erreur' }
-}
-onMounted(() => open(props.start).then(() => { if (error.value && props.start) open() }))
+import { usePgFolderPicker } from '~/services/ui/PgFolderPicker'
+const { list, error, newName, creating, open, create } = usePgFolderPicker(props)
 </script>
 
 <template>

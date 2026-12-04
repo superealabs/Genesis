@@ -1,29 +1,12 @@
 <script setup lang="ts">
-// Playground : génération d'un projet SANS base de données (mode script de genesis-api).
-// Interface : styles, composants et icônes de genesis-vsc (genesis-web-core).
+// Playground : interface genesis-vsc (genesis-web-core) ; logique dans services/ui/PlaygroundPage.ts
 import '~/assets/css/web-core.css'
 import '~/assets/css/playground.css'
 import StepperPopup from '@genesis-labs/web-core/core/components/layouts/Popup/StepperPopup.vue'
 import IconPlus from '@genesis-labs/web-core/core/components/ui/icons/IconPlus.vue'
-import { STEPS } from '~/composables/usePlayground'
+import { usePlaygroundPage } from '~/services/ui/PlaygroundPage'
 
-useHead({ title: 'Playground · Genesis' })
-const { theme } = useTheme()
-// Variables du thème genesis-vsc : body.theme-genesis.genesis-dark / genesis-light
-useHead({ bodyAttrs: { class: computed(() => `theme-genesis genesis-${theme.value}`) } })
-
-const { s, next, previous, goTo, reset } = usePlayground()
-const open = ref(false)
-const visited = computed(() => new Set(s.value.visited))
-
-async function start() {
-  open.value = true
-  await goTo(s.value.step)
-}
-function close() {
-  open.value = false
-  if (s.value.result) reset()
-}
+const { STEPS, s, next, previous, goTo, reset, open, visited, start, close } = usePlaygroundPage()
 </script>
 
 <template>
