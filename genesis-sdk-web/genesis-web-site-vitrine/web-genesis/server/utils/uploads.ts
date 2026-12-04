@@ -1,13 +1,27 @@
 // Fichiers envoyés : public/upload/<dossier>/<fichier>, exposés sur /upload/<dossier>/<fichier>
+// Les pages HTML sont rangées par langue : public/upload/navbar/<LANGUE>/<fichier>.html
 export const UPLOAD_FOLDERS = ['images', 'icon', 'navbar']
 
-/** "/upload/navbar/docs-guide.html" → clé de stockage "navbar:docs-guide.html" (refuse les chemins hors upload) */
+/** Code de langue accepté dans un chemin (FR, EN, MLG...) */
+export function safeLangue(langue: unknown) {
+  const l = String(langue || 'FR').toUpperCase()
+  if (!/^[A-Z]{2,5}$/.test(l)) throw createError({ statusCode: 400, statusMessage: `Langue invalide : ${langue}` })
+  return l
+}
+
+/**
+ * "/upload/navbar/FR/docs-guide.html" → clé de stockage "navbar:FR:docs-guide.html"
+ * "/upload/images/photo.png"          → "images:photo.png"
+ * Refuse tout chemin hors de public/upload.
+ */
 export function uploadKey(path: string) {
-  const m = /^\/upload\/(images|icon|navbar)\/([^/\\]+)$/.exec(path || '')
-  if (!m || m[2].includes('..')) {
+  const m = /^\/upload\/(images|icon)\/([^/\\]+)$/.exec(path || '')
+    || /^\/upload\/(navbar)\/([A-Z]{2,5}\/[^/\\]+)$/.exec(path || '')
+  if (!m || m[2]!.includes('..')) {
     throw createError({ statusCode: 400, statusMessage: `Chemin de fichier invalide : ${path}` })
   }
-  return { key: `${m[1]}:${m[2]}`, folder: m[1], name: m[2] }
+  const name = m[2]!.split('/').pop()!
+  return { key: `${m[1]}:${m[2]!.replace('/', ':')}`, folder: m[1]!, name }
 }
 
 export function safeName(name: string) {
