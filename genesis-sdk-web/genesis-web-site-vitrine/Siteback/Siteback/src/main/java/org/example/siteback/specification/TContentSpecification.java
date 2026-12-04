@@ -35,11 +35,6 @@ public class TContentSpecification {
             
             WebUtils.addLikeIfPresent(criteriaBuilder, root.get("route"), object.getRoute(), predicates);
             
-            System.out.println("🔍 TEMPLATE DEBUG: name=fichier | columnType=[varchar] | isText=true | isNumeric=false");
-
-            
-            WebUtils.addLikeIfPresent(criteriaBuilder, root.get("fichier"), object.getFichier(), predicates);
-            
             System.out.println("🔍 TEMPLATE DEBUG: name=ordre | columnType=[int4] | isText=false | isNumeric=true");
 
             

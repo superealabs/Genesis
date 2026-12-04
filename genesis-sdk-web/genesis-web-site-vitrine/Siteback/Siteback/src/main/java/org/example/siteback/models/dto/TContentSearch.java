@@ -13,7 +13,6 @@ public class TContentSearch {
 
 	private String nom;
 	private String route;
-	private String fichier;
 	private Integer ordre;
 	private Integer ordreMin;
 	private Integer ordreMax;

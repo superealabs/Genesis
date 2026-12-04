@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.*;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Setter
 @Getter
@@ -22,9 +24,10 @@ public class TContent  {
 	@NotNull(message = "Route cannot be null")
 	@Size(max = 255)
 	private String route;
-	@Column(name="fichier", unique = false, nullable = true)
-	@Size(max = 255)
-	private String fichier;
+	// Un fichier HTML par langue : { "contents": [ { "langue": "FR", "file": "/upload/navbar/FR/..." } ] }
+	@JdbcTypeCode(SqlTypes.JSON)
+	@Column(name="files", columnDefinition = "jsonb", nullable = false)
+	private ContentFiles files = new ContentFiles();
 	@Column(name="ordre", unique = false, nullable = false)
 	@NotNull(message = "Ordre cannot be null")
 	private Integer ordre;
