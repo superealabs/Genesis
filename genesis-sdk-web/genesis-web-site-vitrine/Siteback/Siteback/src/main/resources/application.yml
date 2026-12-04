@@ -39,6 +39,16 @@ logging:
 
 
 
+# ─── Administration ───
+# Valeurs lues dans les variables d'environnement (jamais écrites ici) :
+#   ADMIN_EMAIL, ADMIN_PASSWORD   premier admin, créé au démarrage si t_admin est vide (mot de passe enregistré en BCrypt)
+#   ADMIN_COMMANDE                raccourci clavier qui ouvre l'administration (défaut : Ctrl+Shift+G), si t_acces_admin est vide
+#   GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN, GMAIL_FROM
+#                                 envoi du code de connexion (double vérification) par la Gmail API (OAuth 2.0), prioritaire sur le SMTP.
+#                                 Obtenir ces valeurs : deploy/README.md, « Envoyer les emails avec la Gmail API ».
+#   MAIL_HOST, MAIL_PORT, MAIL_USERNAME, MAIL_PASSWORD, MAIL_FROM
+#                                 compte email de Genesis qui envoie le code de connexion. Sans MAIL_HOST, le code est écrit dans les logs.
+
 app:
   config:
     column-visibility:
