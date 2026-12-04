@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useNavigation } from '~/services/ui/Navigation'
 const { navbars } = useNavigation()
 </script>
 

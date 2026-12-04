@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Liste des frameworks (backend, frontend) et des bases, lue dans genesis-api.
-const { data, error, pending } = useGenesisCatalog()
-const lang = (id: number) => data.value?.languages.find(l => l.id === id)?.name ?? '—'
+// Liste des frameworks et des bases (genesis-api) : services/ui/FrameworkCatalog.ts
+import { useFrameworkCatalog } from '~/services/ui/FrameworkCatalog'
+const { data, error, pending, lang, spaFrontends } = useFrameworkCatalog()
 </script>
 
 <template>
@@ -27,7 +27,7 @@ const lang = (id: number) => data.value?.languages.find(l => l.id === id)?.name 
     <div class="table-wrap"><table>
       <thead><tr><th>Nom</th><th>Port par défaut</th><th>Statut</th></tr></thead>
       <tbody>
-        <tr v-for="f in data.frontends.filter(x => x.type === 'spa')" :key="f.id">
+        <tr v-for="f in spaFrontends" :key="f.id">
           <td><div style="display:flex;align-items:center;gap:10px"><span class="logo-chip"><img :src="logoOf(f.name)" alt="" loading="lazy"></span><b>{{ f.name }}</b></div></td>
           <td>{{ f.defaultPort }}</td>
           <td><span class="badge"><span class="dot" />Disponible</span></td>

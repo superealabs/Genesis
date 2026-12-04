@@ -1,0 +1,47 @@
+/* Tailwind CSS pour tout le site vitrine (navbar, dropdowns…).
+   - Ordre des couches : le reset Tailwind (base) < styles du site (site.css) < utilitaires Tailwind.
+     Cette ligne doit être la première : c'est le premier fichier qui fixe l'ordre des couches.
+   - Pas de « preflight » (reset Tailwind) ici : site.css a sa propre base. Le reset n'est chargé
+     que par le Playground (genesis-web-core/main.css), comme avant.
+   - Couleurs préfixées « g- » (Genesis) : genesis-web-core définit déjà bg-primary, text-text…
+     pour le Playground ; avec un préfixe, les deux ne se marchent pas dessus.
+   - Les valeurs viennent des variables de site.css (--c-*), qui changent avec le thème clair / sombre :
+     une seule classe (ex. bg-g-primary) marche donc dans les deux thèmes. */
+@layer theme, base, components, site, utilities;
+
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+/* Fichiers où Tailwind cherche les classes utilisées (pages, composants, services) */
+@source '../../';
+
+/* Charte graphique V2 — « Brand Colors » et « Interactible & UI » */
+@theme inline {
+  --color-g-bg: var(--c-background);              /* Background */
+  --color-g-surface: var(--c-surface);            /* cartes, panneaux de dropdown */
+  --color-g-hover: var(--bg-hover);
+  --color-g-line: var(--line);
+
+  --color-g-text: var(--c-text);                  /* Text (H1…) */
+  --color-g-text-muted: var(--c-text-muted);      /* Text-muted (contenu) */
+  --color-g-menu-text: var(--c-menu-text);        /* texte des éléments de dropdown */
+
+  --color-g-primary: var(--c-primary);            /* Primary : 60 % */
+  --color-g-primary-shadow: var(--c-primary-shadow);
+  --color-g-primary-text: var(--c-primary-text);  /* Primary-Text #00472A */
+
+  --color-g-accent: var(--c-accent);              /* Accent : 10 %, actions qui changent le contexte */
+  --color-g-accent-shadow: var(--c-accent-shadow);
+  --color-g-accent-text: var(--c-accent-text);
+
+  --color-g-secondary-bg: var(--c-secondary-bg);  /* Background-secondary : 30 %, configuration */
+  --color-g-secondary-shadow: var(--c-secondary-shadow);
+  --color-g-secondary: var(--c-secondary);        /* Text-secondary */
+
+  --color-g-neutral-bg: var(--c-neutral-bg);      /* Background-neutral : actions peu importantes */
+  --color-g-neutral-shadow: var(--c-neutral-shadow);
+  --color-g-neutral-text: var(--c-neutral-text);
+
+  --font-g-display: 'Chillax', system-ui, sans-serif;  /* H1 uniquement, Semibold */
+  --font-g-body: 'Poppins', 'Be Vietnam Pro', system-ui, sans-serif;
+}

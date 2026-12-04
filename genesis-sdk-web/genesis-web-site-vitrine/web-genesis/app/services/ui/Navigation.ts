@@ -2,7 +2,7 @@ import { NavbarService, type Navbar } from '~/services/Navbar'
 
 export const PLAYGROUND_NAV: Navbar = {
   id: -1, nom: 'Playground', ordre: 2,
-  contents: [{ id: -1, nom: 'Générer un projet', route: '/playground', fichier: null, ordre: 1, navbaridTNavbar: { id: -1 } }]
+  contents: [{ id: -1, nom: 'Générer un projet', route: '/playground', files: { contents: [] }, ordre: 1, navbaridTNavbar: { id: -1 } }]
 }
 
 

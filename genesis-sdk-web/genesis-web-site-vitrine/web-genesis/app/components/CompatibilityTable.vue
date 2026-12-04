@@ -1,9 +1,7 @@
 <script setup lang="ts">
-// Compatibilité par framework et base de données, lue dans genesis-api.
-// Si l'API n'est pas lancée, le contenu statique (slot) est affiché.
-const { data, error, pending } = useGenesisCatalog()
-const backends = computed(() => (data.value?.frameworks ?? []).filter(f => f.isProd))
-const frontNames = computed(() => (data.value?.frontends ?? []).filter(f => f.type === 'spa').map(f => f.coreFramework || f.name).join(' · '))
+// Compatibilité par framework et base de données (genesis-api) : services/ui/CompatibilityTable.ts
+import { useCompatibilityTable } from '~/services/ui/CompatibilityTable'
+const { data, error, pending, backends, frontNames } = useCompatibilityTable()
 </script>
 
 <template>

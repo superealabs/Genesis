@@ -6,13 +6,17 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
 
-  css: ['~/assets/css/site.css'],
+  // tailwind.css en premier : il fixe l'ordre des couches CSS (voir son en-tête)
+  css: ['~/assets/css/tailwind.css', '~/assets/css/site.css'],
 
   // Sans les commentaires HTML : Headless UI (menus genesis-vsc, as="template") n'accepte qu'un seul enfant
   vue: { compilerOptions: { comments: false } },
 
   // Composants rangés en sous-dossiers (playground/...) utilisables par leur nom de fichier
   components: [{ path: '~/components', pathPrefix: false }],
+
+  // L'administration ne s'affiche que dans le navigateur (vérification du raccourci et de la connexion)
+  routeRules: { '/admin': { ssr: false } },
 
   app: {
     head: {
