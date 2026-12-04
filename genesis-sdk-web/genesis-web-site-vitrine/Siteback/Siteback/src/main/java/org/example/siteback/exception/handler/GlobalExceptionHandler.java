@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.web.server.ResponseStatusException;
 
 @Slf4j
 @RestControllerAdvice
@@ -43,6 +44,14 @@ public class GlobalExceptionHandler {
         HttpStatus.CONFLICT, "Constraint violation" , null);
         log.error("Database constraint violation: {}", ex.getMessage(), ex);
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    /** Erreurs volontaires (ex. 401 « Email ou mot de passe incorrect ») : on garde leur code et leur message */
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<RestResponse<Void>> handleResponseStatusException(ResponseStatusException ex) {
+        HttpStatus status = HttpStatus.valueOf(ex.getStatusCode().value());
+        RestResponse<Void> response = RestResponse.buildErrorResponse(status, ex.getReason(), null);
+        return ResponseEntity.status(status).body(response);
     }
 
     @ExceptionHandler(Exception.class)
