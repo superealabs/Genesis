@@ -1,14 +1,8 @@
 <script setup lang="ts">
 import GenesisInput from '@genesis-labs/web-core/core/components/ui/inputs/GenesisInput.vue'
 import illus from '~/assets/illustrations/project-summary.png'
-
-const { s } = usePlayground()
-const picker = ref(false)
-// En ligne, seul le téléchargement .zip est proposé (NUXT_PUBLIC_ALLOW_LOCAL_FOLDERS=false)
-const allowFolders = useRuntimeConfig().public.allowLocalFolders !== false
-if (!allowFolders) s.value.output = 'zip'
-const opt = (l: string[]) => l.map(v => ({ label: v, value: v }))
-const security = computed(() => [{ label: 'Aucune', value: '' }, ...opt(s.value.options.securityTypes)])
+import { usePgStepProject } from '~/services/ui/PgStepProject'
+const { s, picker, allowFolders, security, choisirDossier, opt } = usePgStepProject()
 </script>
 
 <template>
@@ -34,7 +28,7 @@ const security = computed(() => [{ label: 'Aucune', value: '' }, ...opt(s.value.
     </div>
     <Teleport to="body">
       <PgFolderPicker v-if="picker" :start="s.project.projectLocation" @close="picker = false"
-        @select="(p) => { s.project.projectLocation = p; picker = false }" />
+        @select="choisirDossier" />
     </Teleport>
   </div>
 </template>

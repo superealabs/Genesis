@@ -2,7 +2,8 @@
 import GenesisSwitch from '@genesis-labs/web-core/core/components/ui/inputs/GenesisSwitch.vue'
 import IconTrashAlt from '@genesis-labs/web-core/core/components/ui/icons/IconTrashAlt.vue'
 import illus from '~/assets/illustrations/relation-summary.png'
-const { s } = usePlayground()
+import { usePgStepRelations } from '~/services/ui/PgStepRelations'
+const { s } = usePgStepRelations()
 </script>
 
 <template>
