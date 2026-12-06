@@ -39,6 +39,10 @@ import static org.labs.genesis.config.langage.generator.framework.FrameworkMetad
 import static org.labs.genesis.config.langage.generator.project.ProjectMetadataProvider.getInitialHashMap;
 import static org.labs.genesis.config.langage.generator.project.ProjectMetadataProvider.getProjectFilesEditsHashMap;
 
+import org.labs.genesis.dashboard.generation.DashboardGenerationModelBuilder;
+import org.labs.genesis.dashboard.generation.model.DashboardGenerationModel;
+import org.labs.genesis.dashboard.technology.springmvc.metadata.SpringMvcDashboardMetadataProvider;
+
 public class ProjectGenerator {
 
     public static final Map<Integer, Project> projects;
@@ -122,6 +126,9 @@ public class ProjectGenerator {
             System.out.println("Rendered destination: " + destinationFilePath);
             System.out.println();
             FileUtils.copyFile(sourceFilePath, destinationFilePath, "");
+            if (("data_genesis/maven/mvnw".equals(sourceFilePath) || "data_genesis/gradle/gradlew".equals(sourceFilePath)) && !new File(destinationFilePath).setExecutable(true, false)) {
+                System.err.println("Unable to make wrapper executable: " + destinationFilePath);
+            }
         }
     }
 
@@ -396,6 +403,10 @@ public class ProjectGenerator {
         indicator.setText2("generation framework additional files");
         renderFilesEdits(context.getFramework().getAdditionalFiles(), projectFilesEditsHashMap);
 
+        if (context.getFramework() instanceof FrameworkMVC mvcFramework) {
+            generateDashboardFiles(context, mvcFramework, entities, projectFilesEditsHashMap, indicator);
+        }
+
         String securityType = (String) context.getFrameworkConfiguration().get("securityType");
         System.out.println(securityType + " SECURITYYY");
 
@@ -457,6 +468,41 @@ public class ProjectGenerator {
         } catch (Exception e) {
             System.err.println("   ⚠️  Post-setup Django échoué: " + e.getMessage());
         }
+    }
+
+    private void generateDashboardFiles(ProjectGenerationContext context, FrameworkMVC mvcFramework, List<TableMetadata> entities, HashMap<String, Object> projectFilesEditsHashMap, ProgressReporter indicator) throws Exception {
+        if (!isDashboardEnabled(context)) {
+            return;
+        }
+        List<FilesEdit> dashboardFiles = mvcFramework.getDashboardFiles();
+
+        if (dashboardFiles == null || dashboardFiles.isEmpty()) {
+            return;
+        }
+
+        List<TableMetadata> availableTables = resolveDashboardTables(context, entities);
+        DashboardGenerationModel dashboardModel = DashboardGenerationModelBuilder.build(context.getDashboardConfiguration(), availableTables);
+
+        if (!dashboardModel.isEnabled() || dashboardModel.isEmpty()) {
+            return;
+        }
+
+        HashMap<String, Object> dashboardHashMap = new HashMap<>(projectFilesEditsHashMap);
+        dashboardHashMap.putAll(SpringMvcDashboardMetadataProvider.getDashboardHashMap(dashboardModel));
+        indicator.setText2("generation dashboard files");
+        renderFilesEdits(dashboardFiles, dashboardHashMap);
+    }
+
+    private boolean isDashboardEnabled(ProjectGenerationContext context) {
+        return context.getDashboardConfiguration() != null && context.getDashboardConfiguration().isEnabled();
+    }
+
+    private List<TableMetadata> resolveDashboardTables(ProjectGenerationContext context, List<TableMetadata> entities) {
+        if (entities != null && !entities.isEmpty()) {
+            return entities;
+        }
+
+        return context.getAllTables();
     }
 
     /**
@@ -780,7 +826,19 @@ public class ProjectGenerator {
         FrameworkMVC framework = (FrameworkMVC) context.getFramework();
         Language language = context.getLanguage();
 
-        Map<String, Object> frameworkOptions = context.getFrameworkConfiguration();
+        Map<String, Object> frameworkOptions = new HashMap<>(context.getFrameworkConfiguration());
+        frameworkOptions.put("dashboardEnabled", framework.getId() == Constantes.Spring_MVC_ID && isDashboardEnabled(context));
+        if (framework.getId() == Constantes.Spring_MVC_ID && isDashboardEnabled(context)) {
+            frameworkOptions.put(
+                    "pageScripts",
+                    """
+                    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+                    <script th:src="@{/js/dashboard.js}"></script>
+                    """
+            );
+        } else {
+            frameworkOptions.put("pageScripts", "");
+        }
         ViewsTemplate viewsTemplate = context.getViewsTemplate();
         String groupLink = context.getGroupLink();
 
@@ -788,6 +846,10 @@ public class ProjectGenerator {
         viewsGenerator.generateMainLayout(framework, frameworkOptions, language, viewsTemplate, allEntities.toArray(new TableMetadata[0]), context.getDestinationFolder(), context.getProjectName(), groupLink);
         viewsGenerator.generateErrorPage(framework, frameworkOptions, language, viewsTemplate, allEntities.toArray(new TableMetadata[0]), context.getDestinationFolder(), context.getProjectName(), groupLink);
         viewsGenerator.generateResources(framework, frameworkOptions, language, viewsTemplate, allEntities.toArray(new TableMetadata[0]), context.getDestinationFolder(), context.getProjectName(), groupLink);
+        if (framework.getId() == Constantes.Spring_MVC_ID) {
+            generateDashboardView(context, viewsGenerator, allEntities);
+        }
+
         for (TableMetadata tableMetadata : allEntities) {
             generateViewsComponents(
                     context,
@@ -952,5 +1014,43 @@ public class ProjectGenerator {
         indicator.setProgress(0.9, "Finalisation generation","generating genesis file context");
         GenesisContextBuilder contextBuilder = new GenesisContextBuilder();
         return contextBuilder.generateGenesisfile(context);
+    }
+
+    private void generateDashboardView(ProjectGenerationContext context, IViewsGenerator viewsGenerator, List<TableMetadata> entities) throws Exception {
+        if (!(context.getFramework() instanceof FrameworkMVC framework)) {
+            return;
+        }
+
+        if (!isDashboardEnabled(context)) {
+            return;
+        }
+
+        if (!context.isGenerateViewsTemplates()) {
+            return;
+        }
+
+        if (framework.getView() == null
+                || framework.getView().getDashboard() == null) {
+            return;
+        }
+
+        ViewsTemplate viewsTemplate =
+                context.getViewsTemplate();
+
+        if (viewsTemplate == null) {
+            return;
+        }
+
+        List<TableMetadata> availableTables = resolveDashboardTables(context, entities);
+
+        DashboardGenerationModel dashboardModel = DashboardGenerationModelBuilder.build(context.getDashboardConfiguration(), availableTables);
+
+        if (!dashboardModel.isEnabled() || dashboardModel.isEmpty()) {
+            return;
+        }
+
+        HashMap<String, Object> dashboardMetadata = SpringMvcDashboardMetadataProvider.getDashboardHashMap(dashboardModel);
+
+        viewsGenerator.generateDashboardView(framework, context.getFrameworkConfiguration(), context.getLanguage(), viewsTemplate, dashboardMetadata, entities.toArray(new TableMetadata[0]), context.getDestinationFolder(), context.getProjectName(), context.getGroupLink());
     }
 }

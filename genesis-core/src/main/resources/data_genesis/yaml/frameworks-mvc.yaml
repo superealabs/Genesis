@@ -3419,6 +3419,60 @@
     logoPath: "${destinationFolder}/${majStart(projectName)}/src/main/resources/static/images"
     langsPath: "${destinationFolder}/${majStart(projectName)}/src/main/resources/static/i18n"
   additionalFiles:
+    - fileType: "ReadmeFile"
+      fileName: "README"
+      extension: "md"
+      content: |
+        - Project Description:
+        "${projectDescription}"
+
+        - Project Architecture:
+        ```text
+        ${majStart(projectName)}/
+        ├── src/main/java/                      # Application source code
+        │   └── <group>/<project>/
+        │       ├── config/                     # Application configuration
+        │       ├── controllers/                # Generated MVC controllers
+        │       ├── models/                     # Entities and DTOs
+        │       ├── repositories/               # Data access layer
+        │       ├── services/                   # Business logic
+        │       └── utils/                      # Utility classes
+        └── src/main/resources/
+            ├── application.yml                 # Application configuration
+            ├── static/                         # CSS, JavaScript, images and translations
+            └── templates/                      # Thymeleaf views
+        ```
+
+        - Technical Prerequisites:
+          - A JDK compatible with the selected Spring Boot version
+          - Maven or Gradle, depending on the selected build tool
+          - An accessible database containing the schema used for generation
+
+        - Database Configuration:
+          Check `spring.datasource.url`, `spring.datasource.username` and
+          `spring.datasource.password` in `src/main/resources/application.yml`.
+
+        - Run the Application:
+          - Option 1 - Maven:
+              ./mvnw spring-boot:run
+              Windows: mvnw.cmd spring-boot:run
+          - Option 2 - Gradle:
+              ./gradlew bootRun
+              Windows: gradlew.bat bootRun
+
+        - Access the Application:
+          Open your browser and navigate to: http://localhost:${projectPort}
+          The port can be changed using `server.port` in `src/main/resources/application.yml`.
+
+        {{#if useAuthSession}}- Authentication:
+          - Login URL: /login
+          - Default Account :
+            - Username: admin
+            - Email: admin@user.com
+            - Password: Pwd@123
+        {{else}}{{removeLine}}{{/if}}
+      destinationPath: "${destinationFolder}/${majStart(projectName)}/"
+
     - fileType: "MainFile"
       fileName: "${majStart(projectName)}Application"
       extension: "java"
@@ -4790,6 +4844,992 @@
         }
       destinationPath: "${destinationFolder}/${majStart(projectName)}/src/main/java/${groupLinkPath}/${lowerCase(projectName)}/services/generic"
 
+  dashboardFiles:
+    - fileType: "DashboardService"
+      fileName: "DashboardService"
+      extension: "java"
+      content: |
+        package ${groupLink}.${lowerCase(projectName)}.services;
+
+        import jakarta.persistence.EntityManager;
+        import jakarta.persistence.PersistenceContext;
+        import jakarta.persistence.Query;
+        import org.slf4j.Logger;
+        import org.slf4j.LoggerFactory;
+        import org.springframework.stereotype.Service;
+
+        import java.util.ArrayList;
+        import java.util.LinkedHashMap;
+        import java.util.List;
+        import java.util.Map;
+
+        @Service
+        public class DashboardService {
+            private static final Logger LOGGER = LoggerFactory.getLogger(DashboardService.class);
+
+            @PersistenceContext
+            private EntityManager entityManager;
+
+            public Map<String, List<Map<String, Object>>> loadDashboard() {
+                Map<String, List<Map<String, Object>>> data = new LinkedHashMap<>();
+
+                {{#each dashboardQueries}}
+                data.put("${this.id}", executeQuery("${this.id}", ${this.sqlJava}, ${this.parametersJava}, ${this.aliasesJava}, ${this.limitJava}));
+                {{/each}}
+
+                return data;
+            }
+
+            private List<Map<String, Object>> executeQuery(String visualizationId, String sql, List<Object> parameters, List<String> aliases, Integer limit) {
+                try {
+                    Query query = entityManager.createNativeQuery(sql);
+
+                    for (int index = 0;
+                         index < parameters.size();
+                         index++) {
+
+                        query.setParameter(index + 1, parameters.get(index));
+                    }
+
+                    if (limit != null && limit > 0) {
+                        query.setMaxResults(limit);
+                    }
+
+                    List<?> results = query.getResultList();
+                    List<Map<String, Object>> rows = new ArrayList<>();
+                    for (Object result : results) {
+                        Object[] values = result instanceof Object[]
+                                        ? (Object[]) result
+                                        : new Object[]{result};
+                        Map<String, Object> row = new LinkedHashMap<>();
+
+                        for (int index = 0;
+                             index < values.length;
+                             index++) {
+                            String alias = index < aliases.size()
+                                            ? aliases.get(index)
+                                            : "value" + index;
+                            row.put(alias, values[index]);
+                        }
+                        rows.add(row);
+                    }
+                    return rows;
+
+                } catch (Exception exception) {
+                    LOGGER.error("Unable to load dashboard visualization: {}",visualizationId, exception);
+                    return new ArrayList<>();
+                }
+            }
+        }
+      destinationPath: "${destinationFolder}/${majStart(projectName)}/src/main/java/${groupLinkPath}/${lowerCase(projectName)}/services"
+
+    - fileType: "DashboardController"
+      fileName: "DashboardController"
+      extension: "java"
+      content: |
+        package ${groupLink}.${lowerCase(projectName)}.controllers;
+
+        import ${groupLink}.${lowerCase(projectName)}.services.DashboardService;
+        import org.springframework.stereotype.Controller;
+        import org.springframework.ui.Model;
+        import org.springframework.web.bind.annotation.GetMapping;
+        import org.springframework.web.bind.annotation.RequestMapping;
+
+        @Controller
+        @RequestMapping("/dashboard")
+        public class DashboardController {
+
+            private final DashboardService dashboardService;
+
+            public DashboardController(DashboardService dashboardService) {
+                this.dashboardService = dashboardService;
+            }
+
+            @GetMapping
+            public String index(Model model) {
+                model.addAttribute("pageTitle","Dashboard");
+                model.addAttribute("dashboardData", dashboardService.loadDashboard());
+                model.addAttribute("dashboardPages", ${dashboardPagesJava});
+
+                return "dashboard/index";
+            }
+        }
+      destinationPath: "${destinationFolder}/${majStart(projectName)}/src/main/java/${groupLinkPath}/${lowerCase(projectName)}/controllers"
+
+    - fileType: "DashboardJavascript"
+      fileName: "dashboard"
+      extension: "js"
+      content: |
+        if (window.Chart && window.ChartDataLabels) {
+            Chart.register(ChartDataLabels);
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            initializeDashboardLayouts();
+            observeDashboardLayouts();
+            initializeDashboardPagination();
+            observeDashboardChartTheme();
+            observeDashboardLanguage();
+            document.querySelector("[data-dashboard-refresh]")?.addEventListener("click", () => window.location.reload());
+        });
+
+        function initializeDashboardPagination() {
+            const pages = Array.from(document.querySelectorAll("[data-dashboard-page]"));
+            const pagination = document.querySelector("[data-dashboard-pagination]");
+
+            if (pages.length === 0) {
+                return;
+            }
+
+            let currentPageIndex = 0;
+
+            const pageButtons =
+                pagination
+                ? Array.from(
+                    pagination.querySelectorAll(
+                        "[data-dashboard-page-button]"
+                    )
+                )
+                : [];
+
+            const previousButton =
+                pagination
+                ? pagination.querySelector(
+                    "[data-dashboard-page-previous]"
+                )
+                : null;
+
+            const nextButton =
+                pagination
+                ? pagination.querySelector(
+                    "[data-dashboard-page-next]"
+                )
+                : null;
+
+            function selectPage(pageIndex) {
+                if (pageIndex < 0 || pageIndex >= pages.length) {
+                    return;
+                }
+
+                currentPageIndex = pageIndex;
+
+                pages.forEach(
+                    function (page, index) {
+                        page.hidden = index !== currentPageIndex;
+                    }
+                );
+
+                pageButtons.forEach(
+                    function (button) {
+                        const buttonIndex = Number.parseInt(button.dataset.dashboardPageIndex, 10);
+                        button.classList.toggle("active",buttonIndex === currentPageIndex);
+                    }
+                );
+
+                if (previousButton) {
+                    previousButton.disabled = currentPageIndex === 0;
+                }
+
+                if (nextButton) {
+                    nextButton.disabled = currentPageIndex === pages.length - 1;
+                }
+
+                const activePage = pages[currentPageIndex];
+                updateDashboardGridLayout(activePage.querySelector(".dashboard-grid"));
+                refreshDashboardPage(activePage);
+                activePage.querySelectorAll("canvas").forEach(canvas => {
+                    if (window.Chart) Chart.getChart(canvas)?.resize();
+                });
+                window.dispatchEvent(new Event("resize"));
+            }
+
+            pageButtons.forEach(
+                function (button) {
+                    button.addEventListener(
+                        "click",
+                        function () {
+                            const pageIndex = Number.parseInt(button.dataset.dashboardPageIndex, 10);
+
+                            if (Number.isFinite(pageIndex)) {
+                                selectPage(pageIndex);
+                            }
+                        }
+                    );
+                }
+            );
+
+            if (previousButton) {
+                previousButton.addEventListener(
+                    "click",
+                    function () {
+                        selectPage(currentPageIndex - 1);
+                    }
+                );
+            }
+
+            if (nextButton) {
+                nextButton.addEventListener(
+                    "click",
+                    function () {
+                        selectPage(currentPageIndex + 1);
+                    }
+                );
+            }
+
+            selectPage(
+                0
+            );
+        }
+
+        function refreshDashboardPage(page) {
+
+            if (!page) {
+                return;
+            }
+
+            const widgets = page.querySelectorAll(".dashboard-widget");
+
+            widgets.forEach(
+                function (widget) {
+
+                    if (widget.dataset.dashboardRendered === "true") {
+                        return;
+                    }
+
+                    renderDashboardWidget(widget);
+
+                    widget.dataset.dashboardRendered = "true";
+                }
+            );
+        }
+
+        function renderDashboardWidget(widget) {
+            const visualizationId = widget.dataset.dashboardId;
+            const visualizationType = (widget.dataset.dashboardType || "").toUpperCase();
+            const dataElement = document.getElementById("dashboard-data-" + visualizationId);
+            if (!dataElement) {
+                showDashboardEmpty(widget);
+                return;
+            }
+            let rows;
+            try {
+                rows = JSON.parse(dataElement.textContent.trim());
+            } catch (error) {
+                console.error(
+                        "Unable to parse dashboard data:",
+                        visualizationId,
+                        error
+                );
+                showDashboardEmpty(widget);
+                return;
+            }
+            if (!Array.isArray(rows) || rows.length === 0) {
+                showDashboardEmpty(widget);
+                return;
+            }
+
+            const fields = readDashboardFields(widget);
+            const options = readDashboardOptions(widget);
+            switch (visualizationType) {
+                case "KPI":
+                    renderKpi(widget, rows, fields, options);
+                    break;
+
+                case "TABLE":
+                    renderTable(widget, rows,fields);
+                    break;
+
+                case "BAR_VERTICAL":
+                    renderCategoryChart(widget, rows, fields, "bar", false, options);
+                    break;
+
+                case "BAR_HORIZONTAL":
+                    renderCategoryChart(widget, rows, fields, "bar", true, options);
+                    break;
+
+                case "LINE":
+                    renderCategoryChart(widget, rows, fields, "line", false, options);
+                    break;
+
+                case "PIE":
+                    renderCategoryChart(widget, rows, fields, "pie", false, options);
+                    break;
+
+                case "DONUT":
+                    renderCategoryChart(widget, rows, fields, "doughnut", false, options);
+                    break;
+
+                case "SCATTER":
+                    renderScatter(widget, rows, fields, options);
+                    break;
+
+                case "MAP":
+                    renderMap(widget, rows, fields, options);
+                    break;
+
+                default:
+                    console.warn(
+                            "Unsupported dashboard visualization:",
+                            visualizationType
+                    );
+
+                    showDashboardEmpty(widget);
+                    break;
+            }
+        }
+
+        function readDashboardFields(widget) {
+
+            return Array
+                    .from(widget.querySelectorAll(".dashboard-field"))
+                    .map(function (field) {
+
+                        return {
+                            key: field.dataset.key,
+                            column: field.dataset.column,
+                            role: field.dataset.role
+                        };
+                    });
+        }
+
+        function findField(fields, role, index) {
+            const matchingFields =
+                    fields.filter(
+                            function (field) {
+                                return field.role === role;
+                            }
+                    );
+            return matchingFields[index || 0];
+        }
+
+        function renderKpi(widget, rows, fields, options) {
+            const measure = findField(fields, "MEASURE");
+
+            if (!measure) {
+                showDashboardEmpty(widget);
+                return;
+            }
+
+            const value = rows[0][measure.key];
+            const target = widget.querySelector("[data-dashboard-target]");
+
+            target.textContent = formatDashboardValue(value, options);
+        }
+
+        function renderTable(widget, rows, fields) {
+
+            const columns = fields.filter(
+                                function (field) {
+                                    return field.role === "COLUMN";
+                                }
+                            );
+
+            if (columns.length === 0) {
+                showDashboardEmpty(widget);
+                return;
+            }
+
+            const table = widget.querySelector(
+                              ".dashboard-table"
+                          );
+
+            const head = table.querySelector("thead");
+            const body = table.querySelector("tbody");
+            head.replaceChildren();
+            body.replaceChildren();
+            const headerRow = document.createElement("tr");
+
+            columns.forEach(function (column) {
+                const th = document.createElement("th");
+                th.textContent = column.column || column.key;
+                headerRow.appendChild(th);
+            });
+
+            head.appendChild(headerRow);
+
+            rows.forEach(function (row) {
+                const tr = document.createElement("tr");
+                columns.forEach(function (column) {
+                    const td = document.createElement("td");
+                    td.textContent = formatDashboardValue(row[column.key]);
+                    tr.appendChild(td);
+                });
+                body.appendChild(tr);
+            });
+        }
+
+        function getCssVariable(name, fallback) {
+            return getComputedStyle(document.body || document.documentElement).getPropertyValue(name).trim()
+                || getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+        }
+
+        function observeDashboardChartTheme() {
+            let pending = false;
+            const observer = new MutationObserver(() => {
+                if (pending) return;
+                pending = true;
+                queueMicrotask(() => {
+                    pending = false;
+                    document.querySelectorAll(".dashboard-widget canvas").forEach(canvas => {
+                        if (!window.Chart) return;
+                        const chart = Chart.getChart(canvas);
+                        if (!chart) return;
+                        chart.destroy();
+                        const widget = canvas.closest(".dashboard-widget");
+                        widget.dataset.dashboardRendered = "false";
+                        if (!widget.closest("[hidden]")) {
+                            renderDashboardWidget(widget);
+                            Chart.getChart(canvas)?.update("none");
+                            widget.dataset.dashboardRendered = "true";
+                        }
+                    });
+                });
+            });
+            const options = {attributes: true, attributeFilter: ["data-theme", "class", "style"]};
+            observer.observe(document.documentElement, options);
+            observer.observe(document.body, options);
+        }
+
+        function observeDashboardLanguage() {
+            new MutationObserver(() => {
+                document.querySelectorAll(".dashboard-widget").forEach(widget => {
+                    const canvas = widget.querySelector("canvas");
+                    if (canvas && window.Chart) Chart.getChart(canvas)?.destroy();
+                    widget.dataset.dashboardRendered = "false";
+                    if (!widget.closest("[hidden]")) {
+                        renderDashboardWidget(widget);
+                        widget.dataset.dashboardRendered = "true";
+                    }
+                });
+            }).observe(document.documentElement, {attributes: true, attributeFilter: ["lang"]});
+        }
+
+        function getDashboardPrimaryColor() {
+            return getCssVariable("--primary-color", "#4285f4");
+        }
+
+        function dashboardColorChannels(color) {
+            const context = document.createElement("canvas").getContext("2d");
+            context.fillStyle = color;
+            context.fillRect(0, 0, 1, 1);
+            return Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3);
+        }
+
+        function colorWithOpacity(color, opacity) {
+            return "rgba(" + dashboardColorChannels(color).join(",") + "," + opacity + ")";
+        }
+
+        function getDashboardChartTheme() {
+            return {
+                primary: getDashboardPrimaryColor(),
+                text: getCssVariable("--text-secondary", "#64748b"),
+                background: getCssVariable("--bg-secondary", "#f8fafc"),
+                grid: colorWithOpacity(getCssVariable("--border-color", "#94a3b8"), 0.35)
+            };
+        }
+
+        function getDashboardPalette(count) {
+            const primary = getDashboardPrimaryColor();
+            const [r, g, b] = dashboardColorChannels(primary).map(value => value / 255);
+            const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+            let hue = 0;
+            if (delta) {
+                hue = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
+                hue = (hue * 60 + 360) % 360;
+            }
+            return Array.from({length: count}, (_, index) => index === 0 ? primary
+                : "hsl(" + ((hue + index * 137.508) % 360) + ", 55%, " + (index % 2 ? 57 : 44) + "%)");
+        }
+
+        function getDashboardLegendOptions(options, circular, theme) {
+            return {
+                display: circular || Boolean(options.legendTitle),
+                position: circular ? "bottom" : "top",
+                maxHeight: 64,
+                labels: {color: theme.text, usePointStyle: true, pointStyle: "circle", boxWidth: 8, boxHeight: 8, padding: 12},
+                title: {display: Boolean(options.legendTitle), text: options.legendTitle, color: theme.text}
+            };
+        }
+
+        function getDashboardScales(options, horizontal, scatter, theme) {
+            function axis(title, numeric, formatter) {
+                return {
+                    border: {display: false},
+                    grid: {display: numeric, color: theme.grid},
+                    title: {display: Boolean(title), text: title, color: theme.text},
+                    ticks: {color: theme.text, maxTicksLimit: 8, ...(numeric ? {callback: formatter} : {})}
+                };
+            }
+            if (scatter) {
+                return {
+                    x: axis(options.legendX, true, value => formatScatterNumber(value, options.valuePrefixX, options.valueSuffixX, options.decimalsX)),
+                    y: axis(options.legendY, true, value => formatScatterNumber(value, options.valuePrefixY, options.valueSuffixY, options.decimalsY))
+                };
+            }
+            const number = value => formatChartNumber(value, options);
+            return {
+                x: axis(horizontal ? options.legendY : options.legendX, horizontal, number),
+                y: axis(horizontal ? options.legendX : options.legendY, !horizontal, number)
+            };
+        }
+
+        function getDashboardChartOptions(options, theme, circular, tooltipLabel) {
+            return {
+                responsive: true,
+                maintainAspectRatio: false,
+                animation: {duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450, easing: "easeOutQuart"},
+                plugins: {
+                    legend: getDashboardLegendOptions(options, circular, theme),
+                    tooltip: {
+                        backgroundColor: "rgba(17, 24, 39, 0.92)", titleColor: "#f8fafc", bodyColor: "#f8fafc",
+                        padding: 12, cornerRadius: 8, displayColors: true,
+                        callbacks: {label: tooltipLabel}
+                    },
+                    datalabels: {display: false}
+                }
+            };
+        }
+
+        function renderCategoryChart(widget, rows, fields, chartType, horizontal, visualOptions) {
+            const dimension = findField(fields, "DIMENSION");
+            const measure = findField(fields, "MEASURE");
+            if (!dimension || !measure) {
+                showDashboardEmpty(widget);
+                return;
+            }
+            const labels = rows.map(row => row[dimension.key]);
+            const values = rows.map(row => toDashboardNumber(row[measure.key]));
+            const circular = chartType === "pie" || chartType === "doughnut";
+            const theme = getDashboardChartTheme();
+            const dataset = {label: visualOptions.legendY || measure.column || measure.key, data: values};
+            if (circular) {
+                Object.assign(dataset, {
+                    backgroundColor: getDashboardPalette(values.length), borderColor: theme.background,
+                    borderWidth: 2, hoverOffset: 6
+                });
+            } else if (chartType === "line") {
+                Object.assign(dataset, {
+                    borderColor: theme.primary, backgroundColor: colorWithOpacity(theme.primary, 0.10),
+                    borderWidth: 2.5, tension: 0.35, fill: true,
+                    pointRadius: 3, pointHoverRadius: 5, pointBackgroundColor: theme.primary
+                });
+            } else {
+                Object.assign(dataset, {
+                    backgroundColor: colorWithOpacity(theme.primary, 0.75), borderColor: theme.primary,
+                    hoverBackgroundColor: colorWithOpacity(theme.primary, 0.95),
+                    borderWidth: 1, borderRadius: 6, borderSkipped: false,
+                    categoryPercentage: 0.85, barPercentage: 0.9,
+                    ...(values.length === 1 ? {maxBarThickness: 120} : {})
+                });
+            }
+            const options = getDashboardChartOptions(visualOptions, theme, circular,
+                context => formatChartNumber(circular ? context.parsed : horizontal ? context.parsed.x : context.parsed.y, visualOptions));
+            options.indexAxis = horizontal ? "y" : "x";
+            options.scales = circular ? {} : getDashboardScales(visualOptions, horizontal, false, theme);
+            if (chartType === "doughnut") options.cutout = "64%";
+            if (circular) {
+                options.layout = {padding: 6};
+                options.plugins.datalabels = {
+                    color: theme.text, backgroundColor: colorWithOpacity(theme.background, 0.94),
+                    borderRadius: 4, padding: 3, font: {weight: "bold", size: 11},
+                    display: "auto", clamp: true,
+                    formatter: function (value, context) {
+                        const total = context.dataset.data.reduce((sum, current) => sum + Math.abs(Number(current) || 0), 0);
+                        const percentage = total ? Math.abs(Number(value) || 0) / total * 100 : 0;
+                        
+                        const area = context.chart.chartArea;
+                        return percentage >= 5 && area && Math.min(area.width, area.height) >= 140
+                            ? Math.round(percentage) + "%" : "";
+                    }
+                };
+            }
+            new Chart(widget.querySelector("canvas[data-dashboard-target]"), {
+                type: chartType, data: {labels: labels, datasets: [dataset]}, options: options
+            });
+        }
+
+        function formatChartNumber(value,options) {
+            const numericValue =Number(value);
+
+            if (!Number.isFinite(numericValue)) {
+                return value == null? "-" : String(value);
+            }
+
+            const decimals = Number.isFinite(options?.decimals) ? options.decimals : 0;
+            const formatted = new Intl.NumberFormat(document.documentElement.lang || localStorage.getItem("lang") || "en",{minimumFractionDigits:decimals,maximumFractionDigits:decimals}).format(numericValue);
+            return (options?.valuePrefix || "")
+                + formatted
+                + (options?.valueSuffix || "");
+        }
+
+        function renderScatter(widget, rows, fields, visualOptions) {
+            const xField = findField(fields, "VALUE", 0);
+            const yField = findField(fields, "VALUE", 1);
+            const labelField = findField(fields, "COLUMN") || findField(fields, "DIMENSION");
+            if (!xField || !yField) {
+                showDashboardEmpty(widget);
+                return;
+            }
+            const theme = getDashboardChartTheme();
+            const options = getDashboardChartOptions(visualOptions, theme, false, context => {
+                const x = formatScatterNumber(context.parsed.x, visualOptions.valuePrefixX, visualOptions.valueSuffixX, visualOptions.decimalsX);
+                const y = formatScatterNumber(context.parsed.y, visualOptions.valuePrefixY, visualOptions.valueSuffixY, visualOptions.decimalsY);
+                const label = context.raw.label;
+                return (label ? label + " — " : "") + "X: " + x + " | Y: " + y;
+            });
+            options.scales = getDashboardScales(visualOptions, false, true, theme);
+            new Chart(widget.querySelector("canvas[data-dashboard-target]"), {
+                type: "scatter",
+                data: {datasets: [{
+                    label: visualOptions.legendY || yField.column || yField.key,
+                    data: rows.filter(row => row[xField.key] != null && row[yField.key] != null)
+                        .map(row => ({x: toDashboardNumber(row[xField.key]), y: toDashboardNumber(row[yField.key]),
+                            label: labelField && row[labelField.key] != null ? String(row[labelField.key]) : ""})),
+                    backgroundColor: colorWithOpacity(theme.primary, 0.65), borderColor: theme.primary,
+                    pointRadius: 5, pointHoverRadius: 7, pointBorderWidth: 1
+                }]},
+                options: options
+            });
+        }
+
+        function renderMap(widget, rows, fields, visualOptions) {
+          const latitudeField = findField(fields, "LATITUDE");
+          const longitudeField = findField(fields, "LONGITUDE");
+          const labelField = findField(fields, "COLUMN");
+          const valueField = findField(fields, "MEASURE");
+
+          if (!latitudeField || !longitudeField) {
+            showDashboardEmpty(widget);
+            return;
+          }
+
+          const container = widget.querySelector(".dashboard-map-container");
+
+          if (!container) {
+            showDashboardEmpty(widget);
+            return;
+          }
+
+          const points = rows.map(function (row) {
+            const latitude = Number(row[latitudeField.key]);
+            const longitude = Number(row[longitudeField.key]);
+            if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+              return null;
+            }
+
+            if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+              return null;
+            }
+
+            const label = labelField ? row[labelField.key] : null;
+            const value = valueField ? Number(row[valueField.key]) : null;
+            return {
+              latitude: latitude,
+              longitude: longitude,
+              label:
+                  label == null ? "" : String(label),
+
+              value:
+                  Number.isFinite(value) ? value : null
+            };
+          }
+          )
+          .filter(
+              function (point) {
+              return point != null;
+            }
+          );
+
+          if (points.length === 0) {
+            showDashboardEmpty(widget);
+            return;
+          }
+
+          if (widget.dashboardMap) widget.dashboardMap.remove();
+          const map = L.map(container);
+          widget.dashboardMap = map;
+
+          L.tileLayer(
+            "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+            {
+              maxZoom: 19,
+              attribution:
+                "&copy; OpenStreetMap contributors"
+            }
+          ).addTo(map);
+
+          const bounds = [];
+
+          points.forEach(
+              function (point) {
+                const latLng = [point.latitude, point.longitude];
+                bounds.push(latLng);
+
+                let marker;
+
+                if (visualOptions.markerType === "BUFFER") {
+                  marker = L.circleMarker(latLng, {
+                                                      radius:
+                                                        calculateMapRadius(
+                                                        point.value
+                                                        )
+                                                  }
+                            );
+                } else {
+                  marker = L.marker(latLng);
+                }
+                marker.addTo(map);
+                if (point.label) {
+                    marker.bindTooltip(
+                        escapeDashboardHtml(
+                            point.label
+                        ),
+                        {
+                          permanent: true,
+                          direction: "top",
+                          offset: [0, -8]
+                        }
+                    );
+                }
+                const popupContent = buildMapPopup(point, visualOptions);
+
+                if (popupContent) {
+                  marker.bindPopup(popupContent);
+                }
+            }
+          );
+
+          if (bounds.length === 1) {
+            map.setView(bounds[0], 13);
+          } else {
+            map.fitBounds(bounds, {
+                                    padding:
+                                      [20, 20]
+                                  }
+                          );
+            }
+
+          setTimeout(
+            function () {
+              map.invalidateSize();
+            },
+            0
+          );
+        }
+
+        function calculateMapRadius(value) {
+          if (!Number.isFinite(value) || value <= 0) {
+            return 8;
+          }
+
+          const radius = Math.sqrt(value) / 20;
+          return Math.max(6, Math.min(radius, 30));
+        }
+
+        function buildMapPopup(point, visualOptions) {
+          const parts = [];
+
+          if (point.label) {
+
+            parts.push(
+              "<strong>"
+              + escapeDashboardHtml(
+                point.label
+              )
+              + "</strong>"
+            );
+          }
+
+          if (point.value != null) {
+
+            parts.push(
+              escapeDashboardHtml(
+                formatChartNumber(
+                  point.value,
+                  visualOptions
+                )
+              )
+            );
+          }
+
+          if (parts.length === 0) {
+            return null;
+          }
+
+          return parts.join(
+            "<br>"
+          );
+        }
+
+        function escapeDashboardHtml(
+          value
+        ) {
+
+          if (value == null) {
+            return "";
+          }
+
+          const element =
+            document.createElement(
+              "div"
+            );
+
+          element.textContent =
+            String(value);
+
+          return element.innerHTML;
+        }
+
+        function formatScatterNumber(value, prefix, suffix, decimals) {
+          const numericValue = Number(value);
+
+          if (!Number.isFinite(numericValue)) {
+            return "-";
+          }
+
+          const precision = Number.isFinite(decimals) ? decimals : 0;
+
+          return (prefix || "") + new Intl.NumberFormat(document.documentElement.lang || localStorage.getItem("lang") || "en",{minimumFractionDigits:precision,maximumFractionDigits:precision}).format(numericValue)+ (suffix || "");
+        }
+
+        function showDashboardEmpty(widget) {
+            const empty = widget.querySelector(
+                            "[data-dashboard-empty]"
+                          );
+
+            const target = widget.querySelector(
+                            "[data-dashboard-target]"
+                          );
+
+            if (target) {
+                target.hidden = true;
+            }
+
+            if (empty) {
+                empty.hidden = false;
+            }
+        }
+
+        function toDashboardNumber(value) {
+            if (value == null) {
+                return 0;
+            }
+            const number = Number(value);
+            return Number.isFinite(number) ? number : 0;
+        }
+
+        function formatDashboardValue(value, options) {
+            if (value == null) {
+                return "-";
+            }
+            const prefix = options?.valuePrefix || "";
+            const suffix = options?.valueSuffix || "";
+            if (typeof value === "number") {
+                const decimals =Number.isFinite(options?.decimals)
+                        ? options.decimals
+                        : 0;
+                const formatted = new Intl.NumberFormat(document.documentElement.lang || localStorage.getItem("lang") || "en",{minimumFractionDigits:decimals, maximumFractionDigits:decimals}).format(value);
+                return prefix + formatted + suffix;
+            }
+
+            return prefix + String(value) + suffix;
+        }
+
+        function readDashboardOptions(widget) {
+          const decimals = Number.parseInt(widget.dataset.decimals, 10);
+          const decimalsX = Number.parseInt(widget.dataset.decimalsX, 10);
+          const decimalsY = Number.parseInt(widget.dataset.decimalsY, 10);
+
+          return {
+            legendX:
+              widget.dataset.legendX || "",
+
+            legendY:
+              widget.dataset.legendY || "",
+
+            legendTitle:
+              widget.dataset.legendTitle || "",
+
+            markerType:
+                (widget.dataset.markerType || "PIN").toUpperCase(),
+
+            valuePrefix:
+              widget.dataset.valuePrefix || "",
+
+            valueSuffix:
+              widget.dataset.valueSuffix || "",
+
+            decimals:
+                Number.isFinite(decimals) ? decimals : 0,
+
+            valuePrefixX:
+              widget.dataset.valuePrefixX || "",
+
+            valueSuffixX:
+              widget.dataset.valueSuffixX || "",
+
+            decimalsX:
+                Number.isFinite(decimalsX) ? decimalsX : 0,
+
+            valuePrefixY:
+              widget.dataset.valuePrefixY || "",
+
+            valueSuffixY:
+              widget.dataset.valueSuffixY || "",
+
+            decimalsY:
+                Number.isFinite(decimalsY) ? decimalsY : 0
+          };
+        }
+
+        function updateDashboardGridLayout(grid) {
+            if (!grid || !grid.clientWidth || grid.closest("[hidden]")) return;
+            if (window.matchMedia("(max-width: 900px)").matches) {
+                grid.style.removeProperty("--dashboard-cell-size");
+                return;
+            }
+            const widgets = Array.from(grid.querySelectorAll(".dashboard-widget"));
+            const rows = Math.max(1, ...widgets.map(widget => Number(widget.dataset.layoutY || 0) + Number(widget.dataset.layoutHeight || 1)));
+            const style = getComputedStyle(grid);
+            const gap = Number.parseFloat(style.rowGap) || 0;
+            const columnGap = Number.parseFloat(style.columnGap) || 0;
+            const page = grid.closest(".dashboard-page");
+            const sheet = grid.closest(".dashboard-page-sheet");
+            const pagination = page.querySelector(".dashboard-pagination");
+            const sheetStyle = getComputedStyle(sheet);
+            const paginationStyle = pagination ? getComputedStyle(pagination) : null;
+            const paginationHeight = pagination && !pagination.hidden
+                ? pagination.getBoundingClientRect().height + (parseFloat(paginationStyle.marginTop) || 0) : 0;
+            
+            const availableHeight = window.innerHeight - grid.getBoundingClientRect().top
+                - (parseFloat(sheetStyle.paddingBottom) || 0) - paginationHeight - 24;
+            const fromWidth = (grid.clientWidth - 23 * columnGap) / 24;
+            const fromHeight = (availableHeight - (rows - 1) * gap) / rows;
+            
+            const minimum = Math.max(24, ...widgets.map(widget => {
+                const height = Math.max(1, Number(widget.dataset.layoutHeight || 1));
+                const readable = widget.dataset.dashboardType.toUpperCase() === "KPI" ? 110 : 210;
+                return (readable - (height - 1) * gap) / height;
+            }));
+            const cellSize = Math.max(minimum, Math.min(fromWidth, fromHeight));
+            grid.style.setProperty("--dashboard-cell-size", cellSize + "px");
+        }
+
+        function initializeDashboardLayouts() {
+            document.querySelectorAll(".dashboard-grid").forEach(updateDashboardGridLayout);
+        }
+
+        function observeDashboardLayouts() {
+            const update = () => initializeDashboardLayouts();
+            window.addEventListener("resize", update);
+            if (document.fonts) document.fonts.ready.then(update);
+            if (typeof ResizeObserver !== "undefined") {
+                const observer = new ResizeObserver(update);
+                document.querySelectorAll(".dashboard-grid, .dashboard-toolbar, .dashboard-header, .dashboard-pagination").forEach(element => observer.observe(element));
+            }
+        }
+      destinationPath: "${destinationFolder}/${majStart(projectName)}/src/main/resources/static/js"
+
   configurations:
     - name: "Logging Level"
       variableName: "loggingLevel"
@@ -4887,31 +5927,7 @@
       {{#if isView}}@Immutable{{else}}{{removeLine}}{{/if}}
       @Table(name="${tableName}")
     modelFieldContent: |
-      {{tab}}{{#each fields}}
-      {{tab}}{{#if this.isPrimaryKey and this.isForeignKey}}
-      {{tab}}@Id
-      {{tab}}@ManyToOne(fetch = FetchType.LAZY)
-      {{tab}}@JoinColumn(name="${this.columnName}", nullable = ${this.isNullable}){{elseIf this.isIntAndPrimaryKey}}
-      {{tab}}@Id
-      {{tab}}@GeneratedValue(strategy=GenerationType.IDENTITY)
-      {{tab}}@Column(name="${this.columnName}", unique = ${this.isUnique}, nullable = ${this.isNullable}){{elseIf this.isManualPrimaryKey}}
-      {{tab}}@Id
-      {{tab}}@Column(name="${this.columnName}", unique = ${this.isUnique}, nullable = ${this.isNullable}){{elseIf this.isForeignKey}}
-      {{tab}}@ManyToOne(fetch = FetchType.LAZY)
-      {{tab}}@JoinColumn(name="${this.columnName}", nullable = ${this.isNullable}){{else}}
-      {{tab}}@Column(name="${this.columnName}", unique = ${this.isUnique}, nullable = ${this.isNullable}){{/if}}
-      {{#if !this.isForeignKey}}{{removeLine}}
-      {{tab}}{{#each this.attributeTypeAnnotations}}
-      {{tab}}${this}
-      {{tab}}{{/each}}{{removeLine}}{{/if}}
-      {{#if this.type = byte[]}}
-      {{else}}
-      {{tab}}{{#each this.validationAnnotations}}
-      {{tab}}${this}
-      {{tab}}{{/each}}{{removeLine}}
-      {{/if}}
-      {{tab}}private ${this.type} ${this.name};{{#if !@last}}{{newline}}{{/if}}
-      {{tab}}{{/each}}
+      {{#each fields}}{{#if this.isPrimaryKey and this.isForeignKey}}{{tab}}@Id{{newline}}{{tab}}@ManyToOne(fetch = FetchType.LAZY){{newline}}{{tab}}@JoinColumn(name="${this.columnName}", nullable = ${this.isNullable}){{newline}}{{elseIf this.isIntAndPrimaryKey}}{{tab}}@Id{{newline}}{{tab}}@GeneratedValue(strategy=GenerationType.IDENTITY){{newline}}{{tab}}@Column(name="${this.columnName}", unique = ${this.isUnique}, nullable = ${this.isNullable}){{newline}}{{elseIf this.isManualPrimaryKey}}{{tab}}@Id{{newline}}{{tab}}@Column(name="${this.columnName}", unique = ${this.isUnique}, nullable = ${this.isNullable}){{newline}}{{elseIf this.isForeignKey}}{{tab}}@ManyToOne(fetch = FetchType.LAZY){{newline}}{{tab}}@JoinColumn(name="${this.columnName}", nullable = ${this.isNullable}){{newline}}{{else}}{{tab}}@Column(name="${this.columnName}", unique = ${this.isUnique}, nullable = ${this.isNullable}){{newline}}{{/if}}{{#if !this.isForeignKey}}{{#each this.attributeTypeAnnotations}}{{#if this != }}{{tab}}${this}{{newline}}{{/if}}{{/each}}{{/if}}{{#if this.isForeignKey = true and this.isNullable = false}}{{tab}}@NotNull{{newline}}{{/if}}{{#if this.isForeignKey = false and this.type != byte[]}}{{#each this.validationAnnotations}}{{#if this != }}{{tab}}${this}{{newline}}{{/if}}{{/each}}{{/if}}{{tab}}private ${this.type} ${this.name};{{#if !@last}}{{newline}}{{newline}}{{/if}}{{/each}}
     modelGetterSetter: "{{removeLine}}"
     modelConstructors: "{{removeLine}}"
     modelSavePath: "${destinationFolder}/${majStart(projectName)}/src/main/java/${groupLinkPath}/${lowerCase(projectName)}/models"
@@ -5291,31 +6307,29 @@
     controllerName: "${majStart(className)}Controller"
     controllerFieldContent: |
       {{tab}}private final ${majStart(className)}Service ${minStart(className)}Service;
-      {{#each foreignTypes}}
-      {{tab}}private final ${majStart(this.type)}Service ${minStart(this.type)}Service;
-      {{/each}}{{removeLine}}
+      {{tab}}{{#each foreignTypes}}private final ${majStart(this.type)}Service ${minStart(this.type)}Service;{{newline}}{{tab}}{{/each}}{{removeLine}}
       {{tab}}private final CsvExportService csvExportService;
     controllerConstructors: |
-      {{tab}}public ${majStart(className)}Controller(${majStart(className)}Service ${minStart(className)}Service, CsvExportService csvExportService{{#each foreignTypes}}, ${majStart(this.type)}Service ${minStart(this.type)}Service{{/each}}) {
+      {{tab}}public ${majStart(className)}Controller(
+      {{tab}}        ${majStart(className)}Service ${minStart(className)}Service,
+      {{tab}}        CsvExportService csvExportService{{#each foreignTypes}},
+      {{tab}}        ${majStart(this.type)}Service ${minStart(this.type)}Service{{/each}}
+      {{tab}}) {
       {{tab}}    this.${minStart(className)}Service = ${minStart(className)}Service;
       {{tab}}    this.csvExportService = csvExportService;
-      {{tab}}    {{#each foreignTypes}}
-      {{tab}}    this.${minStart(this.type)}Service = ${minStart(this.type)}Service;
-      {{tab}}    {{/each}}{{removeLine}}
+      {{#each foreignTypes}}{{tab}}    this.${minStart(this.type)}Service = ${minStart(this.type)}Service;{{newline}}{{/each}}{{removeLine}}
       {{tab}}}
     controllerMethodContent: |
-      {{#if hasJsonFields}}
-      {{tab}}@InitBinder
+      {{#if hasJsonFields}}{{tab}}@InitBinder
       {{tab}}public void initBinder(WebDataBinder binder) {
-      {{#each jsonFields}}
-      {{tab}}    binder.registerCustomEditor(
+      {{#each jsonFields}}{{tab}}    binder.registerCustomEditor(
       {{tab}}            String.class,
       {{tab}}            "${this.name}",
       {{tab}}            new StringTrimmerEditor(true)
       {{tab}}    );
-      {{/each}}
+      {{/each}}{{removeLine}}
       {{tab}}}
-      {{tab}}
+
       {{else}}{{removeLine}}{{/if}}
       {{tab}}@GetMapping
       {{tab}}public String list${majStart(classNameLink)}(
@@ -5323,7 +6337,8 @@
       {{tab}}        @RequestParam(defaultValue = "0") int page,
       {{tab}}        @RequestParam(defaultValue = "10") int pageSize,
       {{tab}}        @RequestParam(defaultValue = "${defaultSortColumn},asc") String sortOrder,
-      {{tab}}        Model model) {
+      {{tab}}        Model model
+      {{tab}}) {
       {{tab}}    Sort sort = WebUtils.createSortObject(sortOrder);
       {{tab}}    Pageable pageable = PageRequest.of(page, pageSize, sort);
       {{tab}}    Page<${majStart(className)}> ${minStart(className)}Page =
@@ -5331,20 +6346,23 @@
       {{tab}}    model.addAttribute("${minStart(className)}s", ${minStart(className)}Page.getContent());
       {{tab}}    model.addAttribute("${minStart(className)}Page", ${minStart(className)}Page);
       {{tab}}    model.addAttribute("${minStart(className)}Search", search);
-      {{#each foreignOptionTypes}}
-      {{tab}}    model.addAttribute("${minStart(this.type)}Options", ${minStart(this.type)}Service.getAll${majStart(this.type)}(Pageable.unpaged()).getContent());
-      {{/each}}
+      {{#each foreignOptionTypes}}{{#if @first}}{{newline}}{{newline}}{{/if}}{{tab}}    model.addAttribute(
+      {{tab}}            "${minStart(this.type)}Options",
+      {{tab}}            ${minStart(this.type)}Service
+      {{tab}}                    .getAll${majStart(this.type)}(Pageable.unpaged())
+      {{tab}}                    .getContent()
+      {{tab}}    );{{newline}}{{newline}}{{/each}}{{removeLine}}
       {{tab}}    model.addAttribute("currentPage", page);
       {{tab}}    model.addAttribute("pageSize", pageSize);
       {{tab}}    model.addAttribute("sortOrder", sortOrder);
       {{tab}}    model.addAttribute("pageTitle", "Liste des ${minStart(className)}s");
-      {{tab}}
+
       {{tab}}    if (!${minStart(className)}Page.hasContent()) {
       {{tab}}        model.addAttribute("noDataMessage", "Aucun ${minStart(className)} trouvé.");
       {{tab}}    }
       {{tab}}    return "${minStart(className)}/list";
       {{tab}}}
-      {{tab}}
+
       {{tab}}@PostMapping("/export")
       {{tab}}public ResponseEntity<byte[]> export${majStart(className)}(
       {{tab}}        @ModelAttribute("${minStart(className)}Search") ${majStart(className)}Search search,
@@ -5352,124 +6370,104 @@
       {{tab}}        String sortOrder) {
       {{tab}}    try {
       {{tab}}        Sort sort = WebUtils.createSortObject(sortOrder);
-      {{tab}}        List<${majStart(className)}> data = ${minStart(className)}Service
-      {{tab}}                        .getAll${majStart(className)}(sort, search);
-      {{tab}}
+      {{tab}}        List<${majStart(className)}> data = ${minStart(className)}Service.getAll${majStart(className)}(sort, search);
+
       {{tab}}        List<String> headers = Arrays.asList(
-      {{#each fields}}
-      {{tab}}                        "{{#if this.isForeignKey}}${this.type}{{else}}${majStart(this.name)}{{/if}}"{{#if @last}}{{else}},{{/if}}
-      {{/each}}
-      {{tab}}                );
-      {{tab}}
+      {{#each fields}}{{tab}}                "{{#if this.isForeignKey}}${this.type}{{else}}${majStart(this.name)}{{/if}}"{{#if @last}}{{else}},{{/if}}{{newline}}{{/each}}{{removeLine}}
+      {{tab}}        );
+
       {{tab}}        List<Map<String, Object>> rows =
-      {{tab}}                data.stream()
-      {{tab}}                        .map(item -> {Map<String, Object> row = new LinkedHashMap<>();
-      {{#each fields}}
-      {{#if this.isForeignKey}}
-      {{tab}}                            row.put("${this.type}",item.get${majStart(this.name)}() != null
-      {{tab}}                                            ? item.get${majStart(this.name)}()
-      {{tab}}                                                    .get${majStart(this.displayColumn)}() : "");
-      {{else}}
-      {{tab}}                            row.put("${majStart(this.name)}", item.get${majStart(this.name)}());
-      {{/if}}
-      {{/each}}
+      {{tab}}                data.stream().map(item -> {
+      {{tab}}                            Map<String, Object> row = new LinkedHashMap<>();
+
+      {{#each fields}}{{#if this.isForeignKey}}
+      {{tab}}                            row.put("${this.type}", item.get${majStart(this.name)}() != null ? item.get${majStart(this.name)}().get${majStart(this.displayColumn)}(): "");
+      {{else}}{{tab}}                            row.put("${majStart(this.name)}", item.get${majStart(this.name)}());
+      {{/if}}{{newline}}{{/each}}{{removeLine}}
       {{tab}}                            return row;
       {{tab}}                        })
       {{tab}}                        .toList();
       {{tab}}        byte[] csv = csvExportService.export(headers, rows);
-      {{tab}}
+
       {{tab}}        return ResponseEntity.ok()
       {{tab}}                .contentType(MediaType.parseMediaType("text/csv;charset=UTF-8"))
       {{tab}}                .header(
       {{tab}}                        HttpHeaders.CONTENT_DISPOSITION,
       {{tab}}                        ContentDisposition
       {{tab}}                                .attachment()
-      {{tab}}                                .filename(
-      {{tab}}                                        "${majStart(className)}.csv",
-      {{tab}}                                        StandardCharsets.UTF_8
-      {{tab}}                                )
+      {{tab}}                                .filename("${majStart(className)}.csv", StandardCharsets.UTF_8)
       {{tab}}                                .build()
       {{tab}}                                .toString()
       {{tab}}                )
       {{tab}}                .body(csv);
-      {{tab}}
+
       {{tab}}    } catch (Exception ex) {
       {{tab}}        throw new InternalServerErrorException("Erreur lors de l'export CSV de ${formatReadableLowerCase(className)}", ex);
       {{tab}}    }
       {{tab}}}
-      {{#if hasCompositePrimaryKey}}
-      {{tab}}@GetMapping("{{#each compositePkFields}}/{${this.name}}{{/each}}")
+
+      {{#if hasCompositePrimaryKey}}{{tab}}@GetMapping("{{#each compositePkFields}}/{${this.name}}{{/each}}")
       {{tab}}public String view${majStart(className)}(
       {{tab}}        Model model{{#each compositePkFields}},
       {{tab}}        @PathVariable("${this.name}") ${this.type} ${this.name}{{/each}}) {
       {{tab}}    ${majStart(className)}Id id = new ${majStart(className)}Id({{#each compositePkFields}}${this.name}{{#if @last}}{{else}}, {{/if}}{{/each}});
       {{tab}}    ${majStart(className)} ${minStart(className)} = ${minStart(className)}Service.get${majStart(className)}ById(id);
-      {{else}}
-      {{tab}}@GetMapping("/{id}")
+      {{else}}{{tab}}@GetMapping("/{id}")
       {{tab}}public String view${majStart(className)}(@PathVariable("id") ${pkColumnType} ${pkColumn}, Model model) {
       {{tab}}    ${majStart(className)} ${minStart(className)} = ${minStart(className)}Service.get${majStart(className)}ById(${pkColumn});
-      {{/if}}
-      {{tab}}    model.addAttribute("${minStart(className)}", ${minStart(className)});
+      {{/if}}{{tab}}    model.addAttribute("${minStart(className)}", ${minStart(className)});
       {{tab}}    model.addAttribute("pageTitle", "Détail ${minStart(className)}");
       {{tab}}    return "${minStart(className)}/view";
       {{tab}}}
-      {{tab}}
-      {{#each writableController}}
-      {{tab}}@GetMapping("/create")
+      {{#each writableController}}{{newline}}{{newline}}{{tab}}@GetMapping("/create")
       {{tab}}public String showCreateForm(Model model) {
       {{tab}}    model.addAttribute("${minStart(className)}", new ${majStart(className)}());
-      {{#each foreignOptionTypes}}
-      {{tab}}    model.addAttribute("${minStart(this.type)}Options", ${minStart(this.type)}Service.getAll${majStart(this.type)}(Pageable.unpaged()).getContent());
-      {{/each}}
+      {{#each foreignOptionTypes}}{{#if @first}}{{newline}}{{newline}}{{/if}}{{tab}}    model.addAttribute(
+      {{tab}}            "${minStart(this.type)}Options",
+      {{tab}}            ${minStart(this.type)}Service
+      {{tab}}                    .getAll${majStart(this.type)}(Pageable.unpaged())
+      {{tab}}                    .getContent()
+      {{tab}}    );{{newline}}{{newline}}{{/each}}{{removeLine}}
       {{tab}}    model.addAttribute("pageTitle", "Créer ${minStart(className)}");
       {{tab}}    return "${minStart(className)}/create";
       {{tab}}}
-      {{tab}}
+
       {{tab}}@PostMapping("/create")
       {{tab}}public String create${majStart(className)}(
       {{tab}}        @Valid @ModelAttribute("${minStart(className)}") ${majStart(className)} ${minStart(className)},
       {{tab}}        BindingResult bindingResult,
-      {{#each fileFields}}
-      {{tab}}        @RequestParam(value = "${minStart(this.name)}File", required = false) MultipartFile ${minStart(this.name)}File,
-      {{/each}}
+      {{#each fileFields}}{{tab}}        @RequestParam(value = "${minStart(this.name)}File", required = false) MultipartFile ${minStart(this.name)}File,{{newline}}{{/each}}{{removeLine}}
       {{tab}}        Model model,
-      {{tab}}        RedirectAttributes redirectAttributes) {
-      {{#each fieldsFK}}
-      {{#if this.isNullable}}
-        {{else}}
-      {{tab}}    if (${minStart(className)}.get${majStart(this.name)}() == null
-      {{tab}}            || ${minStart(className)}.get${majStart(this.name)}().get${majStart(this.referencedPrimaryKeyColumn)}() == null) {
+      {{tab}}        RedirectAttributes redirectAttributes
+      {{tab}}) {
+      {{#each fieldsFK}}{{tab}}    if (${minStart(className)}.get${majStart(this.name)}() == null || ${minStart(className)}.get${majStart(this.name)}().get${majStart(this.referencedPrimaryKeyColumn)}() == null) {
       {{tab}}        bindingResult.rejectValue(
       {{tab}}                "${minStart(this.name)}.${minStart(this.referencedPrimaryKeyColumn)}",
       {{tab}}                "NotNull",
       {{tab}}                "Ce champ est obligatoire."
       {{tab}}        );
       {{tab}}    }
-      {{/if}}
       {{/each}}{{removeLine}}
-      {{#each fileFields}}
-      {{tab}}    if (${minStart(this.name)}File != null && !${minStart(this.name)}File.isEmpty()) {
+      {{#each fileFields}}{{tab}}    if (${minStart(this.name)}File != null && !${minStart(this.name)}File.isEmpty()) {
       {{tab}}        ${minStart(className)}.set${majStart(this.name)}(FileUtils.toBytes(${minStart(this.name)}File));
       {{tab}}    }
-      {{#if this.isNullable}}
-      {{else}}
-      {{tab}}    else {
+      {{#if this.isNullable}}{{else}}{{tab}}    else {
       {{tab}}        bindingResult.rejectValue("${minStart(this.name)}", "NotNull", "Ce fichier est obligatoire."
       {{tab}}        );
       {{tab}}    }
-      {{/if}}
-      {{/each}}{{removeLine}}
+      {{/if}}{{/each}}{{removeLine}}
       {{tab}}    if (bindingResult.hasErrors()) {
       {{tab}}        model.addAttribute("pageTitle", "Créer ${minStart(className)}");
-      {{#each foreignOptionTypes}}
-      {{tab}}    model.addAttribute("${minStart(this.type)}Options", ${minStart(this.type)}Service.getAll${majStart(this.type)}(Pageable.unpaged()).getContent());
-      {{/each}}
+      {{#each foreignOptionTypes}}{{#if @first}}{{newline}}{{newline}}{{/if}}{{tab}}        model.addAttribute(
+      {{tab}}                "${minStart(this.type)}Options",
+      {{tab}}                ${minStart(this.type)}Service
+      {{tab}}                        .getAll${majStart(this.type)}(Pageable.unpaged())
+      {{tab}}                        .getContent()
+      {{tab}}        );{{newline}}{{newline}}{{/each}}{{removeLine}}
       {{tab}}        return "${minStart(className)}/create";
       {{tab}}    }
-      {{#each fieldsFK}}
-      {{tab}}    if (${minStart(className)}.get${majStart(this.name)}() != null) {
-      {{#if this.isNullable}}
-      {{tab}}        if (${minStart(className)}.get${majStart(this.name)}().get${majStart(this.referencedPrimaryKeyColumn)}() == null) {
+      {{#each fieldsFK}}{{tab}}    if (${minStart(className)}.get${majStart(this.name)}() != null) {
+      {{#if this.isNullable}}{{tab}}        if (${minStart(className)}.get${majStart(this.name)}().get${majStart(this.referencedPrimaryKeyColumn)}() == null) {
       {{tab}}            ${minStart(className)}.set${majStart(this.name)}(null);
       {{tab}}        } else {
       {{tab}}            ${minStart(className)}.set${majStart(this.name)}(
@@ -5478,24 +6476,19 @@
       {{tab}}                    )
       {{tab}}            );
       {{tab}}        }
-      {{else}}
-      {{tab}}        ${minStart(className)}.set${majStart(this.name)}(
+      {{else}}{{tab}}        ${minStart(className)}.set${majStart(this.name)}(
       {{tab}}                ${minStart(this.type)}Service.get${majStart(this.type)}ById(
       {{tab}}                        ${minStart(className)}.get${majStart(this.name)}().get${majStart(this.referencedPrimaryKeyColumn)}()
       {{tab}}                )
       {{tab}}        );
-      {{/if}}
-      {{tab}}    }
+      {{/if}}{{tab}}    }
       {{/each}}{{removeLine}}
       {{tab}}    ${minStart(className)}Service.create${majStart(className)}(${minStart(className)});
       {{tab}}    redirectAttributes.addFlashAttribute("successMessage", "${majStart(className)} créé avec succès.");
       {{tab}}    return "redirect:/${minStart(className)}";
       {{tab}}}
-      {{/each}}
-      {{tab}}
-        {{#each writableController}}
-      {{#if hasCompositePrimaryKey}}
-      {{tab}}@GetMapping("{{#each compositePkFields}}/{${this.name}}{{/each}}/edit")
+      {{/each}}{{removeLine}}
+      {{#each writableController}}{{newline}}{{newline}}{{#if hasCompositePrimaryKey}}{{tab}}@GetMapping("{{#each compositePkFields}}/{${this.name}}{{/each}}/edit")
       {{tab}}public String showEditForm(
       {{tab}}        Model model{{#each compositePkFields}},
       {{tab}}        @PathVariable("${this.name}") ${this.type} ${this.name}{{/each}}) {
@@ -5506,48 +6499,47 @@
       {{tab}}    ${majStart(className)} ${minStart(className)} =
       {{tab}}            ${minStart(className)}Service.get${majStart(className)}ById(id);
       {{tab}}    model.addAttribute("${minStart(className)}", ${minStart(className)});
-      {{#each foreignOptionTypes}}
-      {{tab}}    model.addAttribute("${minStart(this.type)}Options", ${minStart(this.type)}Service.getAll${majStart(this.type)}(Pageable.unpaged()).getContent());
-      {{/each}}
+      {{#each foreignOptionTypes}}{{#if @first}}{{newline}}{{newline}}{{/if}}{{tab}}    model.addAttribute(
+      {{tab}}            "${minStart(this.type)}Options",
+      {{tab}}            ${minStart(this.type)}Service
+      {{tab}}                    .getAll${majStart(this.type)}(Pageable.unpaged())
+      {{tab}}                    .getContent()
+      {{tab}}    );{{newline}}{{newline}}{{/each}}{{removeLine}}
       {{tab}}    model.addAttribute("pageTitle", "Modifier ${minStart(className)}");
       {{tab}}    return "${minStart(className)}/edit";
       {{tab}}}
-      {{else}}
-      {{tab}}@GetMapping("/{id}/edit")
+      {{else}}{{tab}}@GetMapping("/{id}/edit")
       {{tab}}public String showEditForm(
       {{tab}}        @PathVariable("id") ${pkColumnType} ${pkColumn},
-      {{tab}}        Model model) {
+      {{tab}}        Model model
+      {{tab}}) {
       {{tab}}    ${majStart(className)} ${minStart(className)} =
       {{tab}}            ${minStart(className)}Service.get${majStart(className)}ById(${pkColumn});
       {{tab}}    model.addAttribute("${minStart(className)}", ${minStart(className)});
-      {{#each foreignOptionTypes}}
-      {{tab}}    model.addAttribute("${minStart(this.type)}Options", ${minStart(this.type)}Service.getAll${majStart(this.type)}(Pageable.unpaged()).getContent());
-      {{/each}}
+      {{#each foreignOptionTypes}}{{#if @first}}{{newline}}{{newline}}{{/if}}{{tab}}    model.addAttribute(
+      {{tab}}            "${minStart(this.type)}Options",
+      {{tab}}            ${minStart(this.type)}Service
+      {{tab}}                    .getAll${majStart(this.type)}(Pageable.unpaged())
+      {{tab}}                    .getContent()
+      {{tab}}    );{{newline}}{{newline}}{{/each}}{{removeLine}}
       {{tab}}    model.addAttribute("pageTitle", "Modifier ${minStart(className)}");
       {{tab}}    return "${minStart(className)}/edit";
       {{tab}}}
-      {{/if}}
-      {{/each}}
-      {{tab}}
-      {{#each writableController}}
-      {{#if hasCompositePrimaryKey}}
-      {{tab}}@PostMapping("{{#each compositePkFields}}/{${this.name}}{{/each}}/edit")
+      {{/if}}{{/each}}{{removeLine}}
+      {{#each writableController}}{{newline}}{{newline}}{{#if hasCompositePrimaryKey}}{{tab}}@PostMapping("{{#each compositePkFields}}/{${this.name}}{{/each}}/edit")
       {{tab}}public String update${majStart(className)}(
-      {{tab}}        {{#each compositePkFields}}@PathVariable("${this.name}") ${this.type} ${this.name},
-      {{tab}}        {{/each}}
+      {{#each compositePkFields}}{{tab}}        @PathVariable("${this.name}") ${this.type} ${this.name},
+      {{/each}}{{removeLine}}
       {{tab}}        @Valid @ModelAttribute("${minStart(className)}") ${majStart(className)} ${minStart(className)},
       {{tab}}        BindingResult bindingResult,
-      {{#each fileFields}}
-      {{tab}}        @RequestParam(value = "${minStart(this.name)}File", required = false) MultipartFile ${minStart(this.name)}File,
-      {{/each}}
+      {{#each fileFields}}{{tab}}        @RequestParam(value = "${minStart(this.name)}File", required = false) MultipartFile ${minStart(this.name)}File,{{newline}}{{/each}}{{removeLine}}
       {{tab}}        Model model,
-      {{tab}}        RedirectAttributes redirectAttributes) {
+      {{tab}}        RedirectAttributes redirectAttributes
+      {{tab}}) {
       {{tab}}    ${majStart(className)}Id id = new ${majStart(className)}Id({{#each compositePkFields}}${this.name}{{#if @last}}{{else}}, {{/if}}{{/each}});
-      {{#each fileFields}}
-      {{#if @first}}
+      {{#each fileFields}}{{#if @first}}
       {{tab}}    ${majStart(className)} existing${majStart(className)} = ${minStart(className)}Service.get${majStart(className)}ById(id);
-      {{/if}}
-      {{tab}}    if (${minStart(this.name)}File != null && !${minStart(this.name)}File.isEmpty()) {
+      {{/if}}{{tab}}    if (${minStart(this.name)}File != null && !${minStart(this.name)}File.isEmpty()) {
       {{tab}}        ${minStart(className)}.set${majStart(this.name)}(FileUtils.toBytes(${minStart(this.name)}File));
       {{tab}}    } else {
       {{tab}}        ${minStart(className)}.set${majStart(this.name)}(existing${majStart(className)}.get${majStart(this.name)}());
@@ -5555,13 +6547,15 @@
       {{/each}}{{removeLine}}
       {{tab}}    if (bindingResult.hasErrors()) {
       {{tab}}        model.addAttribute("pageTitle", "Modifier ${minStart(className)}");
-      {{#each foreignOptionTypes}}
-      {{tab}}        model.addAttribute("${minStart(this.type)}Options", ${minStart(this.type)}Service.getAll${majStart(this.type)}(Pageable.unpaged()).getContent());
-      {{/each}}
+      {{#each foreignOptionTypes}}{{#if @first}}{{newline}}{{newline}}{{/if}}{{tab}}        model.addAttribute(
+      {{tab}}                "${minStart(this.type)}Options",
+      {{tab}}                ${minStart(this.type)}Service
+      {{tab}}                        .getAll${majStart(this.type)}(Pageable.unpaged())
+      {{tab}}                        .getContent()
+      {{tab}}        );{{newline}}{{newline}}{{/each}}{{removeLine}}
       {{tab}}        return "${minStart(className)}/edit";
       {{tab}}    }
-      {{#each fieldsFK}}
-      {{tab}}    if (${minStart(className)}.get${majStart(this.name)}() != null) {
+      {{#each fieldsFK}}{{tab}}    if (${minStart(className)}.get${majStart(this.name)}() != null) {
       {{tab}}        if (${minStart(className)}.get${majStart(this.name)}().get${majStart(this.referencedPrimaryKeyColumn)}() == null) {
       {{tab}}            ${minStart(className)}.set${majStart(this.name)}(null);
       {{tab}}        } else {
@@ -5577,22 +6571,19 @@
       {{tab}}    redirectAttributes.addFlashAttribute("successMessage", "${majStart(className)} modifié avec succès.");
       {{tab}}    return "redirect:/${minStart(className)}";
       {{tab}}}
-      {{else}}
-      {{tab}}@PostMapping("/{id}/edit")
+      {{else}}{{tab}}@PostMapping("/{id}/edit")
       {{tab}}public String update${majStart(className)}(
       {{tab}}        @PathVariable("id") ${pkColumnType} ${pkColumn},
       {{tab}}        @Valid @ModelAttribute("${minStart(className)}") ${majStart(className)} ${minStart(className)},
       {{tab}}        BindingResult bindingResult,
-      {{#each fileFields}}
-      {{tab}}        @RequestParam(value = "${minStart(this.name)}File", required = false) MultipartFile ${minStart(this.name)}File,
-      {{/each}}
+      {{#each fileFields}}{{tab}}        @RequestParam(value = "${minStart(this.name)}File", required = false) MultipartFile ${minStart(this.name)}File,
+      {{/each}}{{removeLine}}
       {{tab}}        Model model,
-      {{tab}}        RedirectAttributes redirectAttributes) {
-      {{#each fileFields}}
-      {{#if @first}}
+      {{tab}}        RedirectAttributes redirectAttributes
+      {{tab}}) {
+      {{#each fileFields}}{{#if @first}}
       {{tab}}    ${majStart(className)} existing${majStart(className)} = ${minStart(className)}Service.get${majStart(className)}ById(${pkColumn});
-      {{/if}}
-      {{tab}}    if (${minStart(this.name)}File != null && !${minStart(this.name)}File.isEmpty()) {
+      {{/if}}{{tab}}    if (${minStart(this.name)}File != null && !${minStart(this.name)}File.isEmpty()) {
       {{tab}}        ${minStart(className)}.set${majStart(this.name)}(FileUtils.toBytes(${minStart(this.name)}File));
       {{tab}}    } else {
       {{tab}}        ${minStart(className)}.set${majStart(this.name)}(existing${majStart(className)}.get${majStart(this.name)}());
@@ -5600,13 +6591,15 @@
       {{/each}}{{removeLine}}
       {{tab}}    if (bindingResult.hasErrors()) {
       {{tab}}        model.addAttribute("pageTitle", "Modifier ${minStart(className)}");
-      {{#each foreignOptionTypes}}
-      {{tab}}        model.addAttribute("${minStart(this.type)}Options",${minStart(this.type)}Service.getAll${majStart(this.type)}(Pageable.unpaged()).getContent());
-      {{/each}}
+      {{#each foreignOptionTypes}}{{#if @first}}{{newline}}{{newline}}{{/if}}{{tab}}        model.addAttribute(
+      {{tab}}                "${minStart(this.type)}Options",
+      {{tab}}                ${minStart(this.type)}Service
+      {{tab}}                        .getAll${majStart(this.type)}(Pageable.unpaged())
+      {{tab}}                        .getContent()
+      {{tab}}        );{{newline}}{{newline}}{{/each}}{{removeLine}}
       {{tab}}        return "${minStart(className)}/edit";
       {{tab}}    }
-      {{#each fieldsFK}}
-      {{tab}}    if (${minStart(className)}.get${majStart(this.name)}() != null) {
+      {{#each fieldsFK}}{{tab}}    if (${minStart(className)}.get${majStart(this.name)}() != null) {
       {{tab}}        if (${minStart(className)}.get${majStart(this.name)}().get${majStart(this.referencedPrimaryKeyColumn)}() == null) {
       {{tab}}            ${minStart(className)}.set${majStart(this.name)}(null);
       {{tab}}        } else {
@@ -5622,27 +6615,16 @@
       {{tab}}    redirectAttributes.addFlashAttribute("successMessage", "${majStart(className)} modifié avec succès.");
       {{tab}}    return "redirect:/${minStart(className)}";
       {{tab}}}
-      {{/if}}
-      {{/each}}
-      {{tab}}
-      {{#each fileFields}}
-      {{tab}}@GetMapping("/files/${minStart(this.name)}/preview")
+      {{/if}}{{/each}}{{removeLine}}
+      {{#each fileFields}}{{newline}}{{newline}}{{tab}}@GetMapping("/files/${minStart(this.name)}/preview")
       {{tab}}public ResponseEntity<byte[]> preview${majStart(this.name)}(
-      {{#if ../hasCompositePrimaryKey}}
-      {{#each ../compositePkFields}}
-      {{tab}}        @RequestParam("${this.name}") ${this.type} ${this.name}{{#if @last}}{{else}},{{/if}}
-      {{/each}}
-      {{else}}
-      {{tab}}        @RequestParam("${pkColumn}") ${pkColumnType} ${pkColumn}
-      {{/if}}
-      {{tab}}) {
-      {{#if ../hasCompositePrimaryKey}}
-      {{tab}}    ${majStart(className)}Id id = new ${majStart(className)}Id({{#each ../compositePkFields}}${this.name}{{#if @last}}{{else}}, {{/if}}{{/each}});
+      {{#if ../hasCompositePrimaryKey}}{{#each ../compositePkFields}}{{tab}}        @RequestParam("${this.name}") ${this.type} ${this.name}{{#if @last}}{{else}},{{/if}}{{newline}}{{/each}}{{removeLine}}
+      {{else}}{{tab}}        @RequestParam("${pkColumn}") ${pkColumnType} ${pkColumn}
+      {{/if}}{{tab}}) {
+      {{#if ../hasCompositePrimaryKey}}{{tab}}    ${majStart(className)}Id id = new ${majStart(className)}Id({{#each ../compositePkFields}}${this.name}{{#if @last}}{{else}}, {{/if}}{{/each}});
       {{tab}}    ${majStart(className)} ${minStart(className)} = ${minStart(className)}Service.get${majStart(className)}ById(id);
-      {{else}}
-      {{tab}}    ${majStart(className)} ${minStart(className)} = ${minStart(className)}Service.get${majStart(className)}ById(${pkColumn});
-      {{/if}}
-      {{tab}}    byte[] content = ${minStart(className)}.get${majStart(this.name)}();
+      {{else}}{{tab}}    ${majStart(className)} ${minStart(className)} = ${minStart(className)}Service.get${majStart(className)}ById(${pkColumn});
+      {{/if}}{{tab}}    byte[] content = ${minStart(className)}.get${majStart(this.name)}();
       {{tab}}    if (content == null || content.length == 0) {
       {{tab}}        return ResponseEntity.notFound().build();
       {{tab}}    }
@@ -5658,26 +6640,16 @@
       {{tab}}            )
       {{tab}}            .body(content);
       {{tab}}}
-      {{tab}}
-      {{/each}}
-      {{#each fileFields}}
-      {{tab}}@GetMapping("/files/${minStart(this.name)}/download")
+      {{/each}}{{removeLine}}
+      {{#each fileFields}}{{newline}}{{newline}}{{tab}}@GetMapping("/files/${minStart(this.name)}/download")
       {{tab}}public ResponseEntity<byte[]> download${majStart(this.name)}(
-      {{#if ../hasCompositePrimaryKey}}
-      {{#each ../compositePkFields}}
-      {{tab}}        @RequestParam("${this.name}") ${this.type} ${this.name}{{#if @last}}{{else}},{{/if}}
-      {{/each}}
-      {{else}}
-      {{tab}}        @RequestParam("${pkColumn}") ${pkColumnType} ${pkColumn}
-      {{/if}}
-      {{tab}}) {
-      {{#if ../hasCompositePrimaryKey}}
-      {{tab}}    ${majStart(className)}Id id = new ${majStart(className)}Id({{#each ../compositePkFields}}${this.name}{{#if @last}}{{else}}, {{/if}}{{/each}});
+      {{#if ../hasCompositePrimaryKey}}{{#each ../compositePkFields}}{{tab}}        @RequestParam("${this.name}") ${this.type} ${this.name}{{#if @last}}{{else}},{{/if}}{{newline}}{{/each}}{{removeLine}}
+      {{else}}{{tab}}        @RequestParam("${pkColumn}") ${pkColumnType} ${pkColumn}
+      {{/if}}{{tab}}) {
+      {{#if ../hasCompositePrimaryKey}}{{tab}}    ${majStart(className)}Id id = new ${majStart(className)}Id({{#each ../compositePkFields}}${this.name}{{#if @last}}{{else}}, {{/if}}{{/each}});
       {{tab}}    ${majStart(className)} ${minStart(className)} = ${minStart(className)}Service.get${majStart(className)}ById(id);
-      {{else}}
-      {{tab}}    ${majStart(className)} ${minStart(className)} = ${minStart(className)}Service.get${majStart(className)}ById(${pkColumn});
-      {{/if}}
-      {{tab}}    byte[] content = ${minStart(className)}.get${majStart(this.name)}();
+      {{else}}{{tab}}    ${majStart(className)} ${minStart(className)} = ${minStart(className)}Service.get${majStart(className)}ById(${pkColumn});
+      {{/if}}{{tab}}    byte[] content = ${minStart(className)}.get${majStart(this.name)}();
       {{tab}}    if (content == null || content.length == 0) {
       {{tab}}        return ResponseEntity.notFound().build();
       {{tab}}    }
@@ -5694,16 +6666,13 @@
       {{tab}}            )
       {{tab}}            .body(content);
       {{tab}}}
-      {{tab}}
-      {{/each}}
-        {{#each writableController}}
-      {{#if hasCompositePrimaryKey}}
-      {{tab}}@PostMapping("/delete")
+      {{/each}}{{removeLine}}
+      {{#each writableController}}{{newline}}{{newline}}{{#if hasCompositePrimaryKey}}{{tab}}@PostMapping("/delete")
       {{tab}}public String delete${majStart(className)}(
-      {{#each compositePkFields}}
-      {{tab}}        @RequestParam("${this.name}") ${this.type} ${this.name},
-      {{/each}}
-      {{tab}}        RedirectAttributes redirectAttributes) {
+      {{#each compositePkFields}}{{tab}}        @RequestParam("${this.name}") ${this.type} ${this.name},
+      {{/each}}{{removeLine}}
+      {{tab}}        RedirectAttributes redirectAttributes
+      {{tab}}) {
       {{tab}}    ${majStart(className)}Id id = new ${majStart(className)}Id({{#each compositePkFields}}${this.name}{{#if @last}}{{else}}, {{/if}}{{/each}});
       {{tab}}    try {
       {{tab}}        ${minStart(className)}Service.delete${majStart(className)}(id);
@@ -5711,24 +6680,24 @@
       {{tab}}    } catch (DataIntegrityViolationException ex) {
       {{tab}}        redirectAttributes.addFlashAttribute("errorMessage", "Impossible de supprimer cet élément car il est utilisé par d'autres données.");
       {{tab}}    }
+
       {{tab}}    return "redirect:/${minStart(className)}";
       {{tab}}}
-      {{else}}
-      {{tab}}@PostMapping("/delete")
+      {{else}}{{tab}}@PostMapping("/delete")
       {{tab}}public String delete${majStart(className)}(
       {{tab}}        @RequestParam("${pkColumn}") ${pkColumnType} ${pkColumn},
-      {{tab}}        RedirectAttributes redirectAttributes) {
+      {{tab}}        RedirectAttributes redirectAttributes
+      {{tab}}) {
       {{tab}}    try {
       {{tab}}        ${minStart(className)}Service.delete${majStart(className)}(${pkColumn});
       {{tab}}        redirectAttributes.addFlashAttribute("successMessage", "${majStart(className)} supprimé avec succès.");
       {{tab}}    } catch (DataIntegrityViolationException ex) {
-      {{tab}}        redirectAttributes.addFlashAttribute("errorMessage", "Impossible de supprimer cet élément car il est utilisé par d'autres données."
-      {{tab}}        );
+      {{tab}}        redirectAttributes.addFlashAttribute("errorMessage", "Impossible de supprimer cet élément car il est utilisé par d'autres données.");
       {{tab}}    }
+
       {{tab}}    return "redirect:/${minStart(className)}";
       {{tab}}}
-      {{/if}}
-      {{/each}}
+      {{/if}}{{/each}}{{removeLine}}
     controllerSavePath: "${destinationFolder}/${majStart(projectName)}/src/main/java/${groupLinkPath}/${lowerCase(projectName)}/controllers"
     controllerPackage: "${groupLink}.${lowerCase(projectName)}.controllers;"
     controllerAdditionalFiles: [ ]
@@ -5753,6 +6722,11 @@
       pageNameTagHelper: "th:text=\"|${projectName} - $[thymeleafDollar]{pageTitle}|\""
 #      navLink: "th:classappend=\"${#httpServletRequest.requestURI == '/${this.entityName}'} ? 'active'\" th:href=\"@{/${this.entityName}}\""
       navLink: "class=\"nav-item\" th:href=\"@{/${minStart(this.entityName)}}\""
+      dashboardLink: >
+        class="nav-item"
+        th:classappend="$[thymeleafDollar]{pageTitle == 'Dashboard'} ? ' active'"
+        th:href="@{/dashboard}"
+      pageScripts: ""
       callContent: |
         <div layout:fragment="content"></div>
       logoutLink: "th:action=\"@{/logout}\""
@@ -5989,6 +6963,17 @@
         </main>
         </div>
       destinationPath: "${destinationFolder}/${majStart(projectName)}/src/main/resources/templates/error"
+    dashboard:
+      name: "index"
+      viewAnnotations: |
+        <div xmlns:th="http://www.thymeleaf.org"
+             xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+             layout:decorate="~{layout/base}">
+            <main layout:fragment="content">
+      viewEnd: |
+        </main>
+        </div>
+      destinationPath: "${destinationFolder}/${majStart(projectName)}/src/main/resources/templates/dashboard"
 
     templateEngineFilesEdits: [ ]
     templateEngineFiles: [ ]
