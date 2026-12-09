@@ -1,0 +1,67 @@
+# ─────────────────────────────────────────────────────────────
+#  Site vitrine + genesis-api dans UN SEUL service Render.
+#  But : retrouver le dossier partagé du Playground (comme le volume /work de Docker Compose)
+#  sans modifier le code du site ni de genesis-api.
+#
+#  Render : Root Directory = genesis-sdk-web
+#           Dockerfile Path = genesis-web-site-vitrine/web-genesis/Dockerfile.render
+#
+#  Le .jar de genesis-api est récupéré depuis le dépôt genesis_site_vitrine (deploy/genesis-api).
+#  Ce dépôt doit être public ; sinon, remplacer GENESIS_API_JAR_URL.
+# ─────────────────────────────────────────────────────────────
+
+# 1) Build du site Nuxt (identique au Dockerfile d'origine)
+FROM node:22-alpine AS build
+WORKDIR /src
+RUN corepack enable
+
+COPY genesis-web-core/package.json genesis-web-core/package-lock.json genesis-web-core/
+RUN cd genesis-web-core && npm ci --no-audit --no-fund
+
+COPY genesis-web-site-vitrine/web-genesis/package.json \
+     genesis-web-site-vitrine/web-genesis/pnpm-lock.yaml \
+     genesis-web-site-vitrine/web-genesis/pnpm-workspace.yaml \
+     genesis-web-site-vitrine/web-genesis/
+RUN cd genesis-web-site-vitrine/web-genesis && pnpm install --frozen-lockfile
+
+COPY genesis-web-core/src genesis-web-core/src
+COPY genesis-web-types-shared/src genesis-web-types-shared/src
+COPY genesis-web-site-vitrine/web-genesis genesis-web-site-vitrine/web-genesis
+
+WORKDIR /src/genesis-web-site-vitrine/web-genesis
+RUN rm -rf node_modules/.cache .nuxt .output \
+ && mv public/upload /upload-seed \
+ && pnpm build
+
+# 2) Image finale : Node (site) + Java (genesis-api) dans le même conteneur
+FROM node:22-alpine
+RUN apk add --no-cache openjdk21-jre-headless git
+WORKDIR /app
+
+ARG GENESIS_API_JAR_URL=https://raw.githubusercontent.com/tookNyAina0907/genesis_site_vitrine/main/deploy/genesis-api/genesis-api.jar
+ADD ${GENESIS_API_JAR_URL} /app/genesis-api.jar
+
+COPY --from=build /src/genesis-web-site-vitrine/web-genesis/.output ./.output
+COPY --from=build /upload-seed ./public/upload
+
+# Lance genesis-api en arrière-plan (local au conteneur), puis le site au premier plan.
+RUN printf '%s\n' \
+  '#!/bin/sh' \
+  'java $GENESIS_API_JAVA_OPTS -jar /app/genesis-api.jar --server.address=127.0.0.1 --server.port=8081 &' \
+  'exec node $NODE_EXTRA_OPTS .output/server/index.mjs' > /app/start.sh \
+ && chmod +x /app/start.sh && chmod 644 /app/genesis-api.jar \
+ && mkdir -p /tmp/work && chown -R node:node /app /tmp/work
+
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=3000 \
+    NUXT_WORK_DIR=/tmp/work \
+    NUXT_GENESIS_API_INTERNAL=http://127.0.0.1:8081/api \
+    GENESIS_SQL_EXECUTION_ENABLED=false \
+    GENESIS_LLM_REQUIRE_USER_KEY=true \
+    GENESIS_API_JAVA_OPTS="-Xmx200m -XX:MaxMetaspaceSize=128m -XX:+UseSerialGC -Xss512k -XX:TieredStopAtLevel=1" \
+    NODE_EXTRA_OPTS="--max-old-space-size=128"
+
+USER node
+EXPOSE 3000
+CMD ["/app/start.sh"]
