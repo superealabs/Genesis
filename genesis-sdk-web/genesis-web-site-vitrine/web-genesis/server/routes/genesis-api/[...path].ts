@@ -1,5 +1,5 @@
 // Proxy /genesis-api/** -> genesis-api (NUXT_GENESIS_API_INTERNAL).
-// Sur Render, le site et genesis-api ont deux adresses différentes : le navigateur bloque
+// Sur Render, le site et genesis-api ont deux adresses différentes : le navigateur bloquerait
 // les appels directs (CORS). On passe donc par le serveur Nuxt, comme Nginx le fait sur le VPS.
 // Avec Nginx (Docker / VPS), /genesis-api est servi par Nginx et cette route n'est jamais appelée.
 export default defineEventHandler((event) => {
@@ -9,6 +9,10 @@ export default defineEventHandler((event) => {
   if (!base) {
     throw createError({ statusCode: 502, statusMessage: 'NUXT_GENESIS_API_INTERNAL non défini' })
   }
+  // Appel de serveur à serveur : on retire Origin et Referer, sinon Spring refuse les POST
+  // venant d'une autre adresse (HTTP 403 « Invalid CORS request »).
+  delete event.node.req.headers.origin
+  delete event.node.req.headers.referer
   const path = event.context.params?.path ?? ''
   const query = getRequestURL(event).search
   return proxyRequest(event, `${base}/${path}${query}`)
