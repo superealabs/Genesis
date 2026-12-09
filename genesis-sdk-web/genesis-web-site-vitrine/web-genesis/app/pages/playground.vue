@@ -22,9 +22,6 @@ const { STEPS, s, next, previous, goTo, reset, open, visited, start, close } = u
               <IconPlus color="currentColor" /> Créer un nouveau projet
             </button>
           </div>
-          <p class="muted" style="margin-top:12px;font-size:.85em">
-            Nécessite genesis-api lancé en local (<code>java -jar genesis-api.jar</code>, port 8081).
-          </p>
         </div>
       </div>
     </section>

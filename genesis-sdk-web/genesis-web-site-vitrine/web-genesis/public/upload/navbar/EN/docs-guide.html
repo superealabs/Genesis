@@ -1,0 +1,54 @@
+<p class="lead">How to use Genesis in IntelliJ IDEA, from opening the wizard to running the generated project.</p>
+
+<h2 id="utilisation">Usage</h2>
+<p>There are two ways to open Genesis in IntelliJ IDEA, depending on whether you start from scratch or from an existing project.</p>
+<h3>Create a new project</h3>
+<p>Go to <b>File › New › Project…</b>, choose <b>Genesis</b> in the list on the left and follow the wizard. At the end, click <b>Create</b>.</p>
+<h3>Generate into an existing project</h3>
+<p>Open your project, then <b>Tools › Genesis Project Generator</b>. The same wizard opens, and you choose the folder where the code will be written. Handy for adding code without creating a new project.</p>
+
+<h2 id="tutoriel">Tutorial: from the database to the API</h2>
+<ol class="steps">
+  <li><h4>Initialisation</h4><p>Choose the language (Java or C#), the framework, for example Spring Boot Web API REST, and the output folder.</p></li>
+  <li><h4>Database connection</h4><p>Enter the host, port, database name and your credentials, then test the connection. No database yet? Describe your tables and the AI writes the SQL.</p></li>
+  <li><h4>Selection</h4><p>Tick the tables and views you want in the project.</p></li>
+  <li><h4>Configuration</h4><p>Set the port, security and frontend (React, Angular or Vue). You can also change the colours, logo and favicon.</p></li>
+  <li><h4>Generation and launch</h4><p>Click <b>Create</b>, then run the project.</p></li>
+</ol>
+<pre><code><span class="c"># Spring Boot</span>
+<span class="k">./mvnw</span> spring-boot:run
+
+<span class="c"># ASP.NET Core</span>
+<span class="k">dotnet</span> run
+
+<span class="c"># Frontend (React, Vue or Angular)</span>
+<span class="k">npm</span> install &amp;&amp; <span class="k">npm</span> run dev</code></pre>
+
+<h2 id="swagger">Swagger by framework</h2>
+<p>Every generated API has its Swagger documentation, available from the first start.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Framework</th><th>Library</th><th>Address</th></tr></thead>
+  <tbody>
+    <tr><td><b>Spring Boot Web API REST</b></td><td>springdoc-openapi</td><td><code>/swagger-ui/index.html</code> (also reachable from <code>/</code>)</td></tr>
+    <tr><td><b>ASP.NET Core Web API REST</b></td><td>Swashbuckle.AspNetCore 6.9</td><td><code>/swagger</code></td></tr>
+    <tr><td><b>NestJS Web API</b></td><td>@nestjs/swagger</td><td><code>/api</code></td></tr>
+  </tbody>
+</table></div>
+<p>ASP.NET Core MVC projects have no Swagger: they display Razor pages directly.</p>
+
+<h2 id="token-ia">AI token usage</h2>
+<p>If you don’t have a database yet, Genesis can write the SQL script from a simple description. To do so it uses the <b>Groq</b> API, and that is the only time tokens are used. Code generation itself runs entirely on your machine.</p>
+<div class="table-wrap"><table>
+  <thead><tr><th>Available models</th></tr></thead>
+  <tbody>
+    <tr><td><code>llama3-8b-8192</code></td></tr><tr><td><code>llama3-70b-8192</code></td></tr>
+    <tr><td><code>llama-3.1-8b-instant</code></td></tr><tr><td><code>openai/gpt-oss-120b</code></td></tr>
+  </tbody>
+</table></div>
+<p>Add your key to the configuration. You will find an example in <code>genesis-core/llm.http.example</code> :</p>
+<pre><code><span class="k">POST</span> https://api.groq.com/openai/v1/chat/completions
+Authorization: Bearer <span class="s">&lt;YOUR_GROQ_TOKEN_HERE&gt;</span>
+Content-Type: application/json</code></pre>
+<p>Keep your key out of Git, for example in an environment variable.</p>
+
+<nav class="pager" aria-label="Pagination"><a class="prev" href="/docs/vs-ia"><small>Previous</small>Genesis vs IA</a><a class="next" href="/playground"><small>Next</small>Playground</a></nav>

@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<!--
+  Email du code de connexion admin (mise en page : logo, grand titre, bouton jaune, signature ronde).
+  Modifiez textes et couleurs ici, sans toucher au Java. Valeurs remplies par MailService :
+    {{code}} {{minutes}} {{essais}} {{date}} {{annee}}
+  Images jointes à l'email (seulement le logo et Genie : le titre est du texte, pour rester lisible en mode sombre) :
+    cid:genesis-logo  (email-logo.png)   logo en haut à gauche
+    cid:genesis-genie (email-genie.png)  Genie en « conteneur cercle » (charte p. 33), contour gris
+  Couleurs : titre #1F2A2A · texte #3A4747 · jaune #F5C400 · gris pied de page #8A9A9A
+-->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<meta name="supported-color-schemes" content="light only">
+<link href="https://api.fontshare.com/v2/css?f[]=chillax@700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
+<title>Votre code de connexion</title>
+</head>
+<body style="margin:0;padding:0;background:#FFFFFF;">
+<div style="display:none;max-height:0;overflow:hidden;">Votre code de connexion à l'administration Genesis : {{code}}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FFFFFF;">
+  <tr><td align="center" style="padding:28px 16px 32px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;font-family:'Poppins',Arial,Helvetica,sans-serif;color:#3A4747;">
+
+      <!-- Logo -->
+      <tr><td style="padding:18px 20px 30px;">
+        <img src="cid:genesis-logo" alt="Genesis" width="130" style="display:block;width:130px;height:auto;border:0;">
+      </td></tr>
+
+      <!-- Grand titre en texte (Chillax quand la messagerie la charge, sinon Poppins / Arial) -->
+      <tr><td style="padding:0 20px;">
+        <h1 style="margin:0;font-family:'Chillax','Poppins','Arial Black',Arial,sans-serif;font-size:60px;line-height:1;font-weight:700;letter-spacing:0.5px;color:#1F2A2A;">BONJOUR !</h1>
+      </td></tr>
+
+      <tr><td style="padding:34px 20px 0;font-size:16px;line-height:1.6;">
+        <p style="margin:0;">Une connexion à l'administration du site Genesis vient d'être demandée avec votre adresse e-mail. Pour la terminer, saisissez le code ci-dessous sur la page de connexion.</p>
+      </td></tr>
+
+      <!-- Le code dans un bouton jaune arrondi -->
+      <tr><td style="padding:40px 20px 0;">
+        <p style="margin:0 0 12px 10px;font-size:13px;font-weight:800;letter-spacing:1px;color:#1F2A2A;">VOTRE CODE DE CONNEXION</p>
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td style="background:#F5C400;border-radius:40px;padding:20px 48px;font-family:'Poppins','Arial Black',Arial,sans-serif;font-size:28px;font-weight:800;letter-spacing:8px;color:#1F2A2A;">{{code}}</td>
+        </tr></table>
+      </td></tr>
+
+      <tr><td style="padding:40px 20px 0;font-size:16px;line-height:1.6;">
+        <p style="margin:0 0 18px;">Ce code est valable {{minutes}} minutes (demande du {{date}}). Après {{essais}} essais incorrects, il faudra recommencer la connexion.</p>
+        <p style="margin:0;">Ce n'est pas vous ? Ne transmettez ce code à personne et changez votre mot de passe : sans lui, personne ne peut entrer dans l'administration.</p>
+      </td></tr>
+
+      <!-- Signature -->
+      <tr><td style="padding:36px 20px 40px;">
+        <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+          <td valign="middle" width="120">
+            <img src="cid:genesis-genie" alt="" width="120" height="120" style="display:block;width:120px;height:120px;border:0;">
+          </td>
+          <td valign="middle" style="padding-left:28px;font-size:16px;line-height:1.5;">
+            <b style="color:#1F2A2A;">L'équipe Genesis</b><br>
+            Administration du site<br>
+            Genesis
+          </td>
+        </tr></table>
+      </td></tr>
+
+      <!-- Pied de page -->
+      <tr><td style="border-top:1px solid #B8C4C4;padding:24px 20px 0;text-align:center;font-size:12px;line-height:1.7;letter-spacing:1px;color:#8A9A9A;">
+        E-MAIL AUTOMATIQUE, MERCI DE NE PAS Y RÉPONDRE<br>
+        Genesis · {{annee}}
+      </td></tr>
+
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

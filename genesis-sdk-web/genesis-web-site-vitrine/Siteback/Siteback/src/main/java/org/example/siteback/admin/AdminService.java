@@ -24,45 +24,34 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-/**
- * Accès et connexion à l'administration, avec double vérification par email :
- *   1. verifierAcces : le raccourci clavier tapé correspond-il à t_acces_admin ?
- *   2. login         : email + mot de passe → ligne EN_ATTENTE + code à 6 chiffres envoyé à l'email de l'admin
- *   3. verifier      : l'admin tape le code reçu → nouvelle ligne CONNECTE (valable 8 h)
- *      renvoyerCode  : nouveau code (l'ancien ne marche plus)
- *   4. etat          : le navigateur vérifie avec sa clé où en est la connexion
- *   5. logout        : nouvelle ligne DECONNECTE
- * t_admin_connecte garde une ligne par étape (EN_ATTENTE, CONNECTE, DECONNECTE ou EXPIRE) avec sa date :
- * c'est l'historique des connexions. La clé du navigateur passe d'une ligne à la suivante.
- * Seules les empreintes SHA-256 sont en base : token_session = sha256(clé),
- * token_confirmation = sha256(clé + ":" + code) — le code seul ne suffit donc pas, il faut aussi la clé de l'onglet.
- */
 @Service
 public class AdminService {
-	static final Duration DUREE_CODE = Duration.ofMinutes(10);
-	static final Duration DUREE_SESSION = Duration.ofHours(8);
-	static final Duration DELAI_RENVOI = Duration.ofSeconds(60);
-	static final int ESSAIS_MAX = 5;
+	// static final Duration parametres.dureeCode() = Duration.ofMinutes(10);
+	// static final Duration parametres.dureeSession() = Duration.ofHours(8);
+	// static final Duration parametres.delaiRenvoi() = Duration.ofSeconds(60);
+	// static final int parametres.essaisMax() = 5;
 
 	private final TAdminRepository adminRepository;
 	private final TAdminConnecteRepository connecteRepository;
 	private final TAccesAdminRepository accesRepository;
 	private final TStatusRepository statusRepository;
 	private final MailService mailService;
+	private final ParametrageDureeService parametres;
 	private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 	private static final SecureRandom RANDOM = new SecureRandom();
 	private static final java.time.format.DateTimeFormatter DATE_FR =
 			java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH:mm");
-	/** Mauvais codes tapés par demande (clé = sha256 de la clé) ; en mémoire, pas besoin de colonne en plus */
 	private final Map<String, Integer> essais = new ConcurrentHashMap<>();
 
 	public AdminService(TAdminRepository adminRepository, TAdminConnecteRepository connecteRepository,
-			TAccesAdminRepository accesRepository, TStatusRepository statusRepository, MailService mailService) {
+        TAccesAdminRepository accesRepository, TStatusRepository statusRepository, MailService mailService,
+        ParametrageDureeService parametres) {
 		this.adminRepository = adminRepository;
 		this.connecteRepository = connecteRepository;
 		this.accesRepository = accesRepository;
 		this.statusRepository = statusRepository;
 		this.mailService = mailService;
+		this.parametres = parametres;
 	}
 
 	/** Code à 6 chiffres (000000 à 999999) */
@@ -141,11 +130,11 @@ public class AdminService {
 		demande.setAdmin(admin);
 		demande.setDate(LocalDateTime.now());
 		demande.setStatus(status(TStatus.EN_ATTENTE));
-		demande.setTokenConfirmation(empreinteCode(cle, code));
-		demande.setTokenSession(Tokens.sha256(cle));
-		demande.setDateExpiration(LocalDateTime.now().plus(DUREE_CODE));
+		// demande.setTokenConfirmation(empreinteCode(cle, code));
+		// demande.setTokenSession(Tokens.sha256(cle));
+		demande.setDateExpiration(LocalDateTime.now().plus(parametres.dureeCode()));
 		connecteRepository.save(demande);
-		mailService.envoyerCode(admin.getEmail(), code, demande.getDate().format(DATE_FR), adresseIp);
+		mailService.envoyerCode(admin.getEmail(), code, demande.getDate().format(DATE_FR));
 		return cle;
 	}
 
@@ -182,34 +171,34 @@ public class AdminService {
 				demande.getTokenConfirmation() == null ? new byte[0] : demande.getTokenConfirmation().getBytes(StandardCharsets.UTF_8));
 		if (!bon) {
 			int n = essais.merge(cleHash, 1, Integer::sum);
-			if (n >= ESSAIS_MAX) {
+			if (n >= parametres.essaisMax()) {
 				expirer(demande);
 				throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Trop de codes incorrects, reconnectez-vous");
 			}
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-					"Code incorrect (" + (ESSAIS_MAX - n) + " essai" + (ESSAIS_MAX - n > 1 ? "s" : "") + " restant" + (ESSAIS_MAX - n > 1 ? "s" : "") + ")");
+					"Code incorrect (" + (parametres.essaisMax() - n) + " essai" + (parametres.essaisMax() - n > 1 ? "s" : "") + " restant" + (parametres.essaisMax() - n > 1 ? "s" : "") + ")");
 		}
 		essais.remove(cleHash);
 		viderJetons(demande);                                  // code utilisable une seule fois
-		etape(demande.getAdmin(), TStatus.CONNECTE, cleHash, LocalDateTime.now().plus(DUREE_SESSION));
+		etape(demande.getAdmin(), TStatus.CONNECTE, cleHash, LocalDateTime.now().plus(parametres.dureeCode()));
 		return demande.getAdmin().getEmail();
 	}
 
 	/** Nouveau code pour la même demande (au plus un par minute) ; le délai de 10 min repart de zéro */
 	@Transactional
-	public void renvoyerCode(String authorization, String adresseIp) {
+	public void renvoyerCode(String authorization) {
 		String cle = Tokens.bearer(authorization);
 		TAdminConnecte demande = demandeEnAttente(cle);
-		LocalDateTime dernierEnvoi = demande.getDateExpiration().minus(DUREE_CODE);
-		if (dernierEnvoi.plus(DELAI_RENVOI).isAfter(LocalDateTime.now())) {
+		LocalDateTime dernierEnvoi = demande.getDateExpiration().minus(parametres.dureeCode());
+		if (dernierEnvoi.plus(parametres.delaiRenvoi()).isAfter(LocalDateTime.now())) {
 			throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Attendez une minute avant de redemander un code");
 		}
 		String code = nouveauCode();
 		demande.setTokenConfirmation(empreinteCode(cle, code));
-		demande.setDateExpiration(LocalDateTime.now().plus(DUREE_CODE));
+		demande.setDateExpiration(LocalDateTime.now().plus(parametres.dureeCode()));
 		connecteRepository.save(demande);
 		essais.remove(demande.getTokenSession());
-		mailService.envoyerCode(demande.getAdmin().getEmail(), code, LocalDateTime.now().format(DATE_FR), adresseIp);
+		mailService.envoyerCode(demande.getAdmin().getEmail(), code, LocalDateTime.now().format(DATE_FR));
 	}
 
 	/** Vérification en base : la demande liée à cette clé est-elle vérifiée (CONNECTE) ou attend-elle le code (EN_ATTENTE) ? */

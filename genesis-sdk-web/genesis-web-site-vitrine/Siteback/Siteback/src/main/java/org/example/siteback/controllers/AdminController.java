@@ -90,7 +90,7 @@ public class AdminController {
 	@PostMapping("/renvoyer-code")
 	public ResponseEntity<RestResponse<Void>> renvoyerCode(
 			@RequestHeader(value = "Authorization", required = false) String authorization, HttpServletRequest request) {
-		adminService.renvoyerCode(authorization, adresseIp(request));
+		adminService.renvoyerCode(authorization);
 		return ResponseEntity.ok(RestResponse.buildSuccessResponse(HttpStatus.OK, "Un nouveau code a été envoyé", null));
 	}
 

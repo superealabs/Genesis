@@ -42,15 +42,63 @@ t_navbar
     * id
     * nom
 
-content
+t_content
     * id
     * nom
-    * files
+    * files En Json (mais toujours les lien)
+        -   {
+                "contents": [
+                                {
+                                    "langue": "FR",
+                                    "file": "uploade/navbar/FR/{nomContent}"
+                                },
+                                {
+                                    "langue": "EN",
+                                    "file": "uploade/navbar/EN/{nomContent}"
+                                },
+                                {
+                                    "langue": "MLG",
+                                    "file": "uploade/navbar/MLG/{nomContent}"
+                                }
+                            ]
+            }
     * navbar_id
+
+t_langue
+    * id
+    * nom
 
 t_charte_graphique
     * id
     * file
+
+t_admin
+    * id
+    * email
+    * mdp
+
+t_admin_connecte 
+    * id
+    * admin_id
+    * date 
+    * status_id
+
+t_status
+    * id
+    * nom
+
+t_trace_modif_admin
+    * id
+    * admin_id
+    * date
+    * page_modif (nom_table) cad t_content ou equipe pour le prendre facilemen grace a ce id
+    * id_content_or_equipe
+    * status_id
+    * description
+
+t_acces_admin
+    * commande (exemple Ctrl + p)
+
 
 FONCTION ET CLASSE
 
@@ -108,7 +156,37 @@ FRONTEND (nuxt.js):
             - Getall()
             - Set(Equipe)
             - GetEquipeById(id)
-            -
+
+        - Status.js :
+            - getAll()
+            - 
+
+        - Admin.js 
+            - verifieAccesAdmin()
+                -commandeSurClavier(exemple ctrl+p)
+            - loginAdmin()
+                - envoieEmail()
+                - attenteConfirmation()
+                - verificationDansBaseSiConfirmationEmail()
+            - upload() 
+                - lien : upload/navbar/{langue}/{contentNom}
+                - langue : {langue}
+
+            
+            
+            - modifOrAddContentOrEquipe() 
+                - GetPage() : nomtable or page modif or add
+                - VerifiIFcontentOrEquipe ()
+                    - Equipe.js => setEquipe(Equipe)
+                    - Content.js => setContent (Content)
+                - addTracesContent(pageModif,traceContent,status(modif,or add))
+
+        - langue.js
+            - getAll()
+            - set(Langue)
+            - GetLangueById(id)
+            
+        
 
         - genesis-api.js (client HTTP, base : http://127.0.0.1:8081/api)
             - Language.js :
@@ -209,6 +287,19 @@ PAGE
                 -Getall()
         - release
         - Charte graphique
+
+
+COTE ADMIN :
+    - cote pas accessible sur lien mais dans la commande sur backend
+    - login 
+    - page modif
+        - content
+        - navbar
+        - equipe
+        - charte graphique
+
+    - liste des modification avec filtrages
+    - button deconnexion
 
 DATA
     Navbar :

@@ -72,17 +72,17 @@ export interface EditeurConfig {
 export const EDITEUR = config as unknown as EditeurConfig
 const { classes: CL, marqueurs: MQ, attributs: AT } = EDITEUR.html
 
-/** Texte de la config avec ses {variables} remplacées : texte('ongletParDefaut', { n: 2 }) → « Onglet 2 » */
 export function texte(cle: keyof EditeurConfig['textes'], vars: Record<string, string | number> = {}) {
   return EDITEUR.textes[cle].replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m))
 }
 
-/** Entrées du menu « + » dont le type existe (avertit dans la console pour les autres) */
+
 export const MENU_BLOCS: EntreeMenu[] = EDITEUR.menu.filter(e => {
   const ok = TYPES_BLOCS.includes(e.type) && (!e.preset || !!EDITEUR.presets[e.preset])
   if (!ok) console.warn(texte('menuIgnore', { type: e.type, preset: e.preset ? `, preset « ${e.preset} »` : '' }))
   return ok
 })
+
 export const NB_COLONNES: NbColonnes[] = EDITEUR.colonnes.filter(n => Number.isInteger(n) && n >= 1 && n <= EDITEUR.limites.colonnesMax)
 export const COMPONENT_NAMES = EDITEUR.composants.map(c => c.nom)
 export const STYLES_BOUTONS = EDITEUR.stylesBoutons

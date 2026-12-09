@@ -1,0 +1,56 @@
+<p class="lead">Genesis starts from your <span class="hl">database</span> to create a complete project, backend and frontend. This page helps you install it and try it for the first time.</p>
+
+<h2 id="intro">Introduction</h2>
+<p>Once connected to your database, Genesis writes for you:</p>
+<ul>
+  <li>the <b>models</b>, one class per table (JPA entities or C# classes);</li>
+  <li>the <b>controllers</b>, <b>repositories</b> and <b>services</b>;</li>
+  <li>the <b>screens</b> to view and edit your data (React, Angular, Vue or Razor);</li>
+  <li>the <b>configuration files</b> (<code>application.properties</code>, <code>appsettings.json</code>…);</li>
+  <li><b>security</b> and <b>validation</b>, taken from your SQL constraints.</li>
+</ul>
+<p>You can use it as an <b>IntelliJ IDEA plugin</b> or from the <b>command line</b>.</p>
+
+<h2 id="prerequis">Prerequisites</h2>
+<div class="table-wrap"><table>
+  <thead><tr><th>Tool</th><th>Minimum version</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td><b>Java</b></td><td>21</td><td>JDK (OpenJDK recommended)</td></tr>
+    <tr><td><b>Gradle</b></td><td>8.11+</td><td>Or the wrapper <code>./gradlew</code></td></tr>
+    <tr><td><b>IDE</b></td><td>IntelliJ IDEA 2025.1+</td><td>Ultimate or Community</td></tr>
+  </tbody>
+</table></div>
+
+<h2 id="installation">Installation</h2>
+<pre><code><span class="c"># 1. Clone the project</span>
+<span class="k">git clone</span> https://github.com/superealabs/Genesis.git
+<span class="k">cd</span> Genesis
+
+<span class="c"># 2. Build</span>
+<span class="k">gradle</span> clean build -x test
+
+<span class="c"># 3a. Run an IDE with the plugin (development mode)</span>
+<span class="k">gradle</span> genesis-intellij:runIde
+
+<span class="c"># 3b. Or build the plugin (.zip in genesis-intellij/build/distributions/)</span>
+<span class="k">gradle</span> genesis-intellij:buildPlugin
+
+<span class="c"># 3c. Or use the CLI</span>
+<span class="k">gradle</span> genesis-cli:shadowJar
+<span class="k">java</span> -jar genesis-cli/build/libs/genesis-cli-0.0.1.jar</code></pre>
+<p>To install the plugin from the .zip file, go to <b>Settings › Plugins › ⚙ › Install Plugin from Disk…</b>, then restart IntelliJ.</p>
+
+<h2 id="compatibilite">Compatibility by framework and database</h2>
+<!--component:CompatibilityTable-->
+<div class="table-wrap"><table>
+  <thead><tr><th>Framework</th><th>MySQL</th><th>PostgreSQL</th><th>Oracle</th><th>SQL Server</th><th>Frontend</th></tr></thead>
+  <tbody><tr><td><b>Spring Boot – Web API REST</b></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>React · Angular · Vue</td></tr><tr><td><b>ASP.NET Core – Web API REST</b></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>React · Angular · Vue</td></tr><tr><td><b>ASP.NET Core – MVC</b></td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td class="ok">✓</td><td>Built-in Razor views</td></tr><tr><td><b>Spring Boot – API Gateway</b></td><td class="no">n/a</td><td class="no">n/a</td><td class="no">n/a</td><td class="no">n/a</td><td>—</td></tr><tr><td><b>Spring Boot – Eureka Server</b></td><td class="no">n/a</td><td class="no">n/a</td><td class="no">n/a</td><td class="no">n/a</td><td>—</td></tr></tbody>
+</table></div>
+<div class="tiles"><div class="tile"><img src="/assets/logos/mysql.svg" alt="" loading="lazy"><div><b>MySQL</b><small>8.0+</small></div></div><div class="tile"><img src="/assets/logos/postgresql.svg" alt="" loading="lazy"><div><b>PostgreSQL</b><small>15 · 16</small></div></div><div class="tile"><img src="/assets/logos/oracle.svg" alt="" loading="lazy"><div><b>Oracle</b><small>19c</small></div></div><div class="tile"><img src="/assets/logos/sql-server.svg" alt="" loading="lazy"><div><b>SQL Server</b><small>2022</small></div></div></div>
+<!--/component-->
+
+<h2 id="playground">Try it online</h2>
+<p>Want to see the result before installing anything? In the Playground, you choose your stack, paste an SQL script and download the project, right in your browser.</p>
+<a class="btn btn-primary" href="/playground">Open the Playground <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5l-1.4 1.4 4.6 4.6H3v2h14.2l-4.6 4.6L14 19l7-7z"/></svg></a>
+
+<nav class="pager" aria-label="Pagination"><span></span><a class="next" href="/docs/vs-ia"><small>Next</small>Genesis vs IA</a></nav>

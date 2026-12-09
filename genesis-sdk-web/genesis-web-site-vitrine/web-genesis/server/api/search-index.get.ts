@@ -17,9 +17,15 @@ interface NavbarRow { id: number; nom: string; ordre: number }
 interface ContentRow { id: number; nom: string; route: string; files?: { contents?: { langue: string; file: string }[] }; ordre: number; navbaridTNavbar?: { id: number } }
 
 const homeFile = (langue: string) => `/upload/navbar/${langue}/accueil.html`
-const fileOf = (c: ContentRow, langue: string) =>
-  c.files?.contents?.find(f => f.langue === langue)?.file ?? c.files?.contents?.find(f => f.langue === 'FR')?.file ?? null
 const CACHE_MS = 60_000
+
+/** Entrée du Playground (page applicative, sans fichier HTML) dans chaque langue */
+const PLAYGROUND: Record<string, SearchEntry> = {
+  FR: { section: 'Playground', page: 'Générer un projet', route: '/playground',
+    text: 'Générez un projet Spring Boot, .NET ou frontend à partir de votre script SQL, directement dans le navigateur.' },
+  EN: { section: 'Playground', page: 'Generate a project', route: '/playground',
+    text: 'Generate a Spring Boot, .NET or frontend project from your SQL script, right in your browser.' }
+}
 const caches = new Map<string, { at: number; entries: SearchEntry[] }>()
 
 async function listSiteback<T>(entity: string): Promise<T[]> {
@@ -87,16 +93,17 @@ async function buildIndex(langue: string): Promise<SearchEntry[]> {
   ])
   const entries: SearchEntry[] = []
 
-  entries.push(...splitPage('Accueil', 'Accueil', '/', (await readPage(homeFile(langue))) || (await readPage(homeFile('FR')))))
-  entries.push({ section: 'Playground', page: 'Générer un projet', route: '/playground',
-    text: 'Générez un projet Spring Boot, .NET ou frontend à partir de votre script SQL, directement dans le navigateur.' })
+  // Seulement les pages qui existent dans la langue choisie (plus de repli sur le français)
+  const home = await readPage(homeFile(langue))
+  if (home) entries.push(...splitPage(langue === 'EN' ? 'Home' : 'Accueil', langue === 'EN' ? 'Home' : 'Accueil', '/', home))
+  entries.push(PLAYGROUND[langue] ?? PLAYGROUND.FR!)
 
   const pages = await Promise.all(contents.map(async c => {
     const navbar = navbars.find(n => n.id === c.navbaridTNavbar?.id)
     if (!navbar || !c.route || c.route === '/playground') return []
     const exact = c.files?.contents?.find(f => f.langue === langue)?.file
-    const html = (exact ? await readPage(exact) : '') || await readPage(fileOf(c, 'FR'))
-    return splitPage(navbar.nom, c.nom, c.route, html)
+    const html = exact ? await readPage(exact) : ''
+    return html ? splitPage(navbar.nom, c.nom, c.route, html) : []
   }))
   for (const p of pages) entries.push(...p)
   return entries

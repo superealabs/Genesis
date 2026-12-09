@@ -1,288 +1,230 @@
 {
-  "_aide": "Configuration de l'éditeur de page de l'administration. Le code (utils/pageBlocks.ts, services/ui/PageBlockEditor.ts) lit ce fichier : modifiez-le ici, sans toucher au code. Après une modification : relancer pnpm dev, ou docker compose up -d --build web.",
-  "_aide_menu": "Entrées du menu « + » de l'éditeur, dans cet ordre. type = un des types connus : heading, paragraph, list, table, buttons, image, code, grid, component, html. preset (facultatif) = nom d'un préréglage de « presets » : le bloc est créé déjà rempli. L'entrée SANS preset donne aussi le nom affiché en haut des blocs de ce type.",
-  "menu": [
-    {
-      "type": "heading",
-      "label": "Titre",
-      "hint": "H1, H2 ou H3"
+    "_aide": "Configuration de l'éditeur de page de l'administration. Le code (utils/pageBlocks.ts, services/ui/PageBlockEditor.ts) lit ce fichier : modifiez-le ici, sans toucher au code. Après une modification : relancer pnpm dev, ou docker compose up -d --build web.",
+    "_aide_menu": "Entrées du menu « + » de l'éditeur, dans cet ordre. type = un des types connus : heading, paragraph, list, table, buttons, image, code, grid, component, html. preset (facultatif) = nom d'un préréglage de « presets » : le bloc est créé déjà rempli. L'entrée SANS preset donne aussi le nom affiché en haut des blocs de ce type.",
+    "menu": [
+        { "type": "heading", "label": "Titre", "hint": "H1, H2 ou H3" },
+        { "type": "paragraph", "label": "Paragraphe", "hint": "texte, gras, liens" },
+        { "type": "list", "label": "Liste", "hint": "à puces ou numérotée" },
+        { "type": "table", "label": "Tableau", "hint": "lignes et colonnes" },
+        { "type": "buttons", "label": "Boutons", "hint": "liens en forme de bouton" },
+        { "type": "image", "label": "Image", "hint": "envoi ou chemin" },
+        { "type": "code", "label": "Code", "hint": "bloc de code, onglets possibles" },
+        { "type": "code", "label": "Code à onglets", "hint": "npm, pnpm, yarn, bun", "preset": "installation" },
+        { "type": "code", "label": "Maven / Gradle", "hint": "build Java", "preset": "build-java" },
+        { "type": "grid", "label": "Grille", "hint": "plusieurs colonnes" },
+        { "type": "component", "label": "Composant", "hint": "équipe, frameworks…" },
+        { "type": "html", "label": "HTML", "hint": "votre propre code" }
+    ],
+    "_aide_nouveau": "Valeur de départ de chaque type de bloc quand on l'ajoute (sans preset).",
+    "nouveau": {
+        "heading": {
+            "level": 2,
+            "text": "Nouveau titre",
+            "anchor": ""
+        },
+        "paragraph": {
+            "text": "",
+            "lead": false
+        },
+        "list": {
+            "ordered": false,
+            "items": [
+                "Premier point",
+                "Deuxième point"
+            ]
+        },
+        "table": {
+            "header": true,
+            "rows": [
+                [
+                    "Colonne 1",
+                    "Colonne 2"
+                ],
+                [
+                    "",
+                    ""
+                ]
+            ]
+        },
+        "buttons": {
+            "buttons": [{
+                "label": "Commencer",
+                "href": "/",
+                "style": "primary",
+                "newTab": false
+            }]
+        },
+        "image": {
+            "src": "",
+            "alt": "",
+            "caption": ""
+        },
+        "code": {
+            "tabs": [{
+                "label": "",
+                "code": ""
+            }],
+            "actif": 0
+        },
+        "grid": {
+            "cols": 2,
+            "columns": [
+                "",
+                ""
+            ]
+        },
+        "component": {
+            "name": "TeamGrid",
+            "inner": ""
+        },
+        "html": {
+            "html": "<div class=\"card\">\n  <p>Votre HTML</p>\n</div>"
+        }
     },
-    {
-      "type": "paragraph",
-      "label": "Paragraphe",
-      "hint": "texte, gras, liens"
+    "_aide_presets": "Préréglages utilisés par « preset » dans le menu : ces valeurs remplacent celles de « nouveau ». Pour un bloc de code : tabs = liste d'onglets (label = nom de l'onglet, code = contenu ; une ligne qui commence par « $ » s'affiche comme une commande).",
+    "presets": {
+        "installation": {
+            "tabs": [{
+                    "label": "npm",
+                    "code": "$ cd <votre-projet>\n$ npm install\n$ npm run dev"
+                },
+                {
+                    "label": "pnpm",
+                    "code": "$ cd <votre-projet>\n$ pnpm install\n$ pnpm run dev"
+                },
+                {
+                    "label": "yarn",
+                    "code": "$ cd <votre-projet>\n$ yarn\n$ yarn dev"
+                },
+                {
+                    "label": "bun",
+                    "code": "$ cd <votre-projet>\n$ bun install\n$ bun run dev"
+                }
+            ]
+        },
+        "build-java": {
+            "tabs": [{
+                    "label": "Maven",
+                    "code": "$ ./mvnw clean package\n$ ./mvnw spring-boot:run"
+                },
+                {
+                    "label": "Gradle",
+                    "code": "$ ./gradlew build\n$ ./gradlew bootRun"
+                }
+            ]
+        }
     },
-    {
-      "type": "list",
-      "label": "Liste",
-      "hint": "à puces ou numérotée"
-    },
-    {
-      "type": "table",
-      "label": "Tableau",
-      "hint": "lignes et colonnes"
-    },
-    {
-      "type": "buttons",
-      "label": "Boutons",
-      "hint": "liens en forme de bouton"
-    },
-    {
-      "type": "image",
-      "label": "Image",
-      "hint": "envoi ou chemin"
-    },
-    {
-      "type": "code",
-      "label": "Code",
-      "hint": "bloc de code, onglets possibles"
-    },
-    {
-      "type": "code",
-      "label": "Code à onglets",
-      "hint": "npm, pnpm, yarn, bun",
-      "preset": "installation"
-    },
-    {
-      "type": "code",
-      "label": "Maven / Gradle",
-      "hint": "build Java",
-      "preset": "build-java"
-    },
-    {
-      "type": "grid",
-      "label": "Grille",
-      "hint": "plusieurs colonnes"
-    },
-    {
-      "type": "component",
-      "label": "Composant",
-      "hint": "équipe, frameworks…"
-    },
-    {
-      "type": "html",
-      "label": "HTML",
-      "hint": "votre propre code"
-    }
-  ],
-  "_aide_nouveau": "Valeur de départ de chaque type de bloc quand on l'ajoute (sans preset).",
-  "nouveau": {
-    "heading": {
-      "level": 2,
-      "text": "Nouveau titre",
-      "anchor": ""
-    },
-    "paragraph": {
-      "text": "",
-      "lead": false
-    },
-    "list": {
-      "ordered": false,
-      "items": [
-        "Premier point",
-        "Deuxième point"
-      ]
-    },
-    "table": {
-      "header": true,
-      "rows": [
-        [
-          "Colonne 1",
-          "Colonne 2"
+    "_aide_colonnes": "Nombres de colonnes proposés pour une grille. Sur téléphone, les colonnes passent l'une sous l'autre ; sur tablette, 2 au maximum.",
+    "colonnes": [
+        1,
+        2,
+        3,
+        4
+    ],
+    "_aide_composants": "Composants Vue utilisables dans une page. nom = nom exact du fichier dans components/ ; il doit aussi être importé dans components/PageRenderer.vue (liste COMPONENTS), car un composant est du code.",
+    "composants": [{
+            "nom": "TeamGrid",
+            "label": "Équipe (t_equipe)"
+        },
+        {
+            "nom": "CompatibilityTable",
+            "label": "Tableau de compatibilité"
+        },
+        {
+            "nom": "FrameworkCatalog",
+            "label": "Catalogue des frameworks"
+        }
+    ],
+    "_aide_stylesBoutons": "Couleurs proposées pour les boutons. value = suffixe de la classe CSS du site (btn-primary, btn-accent…).",
+    "stylesBoutons": [{
+            "value": "primary",
+            "label": "Vert (principal)"
+        },
+        {
+            "value": "accent",
+            "label": "Jaune"
+        },
+        {
+            "value": "secondary",
+            "label": "Bleu"
+        },
+        {
+            "value": "neutral",
+            "label": "Gris"
+        }
+    ],
+    "_aide_limites": "Limites de l'éditeur : colonnesMax = nombre maximal de colonnes accepté (même si « colonnes » en propose plus) ; niveauxTitre = niveaux de titre possibles (le premier n'a pas d'ancre, c'est le titre de la page) ; longueurAncre = longueur maximale d'une ancre générée depuis un titre.",
+    "limites": {
+        "colonnesMax": 6,
+        "niveauxTitre": [
+            1,
+            2,
+            3
         ],
-        [
-          "",
-          ""
-        ]
-      ]
+        "longueurAncre": 60
     },
-    "buttons": {
-      "buttons": [
-        {
-          "label": "Commencer",
-          "href": "/",
-          "style": "primary",
-          "newTab": false
-        }
-      ]
+    "_aide_styleBoutonParDefaut": "Couleur donnée à un bouton dont la classe n'est pas reconnue (valeur de « stylesBoutons »).",
+    "styleBoutonParDefaut": "secondary",
+    "_aide_liens": "Débuts de lien acceptés tels quels dans les paragraphes et les boutons. Un autre lien est transformé en chemin du site (/…). variableCharte = mot remplacé par le fichier de la dernière charte graphique ; charteParDefaut = fichier utilisé s'il n'y en a aucune dans la base.",
+    "liens": {
+        "autorises": [
+            "/",
+            "#",
+            "http://",
+            "https://",
+            "mailto:",
+            "{{charte}}"
+        ],
+        "variableCharte": "{{charte}}",
+        "charteParDefaut": "/upload/icon/charte_graphique-V2.pdf"
     },
-    "image": {
-      "src": "",
-      "alt": "",
-      "caption": ""
-    },
-    "code": {
-      "tabs": [
-        {
-          "label": "",
-          "code": ""
-        }
-      ],
-      "actif": 0
-    },
-    "grid": {
-      "cols": 2,
-      "columns": [
-        "",
-        ""
-      ]
-    },
-    "component": {
-      "name": "TeamGrid",
-      "inner": ""
-    },
+    "_aide_codeInvite": "Caractère d'invite de commande : une ligne de code qui commence par lui suivi d'un espace s'affiche comme une commande (en gris) et n'est pas copiée par le bouton Copier.",
+    "codeInvite": "$",
+    "_aide_html": "Noms utilisés dans le HTML enregistré des pages. classes = classes CSS (si vous en changez une, changez-la aussi dans assets/css/site.css) ; marqueurs = commentaires <!--…--> de la grille et des composants ; attributs = attributs data-… lus par l'éditeur et par le site. Attention : changer un nom ici ne modifie pas les pages déjà enregistrées.",
     "html": {
-      "html": "<div class=\"card\">\n  <p>Votre HTML</p>\n</div>"
-    }
-  },
-  "_aide_presets": "Préréglages utilisés par « preset » dans le menu : ces valeurs remplacent celles de « nouveau ». Pour un bloc de code : tabs = liste d'onglets (label = nom de l'onglet, code = contenu ; une ligne qui commence par « $ » s'affiche comme une commande).",
-  "presets": {
-    "installation": {
-      "tabs": [
-        {
-          "label": "npm",
-          "code": "$ cd <votre-projet>\n$ npm install\n$ npm run dev"
+        "classes": {
+            "introduction": "lead",
+            "tableau": "table-wrap",
+            "rangeeBoutons": "btn-row",
+            "bouton": "btn",
+            "prefixeStyleBouton": "btn-",
+            "figure": "page-figure",
+            "image": "page-img",
+            "code": "code-group",
+            "codeOnglets": "code-group__tabs",
+            "codeCopier": "code-group__copy",
+            "codeInvite": "code-group__prompt"
         },
-        {
-          "label": "pnpm",
-          "code": "$ cd <votre-projet>\n$ pnpm install\n$ pnpm run dev"
+        "marqueurs": {
+            "grille": "grid",
+            "colonne": "col",
+            "composant": "component"
         },
-        {
-          "label": "yarn",
-          "code": "$ cd <votre-projet>\n$ yarn\n$ yarn dev"
-        },
-        {
-          "label": "bun",
-          "code": "$ cd <votre-projet>\n$ bun install\n$ bun run dev"
+        "attributs": {
+            "blocCode": "data-code-group",
+            "copier": "data-copy",
+            "nomOnglet": "data-label",
+            "texteCopie": "data-texte-copie"
         }
-      ]
     },
-    "build-java": {
-      "tabs": [
-        {
-          "label": "Maven",
-          "code": "$ ./mvnw clean package\n$ ./mvnw spring-boot:run"
-        },
-        {
-          "label": "Gradle",
-          "code": "$ ./gradlew build\n$ ./gradlew bootRun"
-        }
-      ]
+    "_aide_textes": "Textes affichés par l'éditeur et le site. {n}, {s}, {type}, {preset} sont remplacés par la valeur correspondante.",
+    "textes": {
+        "ongletParDefaut": "Onglet {n}",
+        "copier": "Copier",
+        "copierAide": "Copier le code",
+        "copie": "Copié",
+        "confirmerColonnes": "Passer à {n} colonne{s} ? Le contenu des colonnes retirées sera supprimé.",
+        "questionLien": "Adresse du lien (ex. /docs/guide ou https://…)",
+        "envoiImpossible": "Envoi impossible",
+        "menuIgnore": "[editeur-blocs.json] entrée de menu ignorée : type « {type} »{preset}",
+        "niveauTitre": "H{n}"
+    },
+    "_aide_iconeCopier": "Icône SVG du bouton Copier des blocs de code.",
+    "iconeCopier": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 4h6v3H9zM8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2\"/></svg>",
+    "_aide_libellesTitre": "Nom de chaque niveau de titre dans la liste déroulante de l'éditeur (clé = niveau). Un niveau sans nom affiche « H » + le niveau.",
+    "libellesTitre": {
+        "1": "H1 — titre de page",
+        "2": "H2 — section",
+        "3": "H3 — sous-section"
     }
-  },
-  "_aide_colonnes": "Nombres de colonnes proposés pour une grille. Sur téléphone, les colonnes passent l'une sous l'autre ; sur tablette, 2 au maximum.",
-  "colonnes": [
-    1,
-    2,
-    3,
-    4
-  ],
-  "_aide_composants": "Composants Vue utilisables dans une page. nom = nom exact du fichier dans components/ ; il doit aussi être importé dans components/PageRenderer.vue (liste COMPONENTS), car un composant est du code.",
-  "composants": [
-    {
-      "nom": "TeamGrid",
-      "label": "Équipe (t_equipe)"
-    },
-    {
-      "nom": "CompatibilityTable",
-      "label": "Tableau de compatibilité"
-    },
-    {
-      "nom": "FrameworkCatalog",
-      "label": "Catalogue des frameworks"
-    }
-  ],
-  "_aide_stylesBoutons": "Couleurs proposées pour les boutons. value = suffixe de la classe CSS du site (btn-primary, btn-accent…).",
-  "stylesBoutons": [
-    {
-      "value": "primary",
-      "label": "Vert (principal)"
-    },
-    {
-      "value": "accent",
-      "label": "Jaune"
-    },
-    {
-      "value": "secondary",
-      "label": "Bleu"
-    },
-    {
-      "value": "neutral",
-      "label": "Gris"
-    }
-  ],
-  "_aide_limites": "Limites de l'éditeur : colonnesMax = nombre maximal de colonnes accepté (même si « colonnes » en propose plus) ; niveauxTitre = niveaux de titre possibles (le premier n'a pas d'ancre, c'est le titre de la page) ; longueurAncre = longueur maximale d'une ancre générée depuis un titre.",
-  "limites": {
-    "colonnesMax": 6,
-    "niveauxTitre": [
-      1,
-      2,
-      3
-    ],
-    "longueurAncre": 60
-  },
-  "_aide_styleBoutonParDefaut": "Couleur donnée à un bouton dont la classe n'est pas reconnue (valeur de « stylesBoutons »).",
-  "styleBoutonParDefaut": "secondary",
-  "_aide_liens": "Débuts de lien acceptés tels quels dans les paragraphes et les boutons. Un autre lien est transformé en chemin du site (/…). variableCharte = mot remplacé par le fichier de la dernière charte graphique ; charteParDefaut = fichier utilisé s'il n'y en a aucune dans la base.",
-  "liens": {
-    "autorises": [
-      "/",
-      "#",
-      "http://",
-      "https://",
-      "mailto:",
-      "{{charte}}"
-    ],
-    "variableCharte": "{{charte}}",
-    "charteParDefaut": "/upload/icon/charte_graphique-V2.pdf"
-  },
-  "_aide_codeInvite": "Caractère d'invite de commande : une ligne de code qui commence par lui suivi d'un espace s'affiche comme une commande (en gris) et n'est pas copiée par le bouton Copier.",
-  "codeInvite": "$",
-  "_aide_html": "Noms utilisés dans le HTML enregistré des pages. classes = classes CSS (si vous en changez une, changez-la aussi dans assets/css/site.css) ; marqueurs = commentaires <!--…--> de la grille et des composants ; attributs = attributs data-… lus par l'éditeur et par le site. Attention : changer un nom ici ne modifie pas les pages déjà enregistrées.",
-  "html": {
-    "classes": {
-      "introduction": "lead",
-      "tableau": "table-wrap",
-      "rangeeBoutons": "btn-row",
-      "bouton": "btn",
-      "prefixeStyleBouton": "btn-",
-      "figure": "page-figure",
-      "image": "page-img",
-      "code": "code-group",
-      "codeOnglets": "code-group__tabs",
-      "codeCopier": "code-group__copy",
-      "codeInvite": "code-group__prompt"
-    },
-    "marqueurs": {
-      "grille": "grid",
-      "colonne": "col",
-      "composant": "component"
-    },
-    "attributs": {
-      "blocCode": "data-code-group",
-      "copier": "data-copy",
-      "nomOnglet": "data-label",
-      "texteCopie": "data-texte-copie"
-    }
-  },
-  "_aide_textes": "Textes affichés par l'éditeur et le site. {n}, {s}, {type}, {preset} sont remplacés par la valeur correspondante.",
-  "textes": {
-    "ongletParDefaut": "Onglet {n}",
-    "copier": "Copier",
-    "copierAide": "Copier le code",
-    "copie": "Copié",
-    "confirmerColonnes": "Passer à {n} colonne{s} ? Le contenu des colonnes retirées sera supprimé.",
-    "questionLien": "Adresse du lien (ex. /docs/guide ou https://…)",
-    "envoiImpossible": "Envoi impossible",
-    "menuIgnore": "[editeur-blocs.json] entrée de menu ignorée : type « {type} »{preset}",
-    "niveauTitre": "H{n}"
-  },
-  "_aide_iconeCopier": "Icône SVG du bouton Copier des blocs de code.",
-  "iconeCopier": "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9 4h6v3H9zM8 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2\"/></svg>",
-  "_aide_libellesTitre": "Nom de chaque niveau de titre dans la liste déroulante de l'éditeur (clé = niveau). Un niveau sans nom affiche « H » + le niveau.",
-  "libellesTitre": {
-    "1": "H1 — titre de page",
-    "2": "H2 — section",
-    "3": "H3 — sous-section"
-  }
 }

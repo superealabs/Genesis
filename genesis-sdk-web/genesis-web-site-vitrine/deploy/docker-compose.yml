@@ -12,7 +12,7 @@
 name: genesis-site
 
 services:
-  # Passerelle : seul point d'entrée. Route /, /siteback/, /genesis-api/ et protège l'administration.
+  # Passerelle : seul point d'entrée. Route /, /siteback/, /genesis-api/ et limite les essais de connexion.
   gateway:
     image: nginx:1.27-alpine
     restart: unless-stopped
@@ -21,7 +21,6 @@ services:
       - "127.0.0.1:${HTTP_PORT:-8080}:80"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./.htpasswd:/etc/nginx/.htpasswd:ro
 
   # Site Nuxt (pages, admin, Playground)
   web:
@@ -46,7 +45,7 @@ services:
       - uploads:/app/public/upload        # pages HTML, photos, charte (modifiés par l'admin)
       - work:/work
 
-  # API du contenu (t_navbar, t_content, t_equipe, t_charte_graphique)
+  # API du contenu (t_navbar, t_content, t_equipe, t_charte_graphique, t_langue) et de l'administration
   siteback:
     build: ../Siteback/Siteback
     restart: unless-stopped
@@ -59,14 +58,32 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Renseignez POSTGRES_PASSWORD dans .env}
       LOGGING_LEVEL_ROOT: INFO
       LOGGING_LEVEL_ORG_HIBERNATE_SQL: WARN
+      # Premier admin et raccourci clavier (créés au démarrage si t_admin / t_acces_admin sont vides)
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_COMMANDE: ${ADMIN_COMMANDE:-Ctrl+Shift+G}
+      # Compte email de Genesis qui envoie le code de connexion (sans MAIL_HOST : le code est écrit dans les logs de siteback)
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      # Gmail API (OAuth 2.0) : si ces trois valeurs sont remplies, elles remplacent le SMTP ci-dessus
+      GMAIL_CLIENT_ID: ${GMAIL_CLIENT_ID:-}
+      GMAIL_CLIENT_SECRET: ${GMAIL_CLIENT_SECRET:-}
+      GMAIL_REFRESH_TOKEN: ${GMAIL_REFRESH_TOKEN:-}
+      GMAIL_FROM: ${GMAIL_FROM:-}
+      TZ: Indian/Antananarivo
+      JAVA_TOOL_OPTIONS: -Duser.timezone=Indian/Antananarivo
 
   # Moteur de génération (Playground) : image construite à partir du jar posé dans deploy/genesis-api/
   genesis-api:
     build: ./genesis-api
     restart: unless-stopped
     environment:
-      GENESIS_LLM_API_KEY: ${GENESIS_LLM_API_KEY:-}
       GENESIS_SQL_EXECUTION_ENABLED: "false"
+      # Assistant IA : chaque visiteur donne SA clé API ; la clé du serveur n'est jamais utilisée
+      GENESIS_LLM_REQUIRE_USER_KEY: "true"
     volumes:
       - work:/work
 
@@ -82,6 +99,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ../web-genesis/database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ../web-genesis/database/data.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
+      # Base déjà créée avec l'ancienne version : lancer une fois database/migration-v2.sql (voir README)
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 5s

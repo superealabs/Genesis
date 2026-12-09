@@ -65,8 +65,22 @@ public class GmailApiClient {
 	 * @param from expéditeur affiché, ex. « Genesis <genesisproject981@gmail.com> » ; vide = Gmail met l'adresse du compte
 	 */
 	public void envoyer(String from, String to, String sujet, String texte) throws IOException, InterruptedException {
+		envoyer(from, to, sujet, texte, null);
+	}
+
+	/**
+	 * Envoie un email avec une version texte et, si html n'est pas vide, une version mise en page (multipart/alternative).
+	 * La messagerie affiche la version HTML ; la version texte sert aux messageries qui ne lisent pas le HTML.
+	 */
+	public void envoyer(String from, String to, String sujet, String texte, String html) throws IOException, InterruptedException {
+		envoyer(from, to, sujet, texte, html, java.util.Map.of());
+	}
+
+	/** Comme ci-dessus, avec des images PNG jointes que le HTML affiche par src="cid:&lt;identifiant&gt;" */
+	public void envoyer(String from, String to, String sujet, String texte, String html, java.util.Map<String, byte[]> images)
+			throws IOException, InterruptedException {
 		String raw = Base64.getUrlEncoder().withoutPadding()
-				.encodeToString(mime(from, to, sujet, texte).getBytes(StandardCharsets.UTF_8));
+				.encodeToString(mime(from, to, sujet, texte, html, images).getBytes(StandardCharsets.UTF_8));
 		HttpResponse<String> r = poster(raw, jetonAcces());
 		if (r.statusCode() == 401) {              // jeton refusé (révoqué entre-temps) : on en redemande un et on réessaie une fois
 			oublierJeton();
@@ -115,20 +129,66 @@ public class GmailApiClient {
 		expiration = Instant.EPOCH;
 	}
 
-	/** Email MIME : sujet encodé en UTF-8 (RFC 2047), texte en base64 (accents sans souci) */
+	/** Email MIME texte seul (compatibilité) */
 	static String mime(String from, String to, String sujet, String texte) {
+		return mime(from, to, sujet, texte, null);
+	}
+
+	/** Email MIME : sujet encodé en UTF-8 (RFC 2047), parties en base64 (accents sans souci) ; texte + HTML si html est fourni */
+	static String mime(String from, String to, String sujet, String texte, String html) {
+		return mime(from, to, sujet, texte, html, java.util.Map.of());
+	}
+
+	/**
+	 * Structure : multipart/related ( multipart/alternative ( texte, HTML ), image ) quand une image est jointe,
+	 * sinon multipart/alternative ( texte, HTML ), sinon texte seul.
+	 */
+	static String mime(String from, String to, String sujet, String texte, String html, java.util.Map<String, byte[]> images) {
 		StringBuilder sb = new StringBuilder();
 		if (from != null && !from.isBlank()) sb.append("From: ").append(enTete(from)).append("\r\n");
 		sb.append("To: ").append(enTete(to)).append("\r\n");
 		sb.append("Subject: =?UTF-8?B?")
 				.append(Base64.getEncoder().encodeToString(enTete(sujet).getBytes(StandardCharsets.UTF_8))).append("?=\r\n");
 		sb.append("MIME-Version: 1.0\r\n");
-		sb.append("Content-Type: text/plain; charset=UTF-8\r\n");
+		if (html == null || html.isBlank()) {
+			partie(sb, "text/plain", texte);
+			return sb.toString();
+		}
+		String alt = "genesis-alt-" + Long.toHexString(System.nanoTime());
+		boolean avecImage = images != null && !images.isEmpty();
+		String rel = "genesis-rel-" + Long.toHexString(System.nanoTime() + 1);
+		if (avecImage) {
+			sb.append("Content-Type: multipart/related; boundary=\"").append(rel).append("\"\r\n\r\n");
+			sb.append("--").append(rel).append("\r\n");
+		}
+		sb.append("Content-Type: multipart/alternative; boundary=\"").append(alt).append("\"\r\n\r\n");
+		sb.append("--").append(alt).append("\r\n");
+		partie(sb, "text/plain", texte);
+		sb.append("--").append(alt).append("\r\n");
+		partie(sb, "text/html", html);
+		sb.append("--").append(alt).append("--\r\n");
+		if (avecImage) {
+			for (java.util.Map.Entry<String, byte[]> img : images.entrySet()) {
+				String cid = enTete(img.getKey());
+				sb.append("--").append(rel).append("\r\n");
+				sb.append("Content-Type: image/png; name=\"").append(cid).append(".png\"\r\n");
+				sb.append("Content-Transfer-Encoding: base64\r\n");
+				sb.append("Content-ID: <").append(cid).append(">\r\n");
+				sb.append("Content-Disposition: inline; filename=\"").append(cid).append(".png\"\r\n\r\n");
+				sb.append(Base64.getMimeEncoder(76, "\r\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(img.getValue()));
+				sb.append("\r\n");
+			}
+			sb.append("--").append(rel).append("--\r\n");
+		}
+		return sb.toString();
+	}
+
+	private static void partie(StringBuilder sb, String type, String contenu) {
+		sb.append("Content-Type: ").append(type).append("; charset=UTF-8\r\n");
 		sb.append("Content-Transfer-Encoding: base64\r\n\r\n");
 		sb.append(Base64.getMimeEncoder(76, "\r\n".getBytes(StandardCharsets.US_ASCII))
-				.encodeToString(texte.getBytes(StandardCharsets.UTF_8)));
+				.encodeToString((contenu == null ? "" : contenu).getBytes(StandardCharsets.UTF_8)));
 		sb.append("\r\n");
-		return sb.toString();
 	}
 
 	/** Une valeur d'en-tête ne doit pas contenir de retour à la ligne (sinon on pourrait ajouter des en-têtes) */

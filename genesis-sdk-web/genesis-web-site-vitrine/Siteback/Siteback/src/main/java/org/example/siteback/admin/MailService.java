@@ -1,20 +1,36 @@
 package org.example.siteback.admin;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.Year;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Properties;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 
 /**
  * Envoi du code de double vérification d'une connexion admin.
  * L'email part du compte Genesis vers l'adresse de l'admin (t_admin.email), qui tape le code sur le site.
+ *
+ * Contenu de l'email : deux modèles à modifier sans toucher au code Java
+ *  - src/main/resources/templates/email-code.html  (version mise en page, celle que l'on voit)
+ *  - src/main/resources/templates/email-code.txt   (version texte, pour les messageries sans HTML)
+ *  - src/main/resources/templates/email-logo.png, email-genie.png (images jointes à l'email)
  *
  * Trois façons d'envoyer, dans cet ordre :
  *  1. Gmail API (OAuth 2.0) : GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET, GMAIL_REFRESH_TOKEN (+ GMAIL_FROM facultatif)
@@ -24,11 +40,20 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class MailService {
 	private static final Logger log = LoggerFactory.getLogger(MailService.class);
+	private static final String SUJET = "Votre code de connexion Genesis";
+	/** Images jointes : le modèle HTML les affiche avec src="cid:…" */
+	private static final String[][] IMAGES = {
+			{ "genesis-logo", "templates/email-logo.png" },    // logo en haut à gauche
+			{ "genesis-genie", "templates/email-genie.png" } }; // Genie en conteneur cercle (charte)
 
 	private final JavaMailSenderImpl sender;
 	private final String from;
 	private final GmailApiClient gmail;
 	private final String gmailFrom;
+	private final String modeleHtml;
+	private final Map<String, byte[]> images = new LinkedHashMap<>();
+	private final String modeleTexte;
+	private final ParametrageDureeService parametres;
 
 	public MailService(
 			@Value("${mail.host:}") String host,
@@ -39,9 +64,18 @@ public class MailService {
 			@Value("${gmail.client-id:}") String gmailClientId,
 			@Value("${gmail.client-secret:}") String gmailClientSecret,
 			@Value("${gmail.refresh-token:}") String gmailRefreshToken,
-			@Value("${gmail.from:}") String gmailFrom) {
+			@Value("${gmail.from:}") String gmailFrom,
+			ParametrageDureeService parametres) {
+		this.parametres = parametres;
 		this.from = from.isBlank() ? username : from;
 		this.gmailFrom = gmailFrom;
+		this.modeleHtml = new String(lireOctets("templates/email-code.html"), StandardCharsets.UTF_8);
+		this.modeleTexte = new String(lireOctets("templates/email-code.txt"), StandardCharsets.UTF_8);
+		for (String[] img : IMAGES) {
+			// Une image manquante ne doit pas empêcher Siteback de démarrer : l'email part sans elle
+			if (new ClassPathResource(img[1]).exists()) images.put(img[0], lireOctets(img[1]));
+			else log.warn("Image de l'email introuvable, envoyée sans elle : {}", img[1]);
+		}
 		boolean gmailConfigure = !gmailClientId.isBlank() && !gmailClientSecret.isBlank() && !gmailRefreshToken.isBlank();
 		this.gmail = gmailConfigure ? new GmailApiClient(gmailClientId.trim(), gmailClientSecret.trim(), gmailRefreshToken.trim()) : null;
 		if (gmailConfigure) log.info("Codes de vérification envoyés par la Gmail API");
@@ -65,26 +99,24 @@ public class MailService {
 		this.sender = s;
 	}
 
+	/** Ancienne signature (avec l'adresse IP, qui n'est plus affichée) : gardée pour compatibilité */
+	public void envoyerCode(String destinataire, String code, String quand, String adresseIp) {
+		envoyerCode(destinataire, code, quand);
+	}
+
 	/**
 	 * @param destinataire email de l'admin qui se connecte
-	 * @param code         code à 6 chiffres (valable 10 minutes)
+	 * @param code         code à 6 chiffres (durée : t_parametrage_duree.DUREE_CODE)
+	 * @param quand        date et heure de la demande, déjà mise en forme
 	 */
-	public void envoyerCode(String destinataire, String code, String quand, String adresseIp) {
-		String sujet = "Genesis · Votre code de connexion : " + code;
-		String texte = "Bonjour,\n\n"
-				+ "Voici votre code pour vous connecter à l'administration du site Genesis :\n\n"
-				+ "        " + code + "\n\n"
-				+ "Il est valable 10 minutes et ne sert qu'une fois.\n\n"
-				+ "  Demande du : " + quand + "\n"
-				+ (adresseIp == null || adresseIp.isBlank() ? "" : "  Adresse IP : " + adresseIp + "\n")
-				+ "\nSi ce n'est pas vous, ne communiquez ce code à personne et changez votre mot de passe :\n"
-				+ "quelqu'un connaît votre mot de passe, mais il ne peut pas entrer sans ce code.\n\n"
-				+ "— Genesis\n";
+	public void envoyerCode(String destinataire, String code, String quand) {
+		String texte = remplir(modeleTexte, code, quand, false);
+		String html = remplir(modeleHtml, code, quand, true);
 
 		// 1. Gmail API
 		if (gmail != null) {
 			try {
-				gmail.envoyer(gmailFrom, destinataire, sujet, texte);
+				gmail.envoyer(gmailFrom, destinataire, SUJET, texte, html, images);
 				return;
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
@@ -98,16 +130,42 @@ public class MailService {
 			log.warn("Aucun envoi d'email configuré (Gmail API ou MAIL_HOST). Code de connexion pour {} : {}", destinataire, code);
 			return;
 		}
-		// 2. SMTP
-		SimpleMailMessage m = new SimpleMailMessage();
-		m.setTo(destinataire);
-		if (!from.isBlank()) m.setFrom(from);
-		m.setSubject(sujet);
-		m.setText(texte);
+		// 2. SMTP : version texte + version HTML dans le même email
 		try {
+			MimeMessage m = sender.createMimeMessage();
+			MimeMessageHelper h = new MimeMessageHelper(m, true, "UTF-8");
+			h.setTo(destinataire);
+			if (!from.isBlank()) h.setFrom(from);
+			h.setSubject(SUJET);
+			h.setText(texte, html);                                   // setText avant addInline (ordre imposé par Spring)
+			for (Map.Entry<String, byte[]> img : images.entrySet())
+				h.addInline(img.getKey(), new ByteArrayResource(img.getValue()), "image/png");
 			sender.send(m);
-		} catch (MailException e) {
+		} catch (MailException | MessagingException e) {
 			throw indisponible(e.getMessage());
+		}
+	}
+
+	/** Remplace les {{…}} du modèle ; en HTML, les valeurs sont échappées */
+	private String remplir(String modele, String code, String quand, boolean html) {
+		return modele.replace("{{code}}", val(code, html))
+				.replace("{{minutes}}", String.valueOf(parametres.dureeCode().toMinutes()))
+				.replace("{{essais}}", String.valueOf(parametres.essaisMax()))
+				.replace("{{date}}", val(quand, html))
+				.replace("{{annee}}", String.valueOf(Year.now().getValue()));
+	}
+
+	private static String val(String v, boolean html) {
+		String s = v == null ? "" : v;
+		if (!html) return s;
+		return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;").replace("'", "&#39;");
+	}
+
+	private static byte[] lireOctets(String chemin) {
+		try (InputStream in = new ClassPathResource(chemin).getInputStream()) {
+			return in.readAllBytes();
+		} catch (IOException e) {
+			throw new IllegalStateException("Fichier de l'email introuvable : " + chemin, e);
 		}
 	}
 

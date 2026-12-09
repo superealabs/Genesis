@@ -1,0 +1,101 @@
+<p class="lead">Here is what a generated project looks like, for a project <code>MyProject</code> with a single table <code>client</code>.</p>
+
+<h2 id="backend">Backend</h2>
+<div class="tabs tabs--logo" data-tabs role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="b-spring"><img src="/assets/logos/spring.svg" alt="" loading="lazy">Spring Boot</button><button role="tab" type="button" aria-selected="false" aria-controls="b-dotnet"><img src="/assets/logos/aspnet-core.svg" alt="" loading="lazy">ASP.NET Core Web API</button><button role="tab" type="button" aria-selected="false" aria-controls="b-mvc"><img src="/assets/logos/aspnet.svg" alt="" loading="lazy">ASP.NET Core MVC</button><button role="tab" type="button" aria-selected="false" aria-controls="b-cloud"><img src="/assets/logos/spring.svg" alt="" loading="lazy">Gateway & Eureka</button></div><div class="tabpanel" id="b-spring" role="tabpanel"><div class="tree"><span class="d">MyProject/</span>
+├── <span class="f">pom.xml</span> · <span class="f">mvnw</span> · <span class="f">.gitignore</span>
+└── <span class="d">src/main/</span>
+    ├── <span class="d">java/com/genesis/myproject/</span>
+    │   ├── <span class="d">config/</span>              <span class="n"># OpenAPI, security, CORS</span>
+    │   ├── <span class="d">controllers/</span>         <span class="n"># one REST controller per table</span>
+    │   ├── <span class="d">models/</span>              <span class="n"># JPA entities</span>
+    │   │   └── <span class="d">dto/</span>
+    │   ├── <span class="d">repositories/</span>        <span class="n"># Spring Data JPA</span>
+    │   ├── <span class="d">services/</span>
+    │   │   └── <span class="d">interfaces/</span>
+    │   ├── <span class="d">specification/</span>       <span class="n"># dynamic filters</span>
+    │   ├── <span class="d">exception/handler/</span>
+    │   └── <span class="d">utils/</span>
+    └── <span class="d">resources/</span>
+        └── <span class="f">application.yml</span></div></div><div class="tabpanel" id="b-dotnet" role="tabpanel" hidden><div class="tree"><span class="d">MyProject/</span>
+├── <span class="d">MyProject/</span>
+│   ├── <span class="d">Controllers/</span>
+│   ├── <span class="d">Data/</span>                 <span class="n"># DbContext Entity Framework</span>
+│   ├── <span class="d">Models/</span>
+│   │   └── <span class="d">Dto/</span>
+│   ├── <span class="d">Repositories/</span>
+│   │   ├── <span class="d">Generic/</span> · <span class="d">Interface/</span> · <span class="d">Implementation/</span>
+│   ├── <span class="d">Services/</span>
+│   │   ├── <span class="d">Generic/</span> · <span class="d">Interface/</span> · <span class="d">Implementation/</span>
+│   ├── <span class="d">Specification/</span> · <span class="d">Filters/</span> · <span class="d">Exceptions/</span>
+│   ├── <span class="d">Serialization/</span> · <span class="d">Utils/</span>
+│   ├── <span class="f">Program.cs</span>
+│   └── <span class="f">appsettings.json</span>
+└── <span class="d">MyProject.Tests/</span></div></div><div class="tabpanel" id="b-mvc" role="tabpanel" hidden><div class="tree"><span class="d">MyProject/</span>
+├── <span class="d">Controllers/</span>
+├── <span class="d">Data/</span>
+├── <span class="d">Models/</span>
+│   └── <span class="d">Dto/</span>
+├── <span class="d">ViewModels/</span>
+├── <span class="d">Views/</span>
+│   ├── <span class="d">Client/</span>              <span class="n"># Index, Details, Create, Edit</span>
+│   └── <span class="d">Shared/</span>              <span class="n"># layout, navbar</span>
+├── <span class="d">Repositories/</span> · <span class="d">Services/</span>
+├── <span class="d">Specification/</span> · <span class="d">Filters/</span> · <span class="d">Exceptions/</span> · <span class="d">Utils/</span>
+└── <span class="d">wwwroot/</span>
+    └── <span class="d">images/</span></div></div><div class="tabpanel" id="b-cloud" role="tabpanel" hidden><div class="tree"><span class="d">MyGateway/</span>                 <span class="n"># Spring Cloud Gateway</span>
+├── <span class="f">pom.xml</span>
+└── <span class="d">src/main/</span>
+    ├── <span class="d">java/…/config/</span>
+    │   └── <span class="f">SecurityConfig.java</span>
+    └── <span class="d">resources/</span>
+        └── <span class="f">application.yml</span>      <span class="n"># routes, Eureka URL</span>
+
+<span class="d">MyDiscovery/</span>               <span class="n"># Eureka Server</span>
+└── <span class="d">src/main/resources/</span>
+    └── <span class="f">application.yml</span></div></div>
+<p>For each table you get an entity, a DTO, a repository, a service (interface and implementation) and a controller.</p>
+
+<h2 id="frontend">Frontend</h2>
+<div class="tabs tabs--logo" data-tabs role="tablist"><button role="tab" type="button" aria-selected="true" aria-controls="f-react"><img src="/assets/logos/react.svg" alt="" loading="lazy">React</button><button role="tab" type="button" aria-selected="false" aria-controls="f-angular"><img src="/assets/logos/angular.svg" alt="" loading="lazy">Angular</button><button role="tab" type="button" aria-selected="false" aria-controls="f-vue"><img src="/assets/logos/vuejs.svg" alt="" loading="lazy">Vue.js</button></div><div class="tabpanel" id="f-react" role="tabpanel"><div class="tree"><span class="d">frontend/</span>
+├── <span class="f">package.json</span> · <span class="f">vite.config.ts</span> · <span class="f">tsconfig.json</span>
+├── <span class="d">public/</span>
+└── <span class="d">src/</span>
+    ├── <span class="d">pages/</span>
+    │   ├── <span class="d">client/</span>            <span class="n"># list, detail, form</span>
+    │   └── <span class="d">auth/</span>
+    ├── <span class="d">models/client/</span>
+    ├── <span class="d">services/</span>             <span class="n"># API calls</span>
+    ├── <span class="d">router/</span> · <span class="d">layouts/</span> · <span class="d">contexts/</span>
+    ├── <span class="d">components/SettingsMenu/</span>
+    ├── <span class="d">locales/</span>              <span class="n"># i18n</span>
+    └── <span class="d">config/</span></div></div><div class="tabpanel" id="f-angular" role="tabpanel" hidden><div class="tree"><span class="d">frontend/</span>
+├── <span class="f">angular.json</span> · <span class="f">package.json</span>
+└── <span class="d">src/</span>
+    ├── <span class="d">app/</span>
+    │   ├── <span class="d">features/</span>
+    │   │   ├── <span class="d">client/</span>
+    │   │   │   ├── <span class="d">client-list/</span> · <span class="d">client-details/</span>
+    │   │   │   ├── <span class="d">client-form/</span> · <span class="d">client-table-form/</span>
+    │   │   │   ├── <span class="d">models/</span>
+    │   │   │   └── <span class="d">services/</span>
+    │   │   └── <span class="d">authentication/</span>
+    │   └── <span class="d">shared/</span>
+    ├── <span class="d">assets/</span> · <span class="d">environments/</span>
+    ├── <span class="d">lang/</span>
+    └── <span class="d">utilities/</span></div></div><div class="tabpanel" id="f-vue" role="tabpanel" hidden><div class="tree"><span class="d">frontend/</span>
+├── <span class="f">package.json</span> · <span class="f">vite.config.ts</span> · <span class="f">tailwind.config.js</span>
+├── <span class="d">public/</span>
+└── <span class="d">src/</span>
+    ├── <span class="d">views/</span>
+    │   ├── <span class="d">client/</span>
+    │   └── <span class="d">auth/</span>
+    ├── <span class="d">entities/client/</span>
+    ├── <span class="d">models/</span> · <span class="d">models/validators/</span>
+    ├── <span class="d">services/</span> · <span class="d">stores/</span> · <span class="d">composables/</span>
+    ├── <span class="d">router/entities/</span>
+    ├── <span class="d">components/</span>           <span class="n"># navbar, button, auth, user</span>
+    ├── <span class="d">layouts/</span> · <span class="d">lang/</span>
+    └── <span class="d">config/</span></div></div>
+<p>Each table has its list (sorting, filters, pagination), its detail page, its form, and a confirmation before deletion.</p>
+
+<nav class="pager" aria-label="Pagination"><a class="prev" href="/ecosystem/structure-genesis"><small>Previous</small>Genesis code structure</a><a class="next" href="/ecosystem/frameworks"><small>Next</small>Frameworks list</a></nav>

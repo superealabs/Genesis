@@ -1,0 +1,21 @@
+BONJOUR !
+
+Une connexion à l'administration du site Genesis vient d'être demandée avec votre adresse e-mail.
+Pour la terminer, saisissez le code ci-dessous sur la page de connexion.
+
+VOTRE CODE DE CONNEXION
+
+    {{code}}
+
+Ce code est valable {{minutes}} minutes (demande du {{date}}).
+Après {{essais}} essais incorrects, il faudra recommencer la connexion.
+
+Ce n'est pas vous ? Ne transmettez ce code à personne et changez votre mot de passe :
+sans lui, personne ne peut entrer dans l'administration.
+
+L'équipe Genesis
+Administration du site
+
+--
+E-mail automatique, merci de ne pas y répondre.
+Genesis · {{annee}}

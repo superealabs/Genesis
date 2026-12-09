@@ -557,10 +557,13 @@ export function usePlayground() {
   }
 
   function reset() {
-    if (s.value.downloadUrl) URL.revokeObjectURL(s.value.downloadUrl)
-    if (s.value.logoPreview) URL.revokeObjectURL(s.value.logoPreview)
-    if (s.value.faviconPreview) URL.revokeObjectURL(s.value.faviconPreview)
-    s.value = initial()
+  if (s.value.downloadUrl) URL.revokeObjectURL(s.value.downloadUrl)
+  if (s.value.logoPreview) URL.revokeObjectURL(s.value.logoPreview)
+  if (s.value.faviconPreview) URL.revokeObjectURL(s.value.faviconPreview)
+  // On garde les catalogues déjà chargés (ils ne changent pas d'un projet à l'autre)
+  const { languages, frameworks, databases, frontends, interfaceLanguages, navbarTypes } = s.value
+  s.value = { ...initial(), languages, frameworks, databases, frontends, interfaceLanguages, navbarTypes }
+     goTo(1)   // relance onEnter de l'étape 1 (recharge si la liste est vide)
   }
 
   return { s, isMvc, hasFront, hasLayout, next, previous, goTo, generate, reset, analyseScript, download, setAsset, formConfigPayload, selectDatabase, suggestedDatabases, askAi, applyAiScript }
