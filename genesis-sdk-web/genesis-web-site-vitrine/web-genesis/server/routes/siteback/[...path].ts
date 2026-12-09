@@ -11,8 +11,10 @@ export default defineEventHandler((event) => {
   }
   // Appel de serveur à serveur : on retire Origin et Referer, sinon Spring refuse les POST
   // venant d'une autre adresse (HTTP 403 « Invalid CORS request »).
-  delete event.node.req.headers.origin
-  delete event.node.req.headers.referer
+  for (const h of ['origin', 'referer']) {
+    delete event.node.req.headers[h]
+    event.headers?.delete?.(h) // h3 garde aussi une copie des en-têtes
+  }
   const path = event.context.params?.path ?? ''
   const query = getRequestURL(event).search
   return proxyRequest(event, `${base}/${path}${query}`)
