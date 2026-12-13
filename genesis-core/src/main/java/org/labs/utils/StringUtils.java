@@ -1,5 +1,7 @@
 package org.labs.utils;
 
+import org.labs.genesis.connexion.model.ColumnMetadata;
+
 public class StringUtils {
 
     public static String removeLastS(String input) {
@@ -15,6 +17,69 @@ public class StringUtils {
         return input;
     }
 
+    public static String cleanFkVariableName(ColumnMetadata column) {
+        if (column == null) return "";
+
+        String rawName = column.getName();
+        if (rawName == null || rawName.isEmpty()) return "";
+
+        // Colonne non-FK : on camelCase simplement
+        if (!column.isForeign() || column.getType() == null) {
+            return toCamelCase(rawName);
+        }
+
+        String stripped = stripFkMarkers(rawName);
+
+        // Fallback : si tout a été strippé (rare, ex. colonne nommée "_id"),
+        // on retombe sur le nom de la table référencée
+        if (stripped.isEmpty()) {
+            String table = toCamelCase(column.getType());
+            return table.isEmpty() ? toCamelCase(rawName) : table;
+        }
+
+        return toCamelCase(stripped);
+    }
+
+    /**
+     * Supprime les marqueurs FK les plus courants d'un nom de colonne.
+     * Gère : id_, fk_, ref_, key_ (préfixes avec underscore)
+     *        _id, _fk, _ref, _key  (suffixes avec underscore)
+     *        idFoo, fkFoo          (préfixes camelCase/PascalCase)
+     *        fooId, fooID, fooFk…  (suffixes camelCase/PascalCase)
+     * Ne supprime que si ce qui reste après stripping est non-vide.
+     */
+    private static String stripFkMarkers(String name) {
+        if (name == null) return "";
+        String s = name;
+
+        // 1. Préfixes avec underscore : id_, fk_, ref_, key_
+        //    (boucle pour les cas enchaînés comme fk_id_client)
+        for (int i = 0; i < 3; i++) {
+            String prev = s;
+            s = s.replaceFirst("(?i)^(id|fk|ref|key)_+", "");
+            if (prev.equals(s)) break;
+        }
+
+        // 2. Préfixes camelCase : idClient → Client, fkUser → User
+        s = s.replaceFirst("^(Id|Fk|Ref|Key)(?=[A-Z])", "");
+
+        // 3. Suffixes avec underscore : _id, _fk, _ref, _key (boucle pour _id_id)
+        for (int i = 0; i < 3; i++) {
+            String prev = s;
+            s = s.replaceFirst("(?i)_+(id|fk|ref|key)$", "");
+            if (prev.equals(s)) break;
+        }
+
+        // 4. Suffixes camelCase/PascalCase : clientId, clientID, userFk, refKey…
+        //    ⚠️ (?<=[a-z0-9]) empêche de matcher "valid" ou "paid" (id minuscule)
+        for (int i = 0; i < 3; i++) {
+            String prev = s;
+            s = s.replaceFirst("(?<=[a-z0-9])(Id|ID|Fk|FK|Ref|REF|Key|KEY)$", "");
+            if (prev.equals(s)) break;
+        }
+
+        return s;
+    }
 
     public static String minStart(String string) {
         if (string == null || string.isEmpty()) {

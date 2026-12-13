@@ -293,7 +293,7 @@ public class ProjectGenerationContext {
                     tm.setHasFk(true);
                     String refTable = col.getReferencedTable();
                     col.setType(Stream.of(refTable).map(String::toLowerCase).map(StringUtils::toCamelCase).map(StringUtils::removeLastS).map(StringUtils::majStart).findFirst().orElse(refTable));
-                    col.setName(StringUtils.toCamelCase(col.getReferencedColumn().toLowerCase()) + StringUtils.majStart(StringUtils.toCamelCase(refTable.toLowerCase())));
+                    col.setName(StringUtils.cleanFkVariableName(col));
                     col.setReferencedTable(StringUtils.toCamelCase(refTable));
 
                     // Resolve referencedColumnType & referencedPrimaryKeyColumn

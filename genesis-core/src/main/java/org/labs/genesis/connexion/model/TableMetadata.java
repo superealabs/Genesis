@@ -231,11 +231,7 @@ public class TableMetadata {
                         field.setReferencedColumnType(field.getReferencedColumnType());
                         field.setReferencedPrimaryKeyColumn(pkColumnName.transform(StringUtils::toCamelCase));
                         field.setColumnType(StringUtils.toCamelCase(field.getType()));
-                        field.setName(
-                                field.getName()
-                                        .transform(StringUtils::toCamelCase)
-                                        .transform(name -> name + (StringUtils.majStart(StringUtils.toCamelCase(pkTableName.toLowerCase())))
-                                        ));
+                        field.setName(StringUtils.cleanFkVariableName(field));
                         field.setReferencedTable(pkTableName.transform(StringUtils::toCamelCase));
 
                         // IMPORTANT : On réutilise le même schéma résolu pour la sous-requête getColumns
