@@ -1,74 +1,113 @@
 # Genesis — Feuille de route de stabilisation
 
-Proposition du 13 décembre 2026 • 28 issues ouvertes (13 P1, 13 P2, 2 P3) • 6 PR ouvertes
+Au 13 décembre 2026, il reste 28 tickets ouverts (13 P1, 13 P2 et 2 P3) et 6 PR en cours.
 
-**Objectif final — Toutes les évolutions → `dev` → `main`.** Chaque chantier doit être intégré et testé dans `dev` avant la fusion finale de `dev` dans `main`.
+**On commence par le projet Bibliothèque.** Un développeur qui vient de cloner Genesis doit pouvoir compiler l’API, installer l’extension VS Code et générer un backend Spring qui fonctionne, sans récupérer de fichiers sur le poste d’origine.
 
-**Première livraison attendue** — Un autre développeur peut partir d’un clone propre, construire l’API et le VSIX, générer le backend Bibliothèque, le compiler et vérifier ses résultats sans récupérer de fichier sur le poste d’origine.
+Chaque évolution passe par `dev`. Une fois l’ensemble testé, on fusionne **`dev` dans `main`** et on publie la version stable.
 
-## 0. Rendre la référence reproductible
+## 0. Compiler Genesis depuis un clone neuf et générer Bibliothèque
 
-- [ ] Partir de `integration/genesis-vsc_and_genesis-api` (83d248a3) dans une copie isolée. Conserver le checkout utilisateur et le pack de démonstration. Comparer le patch du pack au dépôt. Rétablir les sources manquantes et les ressources nécessaires, documenter les versions et l’ordre de compilation (types → Vue → webview → extension, API sous JDK 21).
-- [ ] Produire un VSIX et son JAR à partir du dépôt seul. Installer dans un profil vierge et tester la webview, la sélection du framework, la connexion, la génération et l’ouverture du résultat. Vérifier le démarrage, le port et l’arrêt de l’API. Traiter l’absence de CSP de la webview et le signalement CSS.
-- [ ] [#305](https://github.com/superealabs/Genesis/issues/305) — Sur la base seule, examiner les 8 écarts du contrat REST (55 routes attendues, 63 observées). Accepter explicitement les ajouts légitimes. Vérifier que le test détecte encore un retrait. Les 12 routes suivantes arrivent avec les PR correspondantes.
-- [ ] Automatiser compilation, tests Core et API, construction du VSIX et recette minimale sur chaque PR. Le seul contrôle GitHub affiché actuellement, `submit-gradle`, ne démontre pas ces résultats.
-- [ ] Rejouer la référence Bibliothèque (jeu de test local, guide dans `sample-db/bibliotheque/README.md`, à versionner séparément) sur une base de test restaurée. Conserver le SHA, le journal de génération, la liste de fichiers, les résultats Maven et les totaux SQL. Référence antérieure à clés simples — 35 tables, 6 vues, 41 lots, 164 tâches, 332 fichiers, 41 listes HTTP 200 avec totaux conformes. Un écart de volume doit être expliqué.
-- [ ] Reproduire en test séparé l’échec de compilation avec `cles-composees.dump`. Garder ce cas visible jusqu’à correction, sans convertir les clés en identifiants simples pour faire passer le test.
+### Reconstruire l’extension VS Code
 
-**Sortie** — Construction propre et recette à clés simples vertes. Défauts restants reproduits par des tests ciblés. Le pack déjà livré ne remplace pas ce contrôle.
+- [ ] Dans une copie séparée de `integration/genesis-vsc_and_genesis-api` (83d248a3), comparer le correctif du pack de démonstration aux sources du dépôt. Rétablir les fichiers manquants sans toucher au pack ni aux travaux locaux.
+- [ ] Documenter les versions nécessaires et l’ordre de compilation. Construire l’API avec le JDK 21, puis les types partagés, les composants Vue, la webview et l’extension. Produire le JAR et le VSIX à partir du dépôt seul.
+- [ ] Installer le VSIX dans un profil vierge. Ouvrir la webview, choisir un framework, se connecter à la base, générer le projet et l’ouvrir. Contrôler le démarrage de l’API, son port et son arrêt. Ajouter une politique de sécurité du contenu (CSP) à la webview et corriger la règle CSS signalée.
 
-## 1. Corriger les défauts transversaux avant diffusion
+### Tester l’API à chaque PR
 
-- [ ] Suivre séparément le CRUD à clés primaires composées. Vérifier modèle, DAO, service, contrôleur et routes par identifiant sur ouvrage_auteur, indexation et participation. Compiler puis lire, créer, modifier et supprimer dans une copie jetable. [#279](https://github.com/superealabs/Genesis/issues/279) concerne les jointures du dashboard, ce qui ne couvre pas ce défaut.
-- [ ] Examiner la relation récursive categorie.parent_id absente de la sélection. Tester une hiérarchie sans boucle infinie et expliquer les 45 relations proposées pour 46 clés étrangères.
-- [ ] [#292](https://github.com/superealabs/Genesis/issues/292) — Tester la découverte PostgreSQL avec deux schémas contenant des tables homonymes. Vérifier tables, vues et clés, puis la correspondance des noms physiques.
-- [ ] [#289](https://github.com/superealabs/Genesis/issues/289) — Éliminer le mot de passe administrateur universel. Traiter également l’écriture du secret JDBC dans les fichiers générés, qui avait été corrigée manuellement dans le pack. Vérifier les artefacts et les journaux avec des données fictives. Examiner les alertes de dépendances sur la branche réellement livrée.
+- [ ] [#305](https://github.com/superealabs/Genesis/issues/305) — Avant d’ajouter les nouvelles routes, examiner les 8 écarts entre les 55 routes du contrat REST et les 63 observées. Documenter les ajouts légitimes et s’assurer que le test échoue si une route disparaît.
+- [ ] Automatiser la compilation, les tests Core et API, la construction du VSIX et un premier essai de génération. Le contrôle GitHub `submit-gradle` ne couvre pas à lui seul ce parcours.
 
-**Sortie** — Les deux variantes Bibliothèque compilent et les contrôles de relations sont justes. Aucun secret de test embarqué dans les livrables. Les corrections sont testées sur les branches qui consomment le code concerné.
+### Comparer le résultat au premier essai
 
-## 2. Stabiliser le moteur indépendamment du dashboard
+Le guide du jeu de test Bibliothèque se trouve en local dans `sample-db/bibliotheque/README.md` et reste à versionner séparément.
 
-- [ ] [#306](https://github.com/superealabs/Genesis/issues/306) — Préparer une PR moteur seule vers `dev` depuis `feat/optim-engine`. Garder les conditions imbriquées d’API/VSC et la gestion LF/CRLF de [#277](https://github.com/superealabs/Genesis/pull/277). Tester l’indentation des itérations imbriquées et la portée Python.
-- [ ] [#291](https://github.com/superealabs/Genesis/issues/291) — Comparer les sorties à générateurs constants. Distinguer les changements du moteur de ceux des templates. Vérifier les 1 908 cas, qualifier les 278 écarts historiques avec dev, rejouer les 198 scénarios et les 250 fichiers. Appliquer les seuils de [#306](https://github.com/superealabs/Genesis/issues/306) après validation du contenu.
-- [ ] Reporter le moteur validé sur l’intégration API/VSC. Vérifier les conflits du moteur et de `.gitignore`, puis la recette Bibliothèque. Ne pas fermer [#291](https://github.com/superealabs/Genesis/issues/291) avant la recette MVC finale.
+| Étape | Résultat obtenu avec les clés simples |
+|---|---|
+| Sélection | 35 tables et 6 vues |
+| Génération | 41 lots, 164 tâches et 332 fichiers |
+| Compilation | Le backend Spring compile avec Maven |
+| Consultation | Les 41 listes répondent en HTTP 200 avec les mêmes totaux que les requêtes SQL |
 
-**Sortie** — Aucune différence de rendu inexpliquée, mesures reproductibles sur le SHA retenu. Le prototype corrigé mesuré à environ 3,1× sur un lot local reste à intégrer.
+- [ ] Restaurer la base de test et refaire ce parcours. Conserver l’identifiant du commit, le journal de génération, la liste des fichiers, les résultats Maven et les totaux SQL. Expliquer chaque écart avec le tableau.
+- [ ] Restaurer `cles-composees.dump` dans une autre base et reproduire l’échec de compilation. Conserver ce test avec les clés composées jusqu’à la correction.
 
-## 3. Terminer la pile SQL et VS Code
+## 1. Corriger le code généré pour les clés composées et les relations
 
-Ordre des dépendances Git : [#270](https://github.com/superealabs/Genesis/pull/270) → [#271](https://github.com/superealabs/Genesis/pull/271) → [#273](https://github.com/superealabs/Genesis/pull/273) → [#272](https://github.com/superealabs/Genesis/pull/272) → [#274](https://github.com/superealabs/Genesis/pull/274). Les cinq PR ciblent actuellement la même intégration. Après chaque fusion, actualiser les branches suivantes et vérifier que le diff ne réintroduit pas le code précédent.
+- [ ] Sur `ouvrage_auteur`, `indexation` et `participation`, suivre les deux parties de la clé primaire du modèle jusqu’aux routes REST, en passant par le DAO, le service et le contrôleur. Compiler le backend, puis créer, lire, modifier et supprimer un enregistrement dans une base jetable. Suivre ce défaut séparément de [#279](https://github.com/superealabs/Genesis/issues/279), qui porte sur les jointures du dashboard.
+- [ ] Expliquer pourquoi l’assistant propose 45 relations pour 46 clés étrangères. Examiner en particulier `categorie.parent_id` et tester le parcours des sous-catégories sans boucle infinie.
+- [ ] [#292](https://github.com/superealabs/Genesis/issues/292) — Créer deux schémas PostgreSQL contenant des tables de même nom. Contrôler que les tables, les vues et les clés correspondent bien au schéma choisi et conservent leurs noms SQL.
 
-- [ ] [#270](https://github.com/superealabs/Genesis/pull/270) — Reprendre les [neuf cas en échec](https://github.com/superealabs/Genesis/pull/270#issuecomment-7670111851). Mutualiser l’analyse, séparer règles de dialecte et analyse SQL, gérer les cas indéterminés. Tester PostgreSQL, MySQL, SQL Server et Oracle, puis l’assistant IntelliJ. Ouvrir un suivi dédié si nécessaire.
-- [ ] [#271](https://github.com/superealabs/Genesis/pull/271) — [#297](https://github.com/superealabs/Genesis/issues/297) puis [#298](https://github.com/superealabs/Genesis/issues/298) puis [#296](https://github.com/superealabs/Genesis/issues/296). Tester script A → B → JDBC → script, vues sans id, relations et sélection. Partager verrou, préparation temporaire, collisions et publication avec le lancement standard. Vérifier deux lancements concurrents et une panne sans modification de la destination.
-- [ ] [#273](https://github.com/superealabs/Genesis/pull/273) — [#303](https://github.com/superealabs/Genesis/issues/303) et [#304](https://github.com/superealabs/Genesis/issues/304). Valider le SQL nettoyé, les délais et les erreurs filtrées avec un fournisseur simulé.
-- [ ] [#272](https://github.com/superealabs/Genesis/pull/272) — [#301](https://github.com/superealabs/Genesis/issues/301) et [#302](https://github.com/superealabs/Genesis/issues/302). Vérifier les filtres absents ou inconnus et la revalidation des formulaires lors d’un changement de schéma.
-- [ ] [#274](https://github.com/superealabs/Genesis/pull/274) — [#299](https://github.com/superealabs/Genesis/issues/299) avant [#300](https://github.com/superealabs/Genesis/issues/300). Préserver les éditions manuelles, garantir des noms uniques pour les ajouts et publier le script une seule fois par génération VS Code. Aucun fichier indu en JDBC ou après échec.
-- [ ] Terminer [#305](https://github.com/superealabs/Genesis/issues/305) au fil des PR. Vérifier les ajouts attendus de 4, 2 et 6 routes, les paramètres et les réponses. Le total de 75 est un repère sur la pile examinée, pas un critère suffisant.
+### Éviter de livrer des mots de passe avec le projet
 
-**Sortie** — Deux parcours complets depuis le VSIX reconstruit, JDBC et script. Contrats validés, fichiers préservés, erreurs explicites et aucune publication partielle silencieuse.
+- [ ] [#289](https://github.com/superealabs/Genesis/issues/289) — Supprimer le mot de passe administrateur commun aux applications générées. Éviter aussi d’écrire le mot de passe JDBC dans le projet. Pour Bibliothèque, cette correction avait dû être faite à la main.
+- [ ] Utiliser des identifiants fictifs et rechercher toute trace de ces valeurs dans les fichiers livrés et les journaux. Examiner les alertes de dépendances sur la branche à publier.
 
-## 4. Intégrer et valider le dashboard
+Avant de poursuivre, les deux variantes de Bibliothèque doivent compiler et leurs relations doivent correspondre au schéma SQL. Rejouer les tests sur chaque branche qui reprend les corrections du Core.
 
-- [ ] [#295](https://github.com/superealabs/Genesis/issues/295) — [#277](https://github.com/superealabs/Genesis/pull/277) est déjà fusionnée dans `spring-mvc`. [#276](https://github.com/superealabs/Genesis/pull/276) reprend le même sommet 29310678 vers `feat/optim-engine`. Choisir un seul chemin vers le moteur validé. Actualiser la cible après la PR moteur et résoudre les huit conflits recensés. Garder le résultat en revue jusqu’à la fin des contrôles.
-- [ ] [#284](https://github.com/superealabs/Genesis/issues/284) — Écrire d’abord les comparaisons SQL de référence → aperçu jOOQ → projet Spring généré. Inclure plusieurs relations vers une même table, chemins de longueurs différentes, clés composées et résultats vides.
-- [ ] [#280](https://github.com/superealabs/Genesis/issues/280) → [#279](https://github.com/superealabs/Genesis/issues/279) → [#281](https://github.com/superealabs/Genesis/issues/281) → [#282](https://github.com/superealabs/Genesis/issues/282) → [#283](https://github.com/superealabs/Genesis/issues/283). Préserver les noms physiques, utiliser toutes les colonnes de la FK composite, faire choisir et mémoriser le chemin métier ambigu, garantir des alias uniques et aligner les types des filtres. Vérifier que la région du client et celle du magasin donnent bien des agrégats distincts.
-- [ ] [#285](https://github.com/superealabs/Genesis/issues/285), [#286](https://github.com/superealabs/Genesis/issues/286), [#287](https://github.com/superealabs/Genesis/issues/287) — Distinguer erreur et absence de données, borner les requêtes, charger à la demande et proposer uniquement les générateurs compatibles.
-- [ ] [#288](https://github.com/superealabs/Genesis/issues/288) et [#290](https://github.com/superealabs/Genesis/issues/290) — Échappement adapté au contexte et matrice de droits. Tester accès direct et interface pour chaque rôle, avec et sans authentification selon la configuration. Revalider [#289](https://github.com/superealabs/Genesis/issues/289).
-- [ ] Terminer [#284](https://github.com/superealabs/Genesis/issues/284) et [#291](https://github.com/superealabs/Genesis/issues/291). Comparer les résultats par clé, valeurs, doublons et totaux. Dans le navigateur, contrôler formulaires FK, détails, tri, listes, cartes et dashboard. Compiler Spring Maven et Gradle avec et sans dashboard. Tester aussi les sorties Vue, .NET et Python concernées.
+## 2. Accélérer le rendu sans casser les conditions ni l’indentation
 
-**Sortie** — Les résultats de l’aperçu et de l’application concordent avec le SQL indépendant. Pour Bibliothèque au 13/12/2026, les contrôles datés donnent 1 005 retards et 2 159 impayés pour 3 764 €. La vue liée à la date courante doit être comparée à une requête portant sur la même date.
+Sur le lot local de 250 fichiers, le prototype corrigé a généré le projet environ 3,1 fois plus vite que le moteur de `spring-mvc`. Il reste à intégrer ce correctif et à mesurer le gain sur le commit retenu.
 
-## 5. Converger vers une version stable
+- [ ] [#306](https://github.com/superealabs/Genesis/issues/306) — Ouvrir une PR de `feat/optim-engine` vers `dev` limitée au moteur. Reprendre la gestion des conditions imbriquées de la branche API/VS Code et celle des fins de ligne LF et CRLF de [#277](https://github.com/superealabs/Genesis/pull/277). Dans les boucles imbriquées, contrôler l’indentation à chaque itération et la portée des instructions Python.
+- [ ] [#291](https://github.com/superealabs/Genesis/issues/291) — Garder les mêmes générateurs et templates pour isoler l’effet du moteur. Comparer les 1 908 cas et expliquer les 278 écarts déjà observés avec `dev`. Rejouer les 198 scénarios et comparer les 250 fichiers générés.
+- [ ] Une fois les différences de contenu expliquées, mesurer les performances selon les seuils de [#306](https://github.com/superealabs/Genesis/issues/306). Joindre les résultats et l’identifiant du commit à la PR.
+- [ ] Intégrer le moteur validé dans `dev`, puis dans la branche API/VS Code. Résoudre séparément les conflits du moteur et de `.gitignore`. Régénérer Bibliothèque. Garder [#291](https://github.com/superealabs/Genesis/issues/291) ouvert jusqu’aux essais Spring MVC de l’étape 4.
 
-- [ ] [#293](https://github.com/superealabs/Genesis/issues/293) et [#294](https://github.com/superealabs/Genesis/issues/294) — Isoler les refactorisations IntelliJ et jOOQ dans des PR séparées une fois les tests métier verts. Rejouer la même recette après chacune.
-- [ ] Fusionner progressivement dans `dev` toutes les évolutions validées, y compris le moteur, l’intégration API/VS Code, le dashboard, les corrections et les refactorisations. Comparer explicitement `dev`, l’intégration API/VSC, le dashboard validé et `main`. Au pointage, dev et main ont respectivement 82 et 53 commits absents de l’autre. Préserver les mises à jour de dépendances de main et examiner les différences de configuration.
-- [ ] Refaire la recette depuis un clone propre sur le commit final de `dev`. Installer CLI, extension VS Code et plugin IntelliJ, tester génération, compilation, démarrage, navigation, écritures sur base jetable et régénération. Vérifier séparément les intégrations Git et Docker si livrées.
-- [ ] Documenter les versions, écarts acceptés, preuves et procédure de retour arrière. Publier la préversion depuis le commit testé de `dev`.
-- [ ] Ouvrir la PR finale `dev` → `main`. Vérifier le résultat de fusion avec `main` à jour. Si une correction est nécessaire, l’intégrer dans `dev` et rejouer les contrôles avant de fusionner la PR.
-- [ ] Vérifier sur `main` que toutes les évolutions validées de `dev` sont présentes et que les contrôles passent. Créer le tag stable sur ce commit de `main`. Fermer chaque ticket avec sa PR et ses résultats vérifiés.
+## 3. Générer un projet depuis un script SQL dans VS Code
 
-**Règle de livraison** — Aucun P1 ouvert sur le périmètre livré, aucune perte de fichier, aucun secret embarqué, aucun défaut de droits ou écart métier inexpliqué. Les deux P3 peuvent suivre la première préversion, mais restent à terminer pour solder les 28 tickets.
+Chaque PR reprend les changements de la précédente. Voici l’ordre de fusion à suivre.
 
-## Organisation proposée
+**[#270](https://github.com/superealabs/Genesis/pull/270) → [#271](https://github.com/superealabs/Genesis/pull/271) → [#273](https://github.com/superealabs/Genesis/pull/273) → [#272](https://github.com/superealabs/Genesis/pull/272) → [#274](https://github.com/superealabs/Genesis/pull/274)**
 
-Limiter les modifications simultanées du Core. Pendant la phase 0, préparer les tests SQL de [#270](https://github.com/superealabs/Genesis/pull/270) et les références métier de [#284](https://github.com/superealabs/Genesis/issues/284). Après la phase 1, avancer sur les tests API indépendants pendant la validation du moteur. Intégrer les changements partagés un par un et consigner pour chaque étape le SHA, la commande, le résultat et les limites de couverture.
+Elles ciblent toutes la branche d’intégration API/VS Code. Après chaque fusion, mettre à jour les branches suivantes et relire les changements restants pour éviter de réintroduire du code déjà corrigé.
+
+- [ ] **[#270](https://github.com/superealabs/Genesis/pull/270) — Reconnaître le dialecte SQL.** Reprendre les [neuf cas en échec](https://github.com/superealabs/Genesis/pull/270#issuecomment-7670111851). Partager l’analyse du SQL entre les outils, isoler les règles propres à chaque base et signaler les cas où le dialecte reste incertain. Tester PostgreSQL, MySQL, SQL Server et Oracle, puis l’assistant IntelliJ. Ouvrir un ticket dédié si nécessaire.
+- [ ] **[#271](https://github.com/superealabs/Genesis/pull/271) — Changer de source dans l’assistant.** Passer du script A au script B, puis à JDBC et de nouveau au mode script. Contrôler la sélection et les relations à chaque étape ([#297](https://github.com/superealabs/Genesis/issues/297)). Tester une vue sans colonne `id` ([#298](https://github.com/superealabs/Genesis/issues/298)).
+- [ ] **[#271](https://github.com/superealabs/Genesis/pull/271) — Protéger les fichiers pendant la génération** ([#296](https://github.com/superealabs/Genesis/issues/296)). Réutiliser le verrou, le répertoire temporaire et les contrôles de collision du lancement standard. Simuler deux lancements simultanés, puis une panne. En cas d’échec, le dossier de destination doit rester intact.
+- [ ] **[#273](https://github.com/superealabs/Genesis/pull/273) — Contrôler les réponses de l’IA.** Après nettoyage, refuser les réponses sans SQL exploitable ([#303](https://github.com/superealabs/Genesis/issues/303)). Simuler un fournisseur lent ou en erreur pour tester les délais et le filtrage des messages renvoyés ([#304](https://github.com/superealabs/Genesis/issues/304)).
+- [ ] **[#272](https://github.com/superealabs/Genesis/pull/272) — Adapter les formulaires au schéma sélectionné.** Distinguer une demande sans filtre d’une demande portant sur une table inconnue ([#301](https://github.com/superealabs/Genesis/issues/301)). Quand le schéma change, réexaminer les choix enregistrés pour chaque colonne ([#302](https://github.com/superealabs/Genesis/issues/302)).
+- [ ] **[#274](https://github.com/superealabs/Genesis/pull/274) — Sauvegarder le script sans écraser les modifications.** Préserver les éditions manuelles et donner un nom unique à chaque ajout ([#299](https://github.com/superealabs/Genesis/issues/299)). Publier le script une seule fois par génération depuis VS Code ([#300](https://github.com/superealabs/Genesis/issues/300)). En mode JDBC ou après un échec, aucun script ne doit être créé.
+- [ ] Compléter [#305](https://github.com/superealabs/Genesis/issues/305) à chaque PR. Les 4 routes du mode script, les 2 de l’IA et les 6 des formulaires portent le total attendu à 75. Comparer aussi les paramètres et les réponses de chaque route.
+
+Pour terminer, refaire les deux parcours depuis le VSIX reconstruit, d’abord avec JDBC, puis avec un script. Une erreur doit être visible dans l’interface et ne laisser aucun projet partiellement publié.
+
+## 4. Retrouver les mêmes chiffres dans IntelliJ, Spring MVC et la base
+
+### Réunir les changements du dashboard
+
+- [ ] [#295](https://github.com/superealabs/Genesis/issues/295) — [#277](https://github.com/superealabs/Genesis/pull/277) a déjà intégré le commit `29310678` dans `spring-mvc`. La PR [#276](https://github.com/superealabs/Genesis/pull/276) propose ce même commit à `feat/optim-engine`. Après la fusion du moteur, choisir une seule voie d’intégration, mettre à jour la cible de la PR et résoudre les huit conflits. Attendre la fin des essais avant de fusionner.
+- [ ] [#284](https://github.com/superealabs/Genesis/issues/284) — Écrire une requête SQL indépendante pour chaque cas métier. Comparer son résultat à l’aperçu jOOQ dans IntelliJ et au projet Spring généré. Couvrir plusieurs relations vers une même table, des chemins de longueurs différentes, les clés composées et les résultats vides.
+
+### Corriger les jointures et les filtres
+
+Pour un chiffre d’affaires par région, la région du client et celle du magasin peuvent donner deux résultats différents. Le choix de l’utilisateur doit déterminer la jointure et rester enregistré à la réouverture du dashboard.
+
+- [ ] Conserver les noms SQL physiques ([#280](https://github.com/superealabs/Genesis/issues/280)) et utiliser toutes les colonnes de chaque clé étrangère composée ([#279](https://github.com/superealabs/Genesis/issues/279)).
+- [ ] Quand plusieurs chemins sont possibles, demander lequel utiliser et mémoriser la réponse ([#281](https://github.com/superealabs/Genesis/issues/281)). Tester les deux calculs par région sur des données qui permettent de les distinguer.
+- [ ] Donner un alias unique aux colonnes homonymes ([#282](https://github.com/superealabs/Genesis/issues/282)) et appliquer les mêmes types de filtres dans l’aperçu et dans Spring MVC ([#283](https://github.com/superealabs/Genesis/issues/283)).
+
+### Tester l’affichage, les accès et les résultats
+
+- [ ] Distinguer une requête en erreur d’un résultat vide ([#285](https://github.com/superealabs/Genesis/issues/285)). Charger les graphiques à la demande et limiter les requêtes ([#286](https://github.com/superealabs/Genesis/issues/286)). Afficher l’étape Dashboard uniquement pour les générateurs compatibles ([#287](https://github.com/superealabs/Genesis/issues/287)).
+- [ ] Échapper les titres et les options selon leur emplacement dans le HTML ([#288](https://github.com/superealabs/Genesis/issues/288)). Pour chaque rôle, tester l’accès depuis l’interface et par URL directe, avec ou sans authentification selon la configuration ([#290](https://github.com/superealabs/Genesis/issues/290)). Refaire les contrôles de [#289](https://github.com/superealabs/Genesis/issues/289).
+- [ ] Pour [#284](https://github.com/superealabs/Genesis/issues/284), comparer les clés, les valeurs, les doublons et les totaux. Au 13 décembre 2026, Bibliothèque comptait **1 005 retards et 2 159 impayés pour 3 764 €**. Si une vue utilise la date du jour, exécuter la requête de comparaison à la même date.
+- [ ] Pour [#291](https://github.com/superealabs/Genesis/issues/291), compiler les projets Spring avec Maven et Gradle, avec et sans dashboard. Dans le navigateur, essayer les formulaires avec clés étrangères, les pages de détail, le tri, les listes, les cartes et le dashboard. Tester aussi les fichiers Vue, .NET et Python concernés.
+
+## 5. Tout intégrer dans `dev`, puis fusionner `dev` dans `main`
+
+- [ ] Une fois les tests métier réussis, répartir le découpage des composants IntelliJ ([#293](https://github.com/superealabs/Genesis/issues/293)) et l’isolation de jOOQ ([#294](https://github.com/superealabs/Genesis/issues/294)) dans deux PR distinctes. Refaire les mêmes essais après chacune.
+- [ ] Regrouper progressivement dans `dev` le moteur, l’API, VS Code, le dashboard, les corrections et les refactorisations. Comparer les branches avant chaque fusion. Lors du premier relevé, 82 commits de `dev` manquaient à `main` et 53 commits de `main` manquaient à `dev`. Actualiser ces chiffres, préserver les mises à jour de dépendances de `main` et examiner les différences de configuration.
+- [ ] Cloner le commit final de `dev` et installer la CLI, l’extension VS Code et le plugin IntelliJ. Générer, compiler et démarrer les applications. Tester la navigation, les écritures sur une base jetable et la régénération. Essayer séparément Git et Docker si la livraison les inclut.
+- [ ] Publier une préversion à partir du commit testé de `dev`. Documenter les versions, les écarts acceptés, les résultats des tests et la procédure de retour arrière.
+- [ ] Ouvrir la PR finale **`dev` → `main`**. Tester le résultat de la fusion avec `main` à jour. Si un défaut apparaît, le corriger dans `dev` et relancer les tests avant de fusionner.
+- [ ] Sur `main`, confirmer que toutes les évolutions validées dans `dev` sont présentes et que les tests passent. Créer le tag stable sur ce commit de `main`. Pour fermer chaque ticket, joindre la PR et les résultats qui confirment la correction.
+
+**Quand publier la version stable ?** Tous les P1 de la version doivent être résolus. Une perte de fichier, un secret dans les livrables, un défaut de droits ou un écart métier inexpliqué bloque la publication. Les deux P3 peuvent être traités après la première préversion, mais ils restent à terminer pour solder les 28 tickets.
+
+## Ce qui peut avancer en parallèle
+
+Pendant la reconstruction de l’extension, préparer les tests SQL de [#270](https://github.com/superealabs/Genesis/pull/270) et les requêtes de comparaison de [#284](https://github.com/superealabs/Genesis/issues/284). Une fois les problèmes de clés et de relations corrigés, les tests API indépendants peuvent avancer pendant les essais du moteur.
+
+Intégrer les changements du Core un par un. Pour chaque étape, noter le commit, la commande exécutée, le résultat et ce qui reste à tester.
