@@ -1,4 +1,6 @@
 {
+    "dashboard": "Tableau de bord",
+    "refresh": "Actualiser",
     "language": "Langue",
     "login": "Se connecter",
     "password": "Mot de passe",
@@ -39,6 +41,5 @@
     "save": "Enregistrer",
     "update": "Mettre à jour",
     "export_format": "Format d’exportation :",
-    "orderby": "Ordre:",
     "generate": "Générer"
 }

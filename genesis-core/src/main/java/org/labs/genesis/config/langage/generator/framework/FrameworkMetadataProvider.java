@@ -5,10 +5,8 @@ import org.labs.genesis.config.Constantes;
 import org.labs.genesis.config.langage.*;
 import org.labs.genesis.connexion.Credentials;
 import org.labs.genesis.connexion.Database;
-import org.labs.genesis.connexion.model.ChildTableMetadata;
 import org.labs.genesis.connexion.model.ColumnMetadata;
 import org.labs.genesis.connexion.model.TableMetadata;
-import org.labs.genesis.connexion.model.ColumnMetadata;
 import org.labs.genesis.engine.GenesisTemplateEngine;
 import org.labs.genesis.frontend.FrontendLanguage;
 import org.labs.utils.StringUtils;
@@ -333,6 +331,25 @@ public class FrameworkMetadataProvider {
             }
         }
         metadata.put("enableAuth", enableAuth);
+        boolean dashboardEnabled = false;
+        if (frameworkOptions != null && frameworkOptions.containsKey("dashboardEnabled")) {
+            Object dashboardEnabledValue = frameworkOptions.get("dashboardEnabled");
+
+            if (dashboardEnabledValue instanceof Boolean) {
+                dashboardEnabled = (Boolean) dashboardEnabledValue;
+            } else if (dashboardEnabledValue instanceof String) {
+                dashboardEnabled = Boolean.parseBoolean((String) dashboardEnabledValue);
+            }
+        }
+        metadata.put("dashboardEnabled", dashboardEnabled);
+        String pageScripts = "";
+        if (frameworkOptions != null && frameworkOptions.containsKey("pageScripts")) {
+            Object value = frameworkOptions.get("pageScripts");
+            if (value != null) {
+                pageScripts = value.toString();
+            }
+        }
+        metadata.put("pageScripts", pageScripts);
     }
 
 
@@ -1131,8 +1148,18 @@ public class FrameworkMetadataProvider {
         altMap.put("pageName", frameworkMVC.getView().getLayout().getPageName());
         altMap.put("pageNameTagHelper", frameworkMVC.getView().getLayout().getPageNameTagHelper());
         altMap.put("navLink", frameworkMVC.getView().getLayout().getNavLink());
+        String dashboardLink = "";
+        if (frameworkMVC.getView() != null
+                && frameworkMVC.getView().getLayout() != null
+                && frameworkMVC.getView()
+                .getLayout()
+                .getDashboardLink() != null) {
+            dashboardLink = frameworkMVC.getView().getLayout().getDashboardLink();
+        }
+        altMap.put("dashboardLink", dashboardLink);
         altMap.put("callContent", frameworkMVC.getView().getLayout().getCallContent());
         altMap.put("logoutLink", frameworkMVC.getView().getLayout().getLogoutLink());
+        altMap.put("pageScripts", frameworkMVC.getView().getLayout().getPageScripts());
         return altMap;
     }
 
@@ -1286,6 +1313,16 @@ public class FrameworkMetadataProvider {
         altMap.put("viewAnnotations", frameworkMVC.getView().getForm().getViewAnnotations());
         altMap.put("viewEnd", frameworkMVC.getView().getForm().getViewEnd());
         altMap.put("foreignOptionsLoop", frameworkMVC.getView().getForm().getForeignOptionsLoop());
+        return altMap;
+    }
+
+    public static HashMap<String, Object> getAltViewDashboardHashMap(FrameworkMVC frameworkMVC) {
+        HashMap<String, Object> altMap = new HashMap<>(getGeneralViewHashMap(frameworkMVC));
+        if (frameworkMVC.getView().getDashboard() == null) {
+            return altMap;
+        }
+        altMap.put("viewAnnotations", frameworkMVC.getView().getDashboard().getViewAnnotations());
+        altMap.put("viewEnd", frameworkMVC.getView().getDashboard().getViewEnd());
         return altMap;
     }
 
