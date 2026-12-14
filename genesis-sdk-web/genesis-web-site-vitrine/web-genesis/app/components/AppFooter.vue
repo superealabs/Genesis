@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useNavigation } from '~/services/ui/Navigation'
+import { useTextes } from '~/services/ui/Langue'
 const { navbars } = useNavigation()
+const { t, page, rubrique } = useTextes()
 </script>
 
 <template>
@@ -8,15 +10,15 @@ const { navbars } = useNavigation()
     <div class="footer__inner">
       <div>
         <NuxtLink class="brand" to="/"><img src="/assets/img/genie-normal.svg" alt=""><span>Genesis</span></NuxtLink>
-        <p class="footer__desc">Genesis crée un projet complet (backend, frontend et sécurité) à partir de votre base de données. Gratuit et open-source.</p>
+        <p class="footer__desc">{{ t('footerDescription') }}</p>
       </div>
       <div v-for="n in navbars" :key="n.id">
-        <h5>{{ n.nom }}</h5>
-        <NuxtLink v-for="c in n.contents" :key="c.id" :to="c.route">{{ c.nom }}</NuxtLink>
+        <h5>{{ rubrique(n) }}</h5>
+        <NuxtLink v-for="c in n.contents" :key="c.id" :to="c.route">{{ page(c) }}</NuxtLink>
       </div>
     </div>
     <div class="footer__bottom">
-      <span>© {{ new Date().getFullYear() }} Genesis. Projet open-source sous licence MIT.</span>
+      <span>© {{ new Date().getFullYear() }} Genesis. {{ t('footerLicence') }}</span>
       <a href="https://github.com/superealabs/Genesis" target="_blank" rel="noopener">github.com/superealabs/Genesis</a>
     </div>
   </footer>

@@ -1,5 +1,3 @@
-// PUT /api/content-file { name, html, langue, path? }   (admin connecté uniquement)
-// → écrit le HTML dans public/upload/navbar/<LANGUE>/ (réécrit « path » s'il est déjà dans ce dossier) et renvoie { path }
 export default defineEventHandler(async event => {
   const admin = await requireAdmin(event)
   const { name, html, langue, path } = await readBody<{ name: string; html: string; langue?: string; path?: string | null }>(event)

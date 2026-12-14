@@ -27,7 +27,6 @@ interface GenerateBody {
 
 interface AssetFile { name: string; mime: string; data: string }
 
-/** Envoie un logo / favicon à genesis-api et renvoie son assetId (vide si aucun fichier) */
 async function uploadAsset(kind: 'logo' | 'favicon', file?: AssetFile | null): Promise<string> {
   if (!file?.data) return ''
   const fd = new FormData()
@@ -36,7 +35,6 @@ async function uploadAsset(kind: 'logo' | 'favicon', file?: AssetFile | null): P
   return r.assetId
 }
 
-// genesis-api garde UN SEUL contexte de génération en mémoire : une génération à la fois
 let queue: Promise<unknown> = Promise.resolve()
 function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
   const run = queue.then(task, task)
@@ -50,7 +48,6 @@ export default defineEventHandler(async event => {
     throw createError({ statusCode: 400, statusMessage: 'Framework, base, script et nom du projet obligatoires' })
   }
 
-  // En ligne, le dossier doit être visible par genesis-api (volume Docker partagé, NUXT_WORK_DIR)
   const root = (useRuntimeConfig().workDir as string) || tmpdir()
   mkdirSync(root, { recursive: true })
   const workDir = mkdtempSync(join(root, 'genesis-'))
@@ -70,7 +67,6 @@ export default defineEventHandler(async event => {
       await callGenesis('/generator/frontend-config', 'POST', { frameworkId: b.frameworkId, languageId: null, port: null })
     }
     if (b.layout && (b.frontend || b.mvcViews)) {
-      // Après le reset (qui efface les fichiers transférés), juste avant le layout
       const logoAssetId = await uploadAsset('logo', b.layout.logo)
       const faviconAssetId = await uploadAsset('favicon', b.layout.favicon)
       await callGenesis('/generator/frontend-layout-config', 'POST', {

@@ -19,12 +19,9 @@
 
 import config from '~/config/editeur-blocs.json'
 
-// ─── Types ──────────────────────────────────────────────────────────────
 
-/** Suffixe de la classe du bouton (btn-primary…) : config → stylesBoutons */
 export type ButtonStyle = string
 export interface PageButton { label: string; href: string; style: ButtonStyle; newTab: boolean }
-/** Un onglet d'un bloc de code (label vide + un seul onglet = bloc de code simple, sans barre d'onglets) */
 export interface CodeTab { label: string; code: string }
 export type NbColonnes = number
 
@@ -42,10 +39,8 @@ export type Block =
 
 export type BlockType = Block['type']
 
-/** Types que ce fichier sait convertir (un type inconnu dans le JSON est ignoré) */
 export const TYPES_BLOCS: BlockType[] = ['heading', 'paragraph', 'list', 'table', 'buttons', 'image', 'code', 'grid', 'component', 'html']
 
-// ─── Configuration : config/editeur-blocs.json ──────────────────────────
 
 export interface EntreeMenu { type: BlockType; label: string; hint: string; preset?: string }
 export interface EditeurConfig {
@@ -86,24 +81,19 @@ export const MENU_BLOCS: EntreeMenu[] = EDITEUR.menu.filter(e => {
 export const NB_COLONNES: NbColonnes[] = EDITEUR.colonnes.filter(n => Number.isInteger(n) && n >= 1 && n <= EDITEUR.limites.colonnesMax)
 export const COMPONENT_NAMES = EDITEUR.composants.map(c => c.nom)
 export const STYLES_BOUTONS = EDITEUR.stylesBoutons
-/** Niveaux de titre possibles (le premier = titre de la page, sans ancre) */
 export const NIVEAUX_TITRE = EDITEUR.limites.niveauxTitre
-/** Nom d'un niveau de titre dans la liste déroulante (config → libellesTitre) */
 export const libelleTitre = (n: number) => EDITEUR.libellesTitre[String(n)] ?? texte('niveauTitre', { n })
 
-/** Marqueurs de la grille et des composants, prêts pour les expressions régulières (PageRenderer s'en sert aussi) */
 const echapRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export const MARQUEURS = {
   grille: MQ.grille, colonne: MQ.colonne, composant: MQ.composant,
   ouvreGrille: (n: number) => `<!--${MQ.grille}:${n}-->`,
   colonneHtml: `<!--${MQ.colonne}-->`,
   fermeGrille: `<!--/${MQ.grille}-->`,
-  /** Grille ou composant dans le HTML d'une page (groupes : 1 nb colonnes, 2 contenu, 3 composant seul, 4 composant, 5 contenu) */
   regexPage: () => new RegExp(
     `<!--${echapRegex(MQ.grille)}:(\\d+)-->([\\s\\S]*?)<!--\\/${echapRegex(MQ.grille)}-->`
     + `|<!--${echapRegex(MQ.composant)}:(\\w+)\\/-->|<!--${echapRegex(MQ.composant)}:(\\w+)-->([\\s\\S]*?)<!--\\/${echapRegex(MQ.composant)}-->`, 'g')
 }
-/** Noms des classes et attributs du HTML (PageRenderer s'en sert pour les onglets et le bouton Copier) */
 export const NOMS_HTML = { classes: CL, attributs: AT }
 
 const copie = <T>(v: T): T => JSON.parse(JSON.stringify(v))
@@ -111,7 +101,6 @@ const copie = <T>(v: T): T => JSON.parse(JSON.stringify(v))
 let seq = 0
 export const nextId = () => ++seq
 
-/** Nouveau bloc : valeurs de départ de « nouveau », puis celles du préréglage (« presets ») s'il y en a un */
 export function newBlock(type: BlockType, preset?: string): Block {
   const b = { id: nextId(), type, ...copie(EDITEUR.nouveau[type] ?? {}), ...(preset ? copie(EDITEUR.presets[preset] ?? {}) : {}) } as Block
   if (b.type === 'grid') b.columns = Array.from({ length: b.cols }, (_, i) => b.columns?.[i] ?? '')
@@ -119,12 +108,9 @@ export function newBlock(type: BlockType, preset?: string): Block {
   return b
 }
 
-// ─── Texte riche minimal ────────────────────────────────────────────────
-
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 const escAttr = (s: string) => esc(s).replace(/"/g, '&quot;')
 
-/** Lien sûr : débuts autorisés (config → liens.autorises), sinon transformé en chemin du site */
 export function safeHref(href: string) {
   const h = href.trim()
   return EDITEUR.liens.autorises.some(debut => h.toLowerCase().startsWith(debut.toLowerCase())) ? h : `/${h.replace(/^\.?\/*/, '')}`
@@ -143,7 +129,6 @@ export function inlineToHtml(text: string) {
   return s.replace(/\n/g, '<br>')
 }
 
-/** Inverse de inlineToHtml, ou null si l'élément contient autre chose (gardé alors en HTML brut) */
 function htmlToInline(el: Element): string | null {
   let out = ''
   for (const n of Array.from(el.childNodes)) {
@@ -168,9 +153,7 @@ export function slugify(text: string) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, EDITEUR.limites.longueurAncre)
 }
 
-// ─── Blocs -> HTML ──────────────────────────────────────────────────────
 
-/** Code échappé ; l'invite (config → codeInvite) en début de ligne est affichée en gris et n'est pas copiée */
 const debutInvite = new RegExp(`^${echapRegex(EDITEUR.codeInvite)} `, 'gm')
 const codeToHtml = (code: string) => esc(code).replace(debutInvite, () => `<span class="${CL.codeInvite}">${esc(EDITEUR.codeInvite)}</span> `)
 
@@ -228,7 +211,6 @@ export function blocksToHtml(blocks: Block[]) {
   return blocks.map(blockToHtml).filter(Boolean).join('\n\n') + '\n'
 }
 
-// ─── HTML -> blocs ──────────────────────────────────────────────────────
 
 const rawBlock = (html: string): Block => ({ id: nextId(), type: 'html', html: html.trim() })
 
@@ -294,12 +276,10 @@ function elementToBlock(el: Element): Block {
     return { id: nextId(), type: 'image', src: img.getAttribute('src') || '', alt: img.getAttribute('alt') || '', caption }
   }
 
-  // Bloc de code avec onglets (créé par l'éditeur)
   if (tag === 'div' && el.hasAttribute(AT.blocCode)) {
     const tabs = Array.from(el.querySelectorAll(':scope > pre')).map(pre => ({ label: pre.getAttribute(AT.nomOnglet) || '', code: pre.textContent || '' }))
     if (tabs.length) return { id: nextId(), type: 'code', tabs, actif: 0 }
   }
-  // Ancien bloc de code simple <pre><code>…</code></pre>
   if (tag === 'pre' && !el.attributes.length && (el.children.length === 0 || (el.children.length === 1 && el.firstElementChild!.tagName === 'CODE' && !el.firstElementChild!.children.length))) {
     return { id: nextId(), type: 'code', tabs: [{ label: '', code: el.textContent || '' }], actif: 0 }
   }

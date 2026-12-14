@@ -14,14 +14,16 @@ interface SearchEntry {
 
 interface RestPage<T> { data?: { content?: T[] } }
 interface NavbarRow { id: number; nom: string; ordre: number }
-interface ContentRow { id: number; nom: string; route: string; files?: { contents?: { langue: string; file: string }[] }; ordre: number; navbaridTNavbar?: { id: number } }
+interface ContentRow { id: number; nom: string; route: string; files?: { contents?: { langue: string; file: string; nom?: string; navbar?: string }[] }; ordre: number; navbaridTNavbar?: { id: number } }
+
+const champ = (c: ContentRow, langue: string, cle: 'nom' | 'navbar') =>
+  c.files?.contents?.find(f => f.langue === langue && f[cle])?.[cle] ?? c.files?.contents?.find(f => f.langue === 'FR' && f[cle])?.[cle]
 
 const homeFile = (langue: string) => `/upload/navbar/${langue}/accueil.html`
 const CACHE_MS = 60_000
 
-/** Entrée du Playground (page applicative, sans fichier HTML) dans chaque langue */
 const PLAYGROUND: Record<string, SearchEntry> = {
-  FR: { section: 'Playground', page: 'Générer un projet', route: '/playground',
+  FR: { section: 'Tester', page: 'Générer un projet', route: '/playground',
     text: 'Générez un projet Spring Boot, .NET ou frontend à partir de votre script SQL, directement dans le navigateur.' },
   EN: { section: 'Playground', page: 'Generate a project', route: '/playground',
     text: 'Generate a Spring Boot, .NET or frontend project from your SQL script, right in your browser.' }
@@ -61,7 +63,6 @@ function toText(html: string): string {
     .trim()
 }
 
-/** Découpe une page en passages : l'intro, puis un passage par h2 / h3 */
 function splitPage(section: string, page: string, route: string, html: string): SearchEntry[] {
   const out: SearchEntry[] = []
   const re = /<h([23])([^>]*)>([\s\S]*?)<\/h\1>/gi
@@ -81,7 +82,6 @@ function splitPage(section: string, page: string, route: string, html: string): 
     last = m.index! + m[0].length
   }
   push(html.slice(last))
-  // Toujours au moins une entrée pour la page elle-même
   if (!out.length) out.push({ section, page, route, text: '' })
   return out
 }
@@ -93,7 +93,6 @@ async function buildIndex(langue: string): Promise<SearchEntry[]> {
   ])
   const entries: SearchEntry[] = []
 
-  // Seulement les pages qui existent dans la langue choisie (plus de repli sur le français)
   const home = await readPage(homeFile(langue))
   if (home) entries.push(...splitPage(langue === 'EN' ? 'Home' : 'Accueil', langue === 'EN' ? 'Home' : 'Accueil', '/', home))
   entries.push(PLAYGROUND[langue] ?? PLAYGROUND.FR!)
@@ -103,7 +102,7 @@ async function buildIndex(langue: string): Promise<SearchEntry[]> {
     if (!navbar || !c.route || c.route === '/playground') return []
     const exact = c.files?.contents?.find(f => f.langue === langue)?.file
     const html = exact ? await readPage(exact) : ''
-    return html ? splitPage(navbar.nom, c.nom, c.route, html) : []
+    return html ? splitPage(champ(c, langue, 'navbar') ?? navbar.nom, champ(c, langue, 'nom') ?? c.nom, c.route, html) : []
   }))
   for (const p of pages) entries.push(...p)
   return entries

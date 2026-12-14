@@ -22,9 +22,12 @@ CREATE TABLE t_equipe (
     linkedin  VARCHAR(255)
 );
 
+-- nom : nom technique (Docs, Playground…) ; noms : nom affiché par langue, comme t_content.files
+--   { "contents": [ { "langue": "FR", "nom": "Documentation" }, { "langue": "EN", "nom": "Docs" } ] }
 CREATE TABLE t_navbar (
     id     SERIAL PRIMARY KEY,
     nom    VARCHAR(100) NOT NULL UNIQUE,
+    noms   JSONB,
     ordre  INT NOT NULL DEFAULT 0
 );
 
@@ -33,6 +36,7 @@ CREATE TABLE t_navbar (
 CREATE TABLE t_content (
     id         SERIAL PRIMARY KEY,
     nom        VARCHAR(150) NOT NULL,
+    noms       JSONB,
     route      VARCHAR(255) NOT NULL UNIQUE,
     files      JSONB NOT NULL DEFAULT '{"contents": []}',
     ordre      INT NOT NULL DEFAULT 0,

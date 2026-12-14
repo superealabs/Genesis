@@ -1,4 +1,3 @@
-// GET /api/content-file?path=/upload/navbar/FR/docs-guide.html  → texte HTML du fichier d'une page (t_content.files)
 export default defineEventHandler(async event => {
   const { key } = uploadKey(String(getQuery(event).path || ''))
   const raw = await useStorage('uploads').getItemRaw(key)

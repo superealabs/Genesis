@@ -1,10 +1,11 @@
 // Table t_content (Siteback : /tcontents).
-// « files » = un fichier HTML par langue : { contents: [ { langue: "FR", file: "/upload/navbar/FR/docs-guide.html" } ] }
+// « files » = par langue : le fichier HTML, le nom de la page et le nom de sa rubrique (navbar)
+//   { contents: [ { langue: "EN", file: "/upload/navbar/EN/about-team.html", nom: "Team", navbar: "About" } ] }
 import { siteback, siteApi } from './http'
 import { LANGUE_PAR_DEFAUT } from './Langue'
 import type { Navbar } from './Navbar'
 
-export interface ContentFile { langue: string; file: string }
+export interface ContentFile { langue: string; file: string; nom?: string; navbar?: string }
 export interface ContentFiles { contents: ContentFile[] }
 
 export interface Content {
@@ -25,21 +26,24 @@ export const ContentService = {
     (await siteback.list<Content>('tcontents', 'ordre,asc')).find(c => c.route === route) ?? null,
   Set: (c: Content) => siteback.save<Content>('tcontents', {
     id: c.id, nom: c.nom, route: c.route, ordre: Number(c.ordre),
-    files: { contents: (c.files?.contents ?? []).filter(f => f.file) },
+    files: { contents: (c.files?.contents ?? []).filter(f => f.file || f.nom || f.navbar) },
     navbaridTNavbar: { id: Number(c.navbaridTNavbar?.id) }
   }),
   Delete: (id: number) => siteback.remove('tcontents', id),
 
   /** Fichier d'une langue exactement (ou null) */
   GetFileExact: (c: Pick<Content, 'files'> | null | undefined, langue: string) =>
-    c?.files?.contents?.find(f => f.langue === langue)?.file ?? null,
+    c?.files?.contents?.find(f => f.langue === langue)?.file || null,
   /** Fichier d'une langue, sinon le français, sinon le premier */
   GetFile: (c: Pick<Content, 'files'> | null | undefined, langue: string) =>
-    ContentService.GetFileExact(c, langue) ?? ContentService.GetFileExact(c, LANGUE_PAR_DEFAUT) ?? c?.files?.contents?.[0]?.file ?? null,
-  /** Remplace (ou ajoute) le fichier d'une langue */
+    ContentService.GetFileExact(c, langue) ?? ContentService.GetFileExact(c, LANGUE_PAR_DEFAUT) ?? c?.files?.contents?.find(f => f.file)?.file ?? null,
+  /** Remplace (ou ajoute) le fichier d'une langue, en gardant le nom de la page et de la rubrique */
   SetFile: (c: Content, langue: string, file: string) => {
-    const others = (c.files?.contents ?? []).filter(f => f.langue !== langue)
-    c.files = { contents: [...others, { langue, file }] }
+    const liste = [...(c.files?.contents ?? [])]
+    const i = liste.findIndex(f => f.langue === langue)
+    if (i >= 0) liste[i] = { ...liste[i]!, file }
+    else liste.push({ langue, file })
+    c.files = { contents: liste }
     return c
   },
 

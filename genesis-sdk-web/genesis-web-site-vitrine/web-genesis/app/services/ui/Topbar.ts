@@ -3,6 +3,7 @@
 import { useNavigation } from './Navigation'
 import { useTheme } from './Theme'
 import { useLangue } from './Langue'
+import { nomPage, nomNavbar } from '~/utils/traductions'
 
 /** Une entrée de la navbar, prête pour l'affichage */
 export interface MenuNavbar {
@@ -33,11 +34,11 @@ export function useTopbar() {
 
   const menus = computed<MenuNavbar[]>(() => navbars.value.map(n => {
     const pages = (n.contents ?? []).map(c => ({
-      id: c.id ?? 0, nom: c.nom, route: c.route,
+      id: c.id ?? 0, nom: nomPage(c, langue.value), route: c.route,
       actif: route.path === c.route || route.path.startsWith(c.route + '/')
     }))
     return {
-      id: n.id ?? 0, nom: n.nom, pages,
+      id: n.id ?? 0, nom: nomNavbar(n, langue.value), pages,
       lien: pages.length === 1 ? pages[0]!.route : (pages.length === 0 ? '/' : null),
       actif: current.value?.id === n.id,
       large: pages.length > 5

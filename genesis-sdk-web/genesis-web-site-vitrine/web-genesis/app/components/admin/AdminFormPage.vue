@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Formulaire d'une page (t_content) ou de la page d'accueil : infos, langue, éditeur visuel / code HTML, aperçu
 import { useAdmin } from '~/services/ui/AdminContext'
+import { champLangue, definirChamp } from '~/utils/traductions'
 
 const {
   tab, form, navbars, langues, editLangue, fichierCourant, upload, traduction, editorMode, html, routes, navbarDe
@@ -17,6 +18,15 @@ const {
         <select v-model="form.navbarId" required><option v-for="n in navbars" :key="n.id" :value="n.id">{{ n.nom }}</option></select>
       </label>
       <label class="field"><span>Ordre *</span><input v-model="form.ordre" type="number" required></label>
+    </div>
+    <!-- Noms affichés par langue : enregistrés dans t_content.files, à côté du fichier de la langue -->
+    <div v-for="l in langues" :key="l.nom" class="admin__fields admin__fields--4">
+      <label class="field" style="grid-column: span 2"><span>Nom de la page ({{ l.nom }})</span>
+        <input :value="champLangue(form, l.nom, 'nom')" :placeholder="form.nom" @input="definirChamp(form, l.nom, 'nom', ($event.target as HTMLInputElement).value)">
+      </label>
+      <label class="field" style="grid-column: span 2"><span>Nom de la navbar ({{ l.nom }})</span>
+        <input :value="champLangue(form, l.nom, 'navbar')" :placeholder="navbarDe(form.navbarId)" @input="definirChamp(form, l.nom, 'navbar', ($event.target as HTMLInputElement).value)">
+      </label>
     </div>
     <div class="admin__fields admin__fields--4">
       <label class="field"><span>Langue du texte</span>

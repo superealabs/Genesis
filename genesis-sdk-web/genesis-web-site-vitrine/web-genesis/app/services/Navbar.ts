@@ -1,8 +1,10 @@
 // Table t_navbar (Siteback : /tnavbars)
 import { siteback } from './http'
 import type { Content } from './Content'
+import type { NomsLangue } from '~/utils/traductions'
 
-export interface Navbar { id?: number; nom: string; ordre: number; contents?: Content[] }
+/** nom = nom technique (Docs, Playground…) ; noms = nom affiché par langue, comme t_content.files */
+export interface Navbar { id?: number; nom: string; noms?: NomsLangue | null; ordre: number; contents?: Content[] }
 
 export const NavbarService = {
   Getall: () => siteback.list<Navbar>('tnavbars', 'ordre,asc'),
@@ -16,6 +18,6 @@ export const NavbarService = {
       .filter(n => !navbar || (typeof navbar === 'string' ? n.nom.toLowerCase() === navbar.toLowerCase() : n.id === navbar.id))
       .map(n => ({ ...n, contents: contents.filter(c => c.navbaridTNavbar?.id === n.id) }))
   },
-  Set: (n: Navbar) => siteback.save<Navbar>('tnavbars', { id: n.id, nom: n.nom, ordre: Number(n.ordre) }),
+  Set: (n: Navbar) => siteback.save<Navbar>('tnavbars', { id: n.id, nom: n.nom, noms: { contents: (n.noms?.contents ?? []).filter(x => x.nom) }, ordre: Number(n.ordre) }),
   Delete: (id: number) => siteback.remove('tnavbars', id)
 }

@@ -20,33 +20,28 @@ export interface Trace {
 }
 export interface FiltresTraces { pageModif?: string; status?: string; email?: string; debut?: string; fin?: string }
 
-/** Pages modifiables depuis l'administration (= nom de la table enregistré dans page_modif) */
 export type PageAdmin = 't_content' | 't_equipe' | 't_navbar' | 't_charte_graphique' | 't_langue'
 export type StatutModif = 'AJOUT' | 'MODIFICATION' | 'SUPPRESSION'
-/** Contenu d'une trace : id de la ligne (id_content_or_equipe) et description */
+
 export interface TraceContent { id: number | null; description: string }
 
 const MODIFICATEURS = ['Control', 'Shift', 'Alt', 'Meta']
 let dernierEnvoi = 0
 
 export const AdminService = {
-  // ─── verifieAccesAdmin ───
-
-  /** commandeSurClavier : touche + modificateurs → "Ctrl+Shift+G" (null sans Ctrl / Alt / ⌘) */
   commandeSurClavier(e: KeyboardEvent): string | null {
+    console.log('Touche clavier :', e.code, e.key, e.ctrlKey, e.altKey, e.shiftKey, e.metaKey)
     if (!(e.ctrlKey || e.altKey || e.metaKey) || MODIFICATEURS.includes(e.key)) return null
     const touche = e.code?.startsWith('Key') ? e.code.slice(3) : e.code?.startsWith('Digit') ? e.code.slice(5) : e.key
     return [e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Meta', touche.toUpperCase()]
       .filter(Boolean).join('+')
   },
 
-  /** Le backend compare la commande avec t_acces_admin (la bonne commande n'est jamais envoyée au navigateur) */
   async verifieAccesAdmin(commande: string): Promise<boolean> {
     const r = await siteback.call<{ acces: boolean }>('/admin/acces', { method: 'POST', body: { commande } })
     return !!r?.acces
   },
 
-  /** Écoute le clavier sur tout le site ; le bon raccourci ouvre /admin */
   ecouterClavier() {
     window.addEventListener('keydown', async (e) => {
       const commande = AdminService.commandeSurClavier(e)
@@ -57,30 +52,27 @@ export const AdminService = {
           AdminSession.setUnlocked(true)
           await navigateTo('/admin')
         }
-      } catch { /* backend indisponible : rien */ }
+      } catch (error) {
+        console.warn('Erreur lors de la vérification de l’accès admin', error)
+      }
     })
   },
 
-  // ─── loginAdmin ───
 
-  /** Étape 1 — envoieEmail : vérifie email + mot de passe ; le backend envoie un code à 6 chiffres à cet admin et renvoie la clé de l'onglet */
   async envoieEmail(email: string, mdp: string) {
     const r = await siteback.call<{ cle: string }>('/admin/login', { method: 'POST', body: { email, mdp } })
     AdminSession.setCle(r.cle)
   },
 
-  /** Étape 2 — verifierCode : le code tapé ouvre la session (8 h). Erreurs : 400 code faux, 410 expiré, 429 trop d'essais */
   async verifierCode(code: string): Promise<SessionAdmin> {
     const r = await siteback.call<{ email: string }>('/admin/verifier', { method: 'POST', body: { code } })
     return { etat: 'CONNECTE', email: r.email }
   },
 
-  /** Nouveau code par email (au plus une fois par minute) */
   async renvoyerCode() {
     await siteback.call('/admin/renvoyer-code', { method: 'POST' })
   },
 
-  /** verificationDansBaseSiConfirmationEmail : état de la connexion de cet onglet (CONNECTE, EN_ATTENTE du code, ou rien) */
   async verificationDansBaseSiConfirmationEmail(): Promise<SessionAdmin> {
     if (!AdminSession.getCle()) return { etat: null }
     try {
@@ -97,31 +89,24 @@ export const AdminService = {
     AdminSession.setUnlocked(false)
   },
 
-  // ─── upload ───
 
-  /** Page HTML : upload/navbar/{langue}/{contentNom}.html */
   upload: (file: File, langue: string, contentNom: string) => uploadFile(file, 'navbar', langue, contentNom),
   uploadImage: (file: File) => uploadFile(file, 'images'),
   uploadDocument: (file: File) => uploadFile(file, 'icon'),
 
-  // ─── modifOrAddContentOrEquipe ───
 
-  /** GetPage : tables modifiables, demandées au backend (GET /admin/pages) */
   GetPages: () => siteback.call<PageAdmin[]>('/admin/pages'),
 
-  /** GetPage : nom de la table (page_modif) et action — ajout (sans id) ou modification (avec id) */
   GetPage(page: PageAdmin, element: { id?: number | null }): { pageModif: PageAdmin; status: StatutModif } {
     return { pageModif: page, status: element?.id ? 'MODIFICATION' : 'AJOUT' }
   },
 
-  /** addTracesContent : ligne dans t_trace_modif_admin (POST /admin/traces) */
   addTracesContent: (pageModif: PageAdmin | 'fichier', traceContent: TraceContent, status: StatutModif) =>
     siteback.call<Trace>('/admin/traces', {
       method: 'POST',
       body: { pageModif, idContentOrEquipe: traceContent.id, status, description: traceContent.description }
     }),
 
-  /** VerifiIFcontentOrEquipe : enregistre dans la bonne table (le backend ajoute la trace) */
   VerifiIFcontentOrEquipe(page: PageAdmin, element: any) {
     switch (page) {
       case 't_equipe': return EquipeService.Set(element as Equipe)
@@ -132,11 +117,7 @@ export const AdminService = {
     }
   },
 
-  /**
-   * Ajout (sans id) ou modification (avec id), puis trace :
-   *   GetPage → VerifiIFcontentOrEquipe (Equipe.js / Content.js…) → addTracesContent
-   * Pour un contenu, le HTML est d'abord écrit dans le fichier de la langue.
-   */
+
   async modifOrAddContentOrEquipe(page: PageAdmin, element: any, page_html?: { html: string; langue: string }) {
     const { pageModif, status } = AdminService.GetPage(page, element)
     if (page === 't_content' && page_html && element.route !== '/playground') {
@@ -167,7 +148,6 @@ export const AdminService = {
     await AdminService.addTracesContent(page, { id: element.id, description: `Suppression dans ${page}${nom ? ' : ' + nom : ''}` }, 'SUPPRESSION')
   },
 
-  // ─── Historique (t_trace_modif_admin) ───
 
   async GetTraces(filtres: FiltresTraces = {}): Promise<Trace[]> {
     const query = Object.fromEntries(Object.entries(filtres).filter(([, v]) => v))
@@ -175,6 +155,5 @@ export const AdminService = {
     return page?.content ?? []
   },
 
-  /** Contenu ou membre modifié, retrouvé grâce à page_modif + id_content_or_equipe */
   GetElementOfTrace: (id: number) => siteback.call<Record<string, unknown> | null>(`/admin/traces/${id}/element`)
 }

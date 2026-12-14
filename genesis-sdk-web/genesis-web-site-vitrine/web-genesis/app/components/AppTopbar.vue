@@ -2,10 +2,12 @@
 // Navbar avec dropdowns (remplace la sidebar). Toute la logique est dans services/ui/Topbar.ts.
 // Styles : classes Tailwind ; couleurs « g-… » = charte graphique V2 (assets/css/tailwind.css).
 import { useTopbar } from '~/services/ui/Topbar'
+import { useTextes } from '~/services/ui/Langue'
 const {
   menus, navRef, indicateur, ouvert, basculer, survoler, quitter, annulerFermeture, clavierBouton, clavierPanneau, sortieFocus,
-  theme, apply, langue, langues, open
+  theme, apply, open
 } = useTopbar()
+const { t } = useTextes()
 </script>
 
 <template>
@@ -18,7 +20,7 @@ const {
       <AppSearch />
 
       <!-- ═══ Navigation ordinateur : une entrée par navbar ═══ -->
-      <nav ref="navRef" class="relative ml-auto hidden items-center gap-0.5 lg:flex" aria-label="Navigation principale">
+      <nav ref="navRef" class="relative ml-auto hidden items-center gap-0.5 lg:flex" :aria-label="t('navigation')">
         <template v-for="m in menus" :key="m.id">
           <!-- Section avec une seule page (Playground) : simple lien -->
           <NuxtLink
@@ -91,24 +93,16 @@ const {
       </nav>
 
       <div class="topbar__actions ml-auto lg:ml-0">
-        <label title="Langue du contenu">
-          <span class="sr-only">Langue</span>
-          <select
-            v-model="langue" aria-label="Langue du contenu"
-            class="h-8 cursor-pointer rounded-lg border border-g-line bg-transparent px-1.5 font-g-body text-xs font-medium text-g-text-muted"
-          >
-            <option v-for="l in langues" :key="l.nom" :value="l.nom">{{ l.nom }}</option>
-          </select>
-        </label>
-        <div class="theme-switch" role="group" aria-label="Thème">
-          <button type="button" title="Mode clair" :aria-pressed="theme === 'light'" @click="apply('light')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z" /></svg><span>Clair</span></button>
-          <button type="button" title="Mode sombre" :aria-pressed="theme === 'dark'" @click="apply('dark')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.3 22a10 10 0 0 1-2.6-19.7 1 1 0 0 1 1.2 1.3 7.5 7.5 0 0 0 9.5 9.5 1 1 0 0 1 1.3 1.2A10 10 0 0 1 12.3 22z" /></svg><span>Sombre</span></button>
+        <LangueSelect />
+        <div class="theme-switch" role="group" :aria-label="t('theme')">
+          <button type="button" :title="t('modeClair')" :aria-pressed="theme === 'light'" @click="apply('light')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM11 1h2v3h-2zm0 19h2v3h-2zM1 11h3v2H1zm19 0h3v2h-3zM4.2 5.6l1.4-1.4 2.1 2.1-1.4 1.4zm12.1 12.1 1.4-1.4 2.1 2.1-1.4 1.4zM4.2 18.4l2.1-2.1 1.4 1.4-2.1 2.1zM16.3 6.3l2.1-2.1 1.4 1.4-2.1 2.1z" /></svg><span>{{ t('clair') }}</span></button>
+          <button type="button" :title="t('modeSombre')" :aria-pressed="theme === 'dark'" @click="apply('dark')"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.3 22a10 10 0 0 1-2.6-19.7 1 1 0 0 1 1.2 1.3 7.5 7.5 0 0 0 9.5 9.5 1 1 0 0 1 1.3 1.2A10 10 0 0 1 12.3 22z" /></svg><span>{{ t('sombre') }}</span></button>
         </div>
         <span class="topbar__divider" aria-hidden="true" />
         <a class="icon-btn icon-btn--plain" href="https://github.com/superealabs/Genesis" target="_blank" rel="noopener" aria-label="GitHub"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 0a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.4-4-1.4-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17.3 4.7 18.3 5 18.3 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 0z" /></svg></a>
         <button
           class="inline-grid size-8 cursor-pointer place-items-center rounded-lg border border-g-line bg-transparent text-g-text-muted lg:hidden"
-          type="button" aria-controls="menu-mobile" :aria-expanded="open" aria-label="Menu" @click="open = !open"
+          type="button" aria-controls="menu-mobile" :aria-expanded="open" :aria-label="t('menu')" @click="open = !open"
         >
           <svg class="size-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v2H3zm0 6h18v2H3zm0 6h18v2H3z" /></svg>
         </button>
@@ -117,7 +111,7 @@ const {
 
     <!-- ═══ Menu mobile : toutes les sections avec leurs pages ═══ -->
     <nav
-      v-show="open" id="menu-mobile" aria-label="Navigation principale"
+      v-show="open" id="menu-mobile" :aria-label="t('navigation')"
       class="absolute inset-x-0 top-full max-h-[calc(100vh-56px)] overflow-y-auto shadow-lg border-b border-g-line bg-g-bg px-5 pb-6 pt-2 lg:hidden"
     >
       <div v-for="m in menus" :key="m.id" class="border-b border-g-line py-3 last:border-b-0">

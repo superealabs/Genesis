@@ -1,4 +1,3 @@
-// Logo d'après le nom d'un framework / d'une base (fichiers de public/assets/logos)
 const LOGOS: [RegExp, string][] = [
   [/asp\.?net.*mvc|\.net.*mvc/i, 'aspnet'], [/asp|\.net/i, 'aspnet-core'], [/spring/i, 'spring'],
   [/django/i, 'django'], [/laravel/i, 'laravel'], [/nest/i, 'nestjs'], [/express/i, 'express'],
