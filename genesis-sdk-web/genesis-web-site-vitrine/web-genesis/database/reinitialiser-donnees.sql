@@ -1,13 +1,15 @@
 -- Réinitialisation des données du site vitrine.
 -- On GARDE : t_admin, t_admin_connecte, t_acces_admin, t_trace_modif_admin, t_parametrage_duree, t_status.
--- On VIDE puis on REMPLIT : t_langue (FR, EN), t_navbar, t_content (fichier, nom de la page et nom de la navbar en FR et EN, dans files), t_equipe, t_charte_graphique.
+-- On VIDE puis on REMPLIT : t_langue (code, nom et drapeau de FR et EN), t_navbar, t_content (fichier, nom de la page et nom de la navbar en FR et EN, dans files), t_equipe, t_charte_graphique.
 -- Tout se fait dans une transaction : en cas d'erreur, rien n'est modifié.
 
 BEGIN;
 
 TRUNCATE t_content, t_navbar, t_equipe, t_charte_graphique, t_langue RESTART IDENTITY;
 
-INSERT INTO t_langue (nom) VALUES ('FR'), ('EN');
+INSERT INTO t_langue (code, nom, drapeau) VALUES
+  ('FR', 'Français', '/assets/img/drapeaux/fr.svg'),
+  ('EN', 'English',  '/assets/img/drapeaux/en.svg');
 
 
 

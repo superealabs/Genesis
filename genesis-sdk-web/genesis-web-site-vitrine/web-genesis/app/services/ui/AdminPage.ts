@@ -4,7 +4,7 @@ import { EquipeService, type Equipe } from '~/services/Equipe'
 import { NavbarService, type Navbar } from '~/services/Navbar'
 import { ContentService, homeFile, type Content } from '~/services/Content'
 import { CharteGraphiqueService, type CharteGraphique } from '~/services/CharteGraphique'
-import { LangueService, LANGUE_PAR_DEFAUT, type Langue } from '~/services/Langue'
+import { LangueService, LANGUE_PAR_DEFAUT, LANGUE_DE_SECOURS, type Langue } from '~/services/Langue'
 import { StatusService, STATUTS_MODIF, type Status } from '~/services/Status'
 import { useTheme } from './Theme'
 
@@ -129,7 +129,7 @@ export function useAdminPage() {
   async function connecte(adresse?: string) {
     vue.value = 'connecte'
     sessionEmail.value = adresse || ''
-    langues.value = await LangueService.getAll().catch(() => [{ nom: LANGUE_PAR_DEFAUT }])
+    langues.value = await LangueService.getAll().catch(() => [LANGUE_DE_SECOURS])
     await load()
   }
 
@@ -316,9 +316,9 @@ export function useAdminPage() {
         }))
       case 'langue':
         return langues.value.map(l => {
-          const nb = contents.value.filter(c => c.files?.contents?.some(f => f.langue === l.nom)).length
+          const nb = contents.value.filter(c => c.files?.contents?.some(f => f.langue === l.code)).length
           return {
-            cle: `l${l.id}`, titre: l.nom, ton: 'sec' as Ton, row: l, icone: TABS.find(t => t.key === 'langue')!.icone,
+            cle: `l${l.id}`, titre: l.nom ? `${l.nom} (${l.code})` : l.code, ton: 'sec' as Ton, row: l, photo: l.drapeau || undefined, icone: TABS.find(t => t.key === 'langue')!.icone,
             lignes: [{ texte: `${nb} page${nb > 1 ? 's' : ''} traduite${nb > 1 ? 's' : ''}` }],
             lien: null, action: 'Modifier'
           }
@@ -389,7 +389,7 @@ export function useAdminPage() {
     if (tab.value === 'equipe') form.value = row ? { ...row } : { nom: '', prenom: '', poste: '', email: '', photo: '', github: '', linkedin: '' }
     if (tab.value === 'navbar') form.value = row ? { ...row } : { nom: '', ordre: navbars.value.length + 1 }
     if (tab.value === 'charte') form.value = row ? { ...row } : { file: '', version: '', dateAjout: new Date().toISOString().slice(0, 10) }
-    if (tab.value === 'langue') form.value = row ? { ...row } : { nom: '' }
+    if (tab.value === 'langue') form.value = row ? { ...row } : { code: '', nom: '', drapeau: '' }
     if (tab.value === 'content') {
       form.value = row
         ? { ...row, files: { contents: [...(row.files?.contents ?? [])] }, navbarId: row.navbaridTNavbar?.id }

@@ -1,5 +1,5 @@
 // Langue choisie par le visiteur (cookie) et liste des langues (t_langue)
-import { LangueService, LANGUE_PAR_DEFAUT, type Langue } from '~/services/Langue'
+import { LangueService, LANGUE_PAR_DEFAUT, LANGUE_DE_SECOURS, type Langue } from '~/services/Langue'
 import { texteFixe, nomPage, nomNavbar, type CleTexte } from '~/utils/traductions'
 import type { Content } from '~/services/Content'
 import type { Navbar } from '~/services/Navbar'
@@ -41,7 +41,7 @@ export function useLangue() {
   /** Lien vers une page du site dans la langue en cours : lien('/docs/guide') → /fr/docs/guide */
   const lien = (route: string) => avecLangue(route, state.value)
   const { data: langues } = useAsyncData<Langue[]>('langues',
-    () => LangueService.getAll().catch(() => [{ nom: LANGUE_PAR_DEFAUT }]), { default: () => [{ nom: LANGUE_PAR_DEFAUT }] })
+    () => LangueService.getAll().catch(() => [LANGUE_DE_SECOURS]), { default: () => [LANGUE_DE_SECOURS] })
   return { langue, langues, chemin, lien }
 }
 

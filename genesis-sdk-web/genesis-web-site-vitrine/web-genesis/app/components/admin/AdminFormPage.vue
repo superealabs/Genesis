@@ -20,17 +20,17 @@ const {
       <label class="field"><span>Ordre *</span><input v-model="form.ordre" type="number" required></label>
     </div>
     <!-- Noms affichés par langue : enregistrés dans t_content.files, à côté du fichier de la langue -->
-    <div v-for="l in langues" :key="l.nom" class="admin__fields admin__fields--4">
-      <label class="field" style="grid-column: span 2"><span>Nom de la page ({{ l.nom }})</span>
-        <input :value="champLangue(form, l.nom, 'nom')" :placeholder="form.nom" @input="definirChamp(form, l.nom, 'nom', ($event.target as HTMLInputElement).value)">
+    <div v-for="l in langues" :key="l.code" class="admin__fields admin__fields--4">
+      <label class="field" style="grid-column: span 2"><span>Nom de la page ({{ l.nom || l.code }})</span>
+        <input :value="champLangue(form, l.code, 'nom')" :placeholder="form.nom" @input="definirChamp(form, l.code, 'nom', ($event.target as HTMLInputElement).value)">
       </label>
-      <label class="field" style="grid-column: span 2"><span>Nom de la navbar ({{ l.nom }})</span>
-        <input :value="champLangue(form, l.nom, 'navbar')" :placeholder="navbarDe(form.navbarId)" @input="definirChamp(form, l.nom, 'navbar', ($event.target as HTMLInputElement).value)">
+      <label class="field" style="grid-column: span 2"><span>Nom de la navbar ({{ l.nom || l.code }})</span>
+        <input :value="champLangue(form, l.code, 'navbar')" :placeholder="navbarDe(form.navbarId)" @input="definirChamp(form, l.code, 'navbar', ($event.target as HTMLInputElement).value)">
       </label>
     </div>
     <div class="admin__fields admin__fields--4">
       <label class="field"><span>Langue du texte</span>
-        <select v-model="editLangue"><option v-for="l in langues" :key="l.nom" :value="l.nom">{{ l.nom }}</option></select>
+        <select v-model="editLangue"><option v-for="l in langues" :key="l.code" :value="l.code">{{ l.nom ? `${l.nom} (${l.code})` : l.code }}</option></select>
       </label>
       <label class="field" style="grid-column: span 3"><span>Fichier HTML de cette langue (t_content.files)</span>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><code class="admin__cell" style="flex:1 1 200px">{{ fichierCourant || 'créé à l’enregistrement : /upload/navbar/' + editLangue + '/…' }}</code><input type="file" accept=".html,.htm" @change="upload('files', 'page', $event)"></div>
@@ -40,7 +40,7 @@ const {
   <template v-else>
     <h3>Page d’accueil <small class="muted">(/upload/navbar/{{ editLangue }}/accueil.html)</small></h3>
     <label class="field" style="max-width:200px"><span>Langue du texte</span>
-      <select v-model="editLangue"><option v-for="l in langues" :key="l.nom" :value="l.nom">{{ l.nom }}</option></select>
+      <select v-model="editLangue"><option v-for="l in langues" :key="l.code" :value="l.code">{{ l.nom ? `${l.nom} (${l.code})` : l.code }}</option></select>
     </label>
   </template>
   <p v-if="traduction" class="admin__note">Cette page n’existe pas encore en {{ editLangue }} : le texte français est chargé comme base. Traduisez-le puis enregistrez.</p>

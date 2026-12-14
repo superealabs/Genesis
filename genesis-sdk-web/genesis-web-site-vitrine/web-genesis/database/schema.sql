@@ -7,8 +7,10 @@
 -- ─── Contenu du site ───
 
 CREATE TABLE t_langue (
-    id   SERIAL PRIMARY KEY,
-    nom  VARCHAR(10) NOT NULL UNIQUE          -- FR, EN, MLG
+    id      SERIAL PRIMARY KEY,
+    code    VARCHAR(10)  NOT NULL UNIQUE,     -- FR, EN, MLG : adresse /fr/…, t_content.files.langue
+    nom     VARCHAR(50)  NOT NULL,            -- Français, English, Malagasy : affiché dans le sélecteur
+    drapeau VARCHAR(255)                      -- /assets/img/drapeaux/fr.svg ou image envoyée depuis le BackOffice
 );
 
 CREATE TABLE t_equipe (

@@ -3,12 +3,10 @@ import { siteback } from './http'
 import type { Content } from './Content'
 import type { NomsLangue } from '~/utils/traductions'
 
-/** nom = nom technique (Docs, Playground…) ; noms = nom affiché par langue, comme t_content.files */
 export interface Navbar { id?: number; nom: string; noms?: NomsLangue | null; ordre: number; contents?: Content[] }
 
 export const NavbarService = {
   Getall: () => siteback.list<Navbar>('tnavbars', 'ordre,asc'),
-  /** Navbars avec leurs contenus (sans argument : toutes) */
   GetNavbarWithAllContent: async (navbar?: Navbar | string) => {
     const [navbars, contents] = await Promise.all([
       siteback.list<Navbar>('tnavbars', 'ordre,asc'),

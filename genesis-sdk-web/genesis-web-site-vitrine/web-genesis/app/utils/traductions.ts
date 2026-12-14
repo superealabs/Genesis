@@ -80,6 +80,8 @@ export const TEXTES = {
     footerDescription: 'Genesis crée un projet complet (backend, frontend et sécurité) à partir de votre base de données. Gratuit et open-source.',
     footerLicence: 'Projet open-source sous licence MIT.',
     langueContenu: 'Langue du contenu',
+    rechercherLangue: 'Rechercher une langue…',
+    aucuneLangue: 'Aucune langue trouvée',
     modeClair: 'Mode clair',
     modeSombre: 'Mode sombre',
     clair: 'Clair',
@@ -106,6 +108,8 @@ export const TEXTES = {
     footerDescription: 'Genesis builds a complete project (backend, frontend and security) from your database. Free and open source.',
     footerLicence: 'Open-source project under the MIT license.',
     langueContenu: 'Content language',
+    rechercherLangue: 'Search a language…',
+    aucuneLangue: 'No language found',
     modeClair: 'Light mode',
     modeSombre: 'Dark mode',
     clair: 'Light',
@@ -123,4 +127,3 @@ export function texteFixe(langue: string, cle: CleTexte): string {
   return (TEXTES as Record<string, Record<CleTexte, string>>)[langue]?.[cle] ?? TEXTES.FR[cle]
 }
 
-export const NOM_LANGUE: Record<string, string> = { FR: 'Français', EN: 'English', MLG: 'Malagasy' }

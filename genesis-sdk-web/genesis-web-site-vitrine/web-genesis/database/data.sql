@@ -3,7 +3,9 @@
 -- Les pages n'existent qu'en français au départ : le site affiche le français quand une langue manque.
 -- La page /playground est une page applicative : pas de fichier.
 
-INSERT INTO t_langue (nom) VALUES ('FR'), ('EN'), ('MLG');
+INSERT INTO t_langue (code, nom, drapeau) VALUES
+  ('FR', 'Français', '/assets/img/drapeaux/fr.svg'),
+  ('EN', 'English',  '/assets/img/drapeaux/en.svg');
 
 INSERT INTO t_status (nom) VALUES
   ('EN_ATTENTE'), ('CONNECTE'), ('DECONNECTE'), ('EXPIRE'),
