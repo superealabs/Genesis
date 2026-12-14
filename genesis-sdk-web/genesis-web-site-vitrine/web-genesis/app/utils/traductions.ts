@@ -22,14 +22,29 @@ export function navbarDePage(c: AvecFiles | null | undefined, langue: string, no
   return entree(c, langue, 'navbar') ?? entree(c, LANGUE_DE_SECOURS, 'navbar') ?? nomTechnique
 }
 
-export function nomNavbar(n: { nom: string; contents?: AvecFiles[] } | null | undefined, langue: string): string {
+export function nomNavbar(n: { nom: string; noms?: NomsLangue | null; contents?: AvecFiles[] } | null | undefined, langue: string): string {
   if (!n) return ''
   const pages = n.contents ?? []
   for (const l of [langue, LANGUE_DE_SECOURS]) {
-    const trouve = pages.map(c => entree(c, l, 'navbar')).find(Boolean)
+    // 1) nom saisi dans le formulaire navbar (t_navbar.noms) ; 2) sinon celui rangé dans les pages (t_content.files)
+    const trouve = nomExact(n, l) || pages.map(c => entree(c, l, 'navbar')).find(Boolean)
     if (trouve) return trouve
   }
   return n.nom
+}
+
+// Noms affichés d'une rubrique du menu, par langue (t_navbar.noms, JSONB) :
+//   { "contents": [ { "langue": "FR", "nom": "À propos" }, { "langue": "EN", "nom": "About" } ] }
+export interface NomsLangue { contents: { langue: string; nom?: string }[] }
+
+export function nomExact(n: { noms?: NomsLangue | null } | null | undefined, langue: string): string {
+  return n?.noms?.contents?.find(x => x.langue === langue)?.nom ?? ''
+}
+
+export function definirNom(n: { noms?: NomsLangue | null }, langue: string, valeur: string) {
+  const liste = (n.noms?.contents ?? []).filter(x => x.langue !== langue)
+  if (valeur.trim()) liste.push({ langue, nom: valeur.trim() })
+  n.noms = { contents: liste }
 }
 
 export function champLangue(c: AvecFiles | null | undefined, langue: string, champ: 'nom' | 'navbar'): string {

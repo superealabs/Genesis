@@ -1,4 +1,5 @@
 import { NavbarService, type Navbar } from '~/services/Navbar'
+import { useLangue } from './Langue'
 
 export const PLAYGROUND_NAV: Navbar = {
   id: -1, nom: 'Playground', ordre: 2,
@@ -13,7 +14,7 @@ export const PLAYGROUND_NAV: Navbar = {
 export function useNavigation() {
   const { data } = useAsyncData<Navbar[]>('navbar-content',
     () => NavbarService.GetNavbarWithAllContent().catch(() => []), { default: () => [] })
-  const route = useRoute()
+  const { chemin } = useLangue()
 
   const navbars = computed(() => {
    
@@ -24,7 +25,7 @@ export function useNavigation() {
     return list
   })
   const current = computed(() =>
-    navbars.value.find(n => n.contents?.some(c => route.path === c.route || route.path.startsWith(c.route + '/'))))
+    navbars.value.find(n => n.contents?.some(c => chemin.value === c.route || chemin.value.startsWith(c.route + '/'))))
 
   function href(n: Navbar) {
     return n.contents?.[0]?.route || '/'

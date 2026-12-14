@@ -10,14 +10,26 @@ export function useDocsShell(props: { crumb: string; title: string }) {
       .map(h => ({ id: h.id, text: h.textContent?.trim() || '' }))
   }
   let obs: IntersectionObserver | null = null
-  onMounted(() => {
+  let mutations: MutationObserver | null = null
+  /** Titres h2 de la page : sommaire « On this page » + titre actif pendant le défilement */
+  function suivreTitres() {
     buildToc()
+    obs?.disconnect()
     obs = new IntersectionObserver(entries => {
       for (const e of entries) if (e.isIntersecting) active.value = e.target.id
     }, { rootMargin: '-80px 0px -70% 0px' })
     main.value?.querySelectorAll('h2[id]').forEach(h => obs!.observe(h))
+  }
+  onMounted(() => {
+    suivreTitres()
+    // Le texte de la page peut arriver après l'affichage du cadre (changement de langue, navigation) :
+    // on refait le sommaire dès que le contenu change, sinon « On this page » restait vide.
+    if (main.value) {
+      mutations = new MutationObserver(() => suivreTitres())
+      mutations.observe(main.value, { childList: true, subtree: true })
+    }
   })
-  onBeforeUnmount(() => obs?.disconnect())
+  onBeforeUnmount(() => { obs?.disconnect(); mutations?.disconnect() })
   useHead({ title: () => `${props.title} · Genesis` })
   return { main, toc, active }
 }

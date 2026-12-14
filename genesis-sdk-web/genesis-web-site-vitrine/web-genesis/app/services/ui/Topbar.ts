@@ -24,7 +24,7 @@ const DELAI_FERMETURE = 150
 export function useTopbar() {
   const { navbars, current } = useNavigation()
   const { theme, apply } = useTheme()
-  const { langue, langues } = useLangue()
+  const { langue, langues, chemin, lien } = useLangue()
   const route = useRoute()
 
   /** Menu mobile (bouton ☰) ouvert */
@@ -34,12 +34,12 @@ export function useTopbar() {
 
   const menus = computed<MenuNavbar[]>(() => navbars.value.map(n => {
     const pages = (n.contents ?? []).map(c => ({
-      id: c.id ?? 0, nom: nomPage(c, langue.value), route: c.route,
-      actif: route.path === c.route || route.path.startsWith(c.route + '/')
+      id: c.id ?? 0, nom: nomPage(c, langue.value), route: lien(c.route),
+      actif: chemin.value === c.route || chemin.value.startsWith(c.route + '/')
     }))
     return {
       id: n.id ?? 0, nom: nomNavbar(n, langue.value), pages,
-      lien: pages.length === 1 ? pages[0]!.route : (pages.length === 0 ? '/' : null),
+      lien: pages.length === 1 ? pages[0]!.route : (pages.length === 0 ? lien('/') : null),
       actif: current.value?.id === n.id,
       large: pages.length > 5
     }
