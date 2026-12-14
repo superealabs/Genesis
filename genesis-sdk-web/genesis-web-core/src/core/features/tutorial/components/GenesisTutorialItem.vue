@@ -51,9 +51,11 @@
                                 <p class="text-sm leading-relaxed text-text">{{ step.text }}</p>
 
                                 <div class="flex items-center justify-between gap-2">
-                                    <GenesisButton variant="accent" size="sm" @click="context?.complete(id)">
-                                        OK
-                                    </GenesisButton>
+                                    <div class="flex gap-2">
+                                        <GenesisButton variant="accent" size="sm" @click="context?.complete(id)">
+                                            OK
+                                        </GenesisButton>
+                                    </div>
                                     <GenesisButton :variant="'neutral'" size="sm" @click="tutorialSwitch.disable()">
                                         Tout passer
                                     </GenesisButton>

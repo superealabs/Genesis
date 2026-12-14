@@ -91,7 +91,7 @@
             <div v-if="activeConfig" class="p-4 rounded-lg border border-bg-neutral-genesis space-y-3">
               <div class="flex items-center justify-between">
                 <h4 class="text-sm font-semibold text-text">
-                  Composants : <span class="text-primary">{{ activeConfig.name }}</span>
+                  Composants : <span class="text-secondary">{{ activeConfig.name }}</span>
                 </h4>
               </div>
               
@@ -476,7 +476,7 @@ function handleRemoveAll(configId: string | number) {
 
 function handleToggleVisibility(id: string | number) {
   configManager.toggleVisibility(id);
-  const cfg = configManager.configurations.value.find(c => c.id === id);
+  const cfg = configManager.configurations.value.find(c => String(c.id) === String(id));
   if (cfg?.isHidden) {
     const assoc = store.generationAssociations.find(a => a.configId === id);
     const hiddenNames = new Set([...(assoc?.associatedTables ?? []), ...(assoc?.associatedViews ?? [])]);
@@ -596,7 +596,9 @@ function getAssignmentState(item: { tableName: string; isView: boolean }): Assig
   );
   if (!assoc) return { status: 'unassigned' };
 
-  const config = configManager.configurations.value.find(c => c.id === assoc.configId);
+  const config = configManager.configurations.value.find(
+    c => String(c.id) === String(assoc.configId)
+  );
   if (!config) return { status: 'unassigned' };   // configuration supprimée
   if (config.isHidden) return { status: 'hidden' };
 

@@ -61,7 +61,6 @@ export interface TutorialContext {
     attach: (stepId: string) => () => void;
     /** Un composant enfant insère un groupe d'étapes juste après `afterId`. Retourne la fonction de retrait. */
     registerGroup: (afterId: string, steps: TutorialStep[]) => () => void;
-
 }
 
 // ============================================================================
@@ -165,12 +164,22 @@ export function useGenesisTutorial(screenId: string, sections: MaybeRefOrGetter<
             groups.value = groups.value.filter(g => g.key !== key);
         };
     };
+    
+
 
     const context: TutorialContext = {
         screenId,
         steps: list,
         current,
-        complete: (stepId) => { completed.add(keyOf(screenId, stepId)); },
+        complete: (stepId) => { 
+            /*
+                idManipulation
+                0 1 2 3 : list(array)
+                0 1 3 : present(set)
+                0 1 : completed(set)
+            */
+            completed.add(keyOf(screenId, stepId)); 
+        },
         attach: (stepId) => {
             present.add(stepId);
             return () => { present.delete(stepId); };

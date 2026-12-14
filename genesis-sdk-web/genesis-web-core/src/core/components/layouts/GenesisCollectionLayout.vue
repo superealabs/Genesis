@@ -232,10 +232,12 @@ const emit = defineEmits<{
 
 const carouselSlides = ref<CarouselSlide[]>([
     { color: '#3B82F6', image: SlideA, textTone: 'dark' },
+    /*
     { color: '#EF4444', label: 'Slide 2 - Rouge' },
     { color: '#10B981', label: 'Slide 3 - Vert' },
     { color: '#F59E0B', label: 'Slide 4 - Orange' },
     { color: '#8B5CF6', label: 'Slide 5 - Violet' },
+     */
 ]);
 
 const internalDisplayMode = computed({

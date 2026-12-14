@@ -37,7 +37,7 @@ const pinia = createPinia();
 
 // 3. Fourniture de TOUS les services nécessaires au Core
 app.provide(FRAMEWORK_SERVICE_KEY, frameworkServiceVsc);
-app.provide(FRONTEND_SERVICE_KEY, frontendServiceVsc); // <-- C'était la ligne manquante !
+app.provide(FRONTEND_SERVICE_KEY, frontendServiceVsc);
 app.provide(GENERATOR_SERVICE_KEY, generatorServiceVsc);
 app.provide(DATABASE_SERVICE_KEY, databaseServiceVsc);
 app.provide(REPOSITORY_SERVICE_KEY, repositoryServiceVsc);

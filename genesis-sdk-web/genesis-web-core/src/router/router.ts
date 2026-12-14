@@ -12,6 +12,8 @@ import FrameworksView from '@genesis-labs/web-core/features/frameworks/views/Fra
 import FrontendsView from '@genesis-labs/web-core/features/frontend/views/FrontendsView.vue';
 import DatabaseView from '@genesis-labs/web-core/features/database/views/DatabaseView.vue';
 import RepositoryView from '../features/repository/views/RepositoryView.vue';
+import DropdownShowcase from '../features/designSystem/components/DropdownShowcase.vue';
+import InputShowcase from '../features/designSystem/components/InputShowcase.vue';
 
 // Routes communes à toutes les plateformes
 export const commonRoutes: RouteRecordRaw[] = [
@@ -52,6 +54,16 @@ export const designSystemRoutes: RouteRecordRaw[] = [
         path: '/design-system/buttons',
         name: 'design-system-buttons',
         component: ButtonShowcase
+    },
+    {
+        path: '/design-system/dropdowns',
+        name: 'design-system-dropdowns',
+        component: DropdownShowcase
+    },
+    {
+        path: '/design-system/inputs',
+        name: 'design-system-inputs',
+        component: InputShowcase
     },
     {
         path: '/design-system/popups',

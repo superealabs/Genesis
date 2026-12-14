@@ -73,7 +73,7 @@ export function useConfigurationManager(
 
   function addConfiguration(components: string[] = []): ConfigurationItem {
     const newConfig: ConfigurationItem = {
-      id: Date.now(),
+      id: String(Date.now()),
       name: generateUniqueName(),
       isHidden: false,
       components: [...components]

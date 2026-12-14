@@ -207,7 +207,7 @@ const menuItemsVariantClasses = computed(() => {
     primary: 'bg-bg-dark text-text',
     secondary: 'bg-bg-dark text-text',
     tertiary: 'bg-bg-dark text-text',
-    neutral: 'bg-bg-neutral-genesis text-text'
+    neutral: 'bg-bg-dark text-text'
   };
   return variants[props.triggerVariant] || variants.neutral;
 });

@@ -4,7 +4,7 @@
             <GenesisBackButton />
         </div>
         <div>
-            <h1 class="font-semibold text-text font-heading text-6xl">{{ title }}</h1>
+            <h1 class="font-semibold text-text text-6xl">{{ title }}</h1>
         </div>
         <slot />
     </div>

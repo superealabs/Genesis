@@ -73,7 +73,7 @@
                         </p>
                     </div>
 
-                    <GenesisTutorialItem id="create-project">
+                    <div class="flex flex-row gap-2">
                         <GenesisButton
                             variant="accent"
                             size="lg"
@@ -85,7 +85,18 @@
                             <template #leftIcon><IconFolderPlus /></template>
                             {{ isInitializing ? 'Initialisation...' : 'Créer un nouveau projet' }}
                         </GenesisButton>
-                    </GenesisTutorialItem>
+                        
+                        <!-- <GenesisButton
+                            variant="neutral"
+                            size="lg"
+                            @click="redirectToDesignSystem"
+                            is-perspective
+                        >
+                            <template #leftIcon><IconCog /></template>
+                            design système
+                        </GenesisButton> -->
+                    </div>
+
                 </div>
 
                 <div id="picture" class="w-fit lg:w-2/3 flex items-end gap-4 justify-end">
@@ -107,7 +118,7 @@
 import { computed } from 'vue';
 import GenesisButton from '@genesis-labs/web-core/core/components/ui/actions/GenesisButton.vue';
 // import GenesisButtonIcon from '@genesis-labs/web-core/core/components/ui/actions/GenesisButtonIcon.vue';
-import GenesisTutorialItem from '@genesis-labs/web-core/core/features/tutorial/components/GenesisTutorialItem.vue';
+// import GenesisTutorialItem from '@genesis-labs/web-core/core/features/tutorial/components/GenesisTutorialItem.vue';
 import IconFolderPlus from '@genesis-labs/web-core/core/components/ui/icons/IconFolderPlus.vue';
 // import IconHelp from '@genesis-labs/web-core/core/components/ui/icons/IconHelp.vue';
 import IconSun from '@genesis-labs/web-core/core/components/ui/icons/IconSun.vue';
@@ -117,6 +128,8 @@ import IconMoon from '@genesis-labs/web-core/core/components/ui/icons/IconMoon.v
 import { useGenerator } from '@genesis-labs/web-core/features/generator/composables/useGenerator';
 import { TabGroup, TabList, Tab } from '@headlessui/vue';
 import HeroPicture from '../../../assets/PICTURES/hero.png'
+// import { useRouter } from 'vue-router';
+
 
 const props = withDefaults(defineProps<{
     colorMode?: 'light' | 'auto' | 'dark';
@@ -131,6 +144,7 @@ const emit = defineEmits<{
 }>();
 
 const { initializeNewProject, isInitializing } = useGenerator();
+// const router = useRouter();
 
 
 // Interface seulement pour le moment : aucun thème n'est réellement appliqué
@@ -149,6 +163,10 @@ function onChange(index: number) {
     if (!option) return;
     emit('theme', option.value);   // plus de mutation locale
 }
+
+// function redirectToDesignSystem() {
+//     router.push('/design-system');
+// }
 
 // Largeur d'un bouton = w-10 (40px) + gap éventuel ; ici pas de gap → 40px
 const BUTTON_SIZE = 40;

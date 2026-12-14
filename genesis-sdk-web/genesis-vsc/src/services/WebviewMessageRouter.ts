@@ -42,7 +42,7 @@ export class WebviewMessageRouter {
         try {
             switch (message.type) {
 
-                case 'SELECT_GENERATION_MODE':                                    // 👈 NOUVEAU
+                case 'SELECT_GENERATION_MODE':                                   
                     await this.generatorHandler.handleSelectGenerationMode(message.payload, this.panel);
                     break;
 

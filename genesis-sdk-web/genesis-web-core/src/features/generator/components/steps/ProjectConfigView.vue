@@ -208,7 +208,7 @@
               <GenesisButtonIcon 
                 variant="neutral" 
                 size="sm" 
-                @click="tutorial.restart('advanced')"
+                @click="tutorial.restart('')"
                 title="Aide sur la configuration avancée"
               >
                 <IconHelp :size="16" />
@@ -267,28 +267,30 @@
               </div>
 
               <div class="w-full lg:w-[350px] flex flex-col gap-4 flex-shrink-0">
-                <GenesisConfigurationManageData
-                  tutorial-id="tutorial-advanced-config"
-                  actions-tutorial-id="tutorial-advanced-io"
-                  :include-sub-tutorial="false"
-                  :configurations="configManager.configurations.value"
-                  :selected-config-id="configManager.selectedConfigId.value"
-                  :filtered-configs="configManager.filteredConfigs.value"
-                  :search-query="configManager.searchQuery.value"
-                  :can-move-up="configManager.canMoveUp.value"
-                  :can-move-down="configManager.canMoveDown.value"
-                  @update:search-query="(val) => configManager.searchQuery.value = val"
-                  @add="advancedLogic.handleAdd"
-                  @delete="advancedLogic.handleDelete"
-                  @rename="advancedLogic.handleRename"
-                  @toggle-visibility="configManager.toggleVisibility"
-                  @move-up="configManager.moveUp"
-                  @move-down="configManager.moveDown"
-                  @select-configuration="advancedLogic.handleSelect"
-                  @import="advancedLogic.handleImport"
-                  @export="advancedLogic.handleExport"
-                  @export-all="advancedLogic.handleExportAll"
-                />
+                <GenesisTutorialItem id="tutorial-advanced-config">
+                  <GenesisConfigurationManageData
+                    tutorial-id="tutorial-advanced-config"
+                    actions-tutorial-id="tutorial-advanced-io"
+                    :include-sub-tutorial="false"
+                    :configurations="configManager.configurations.value"
+                    :selected-config-id="configManager.selectedConfigId.value"
+                    :filtered-configs="configManager.filteredConfigs.value"
+                    :search-query="configManager.searchQuery.value"
+                    :can-move-up="configManager.canMoveUp.value"
+                    :can-move-down="configManager.canMoveDown.value"
+                    @update:search-query="(val) => configManager.searchQuery.value = val"
+                    @add="advancedLogic.handleAdd"
+                    @delete="advancedLogic.handleDelete"
+                    @rename="advancedLogic.handleRename"
+                    @toggle-visibility="configManager.toggleVisibility"
+                    @move-up="configManager.moveUp"
+                    @move-down="configManager.moveDown"
+                    @select-configuration="advancedLogic.handleSelect"
+                    @import="advancedLogic.handleImport"
+                    @export="advancedLogic.handleExport"
+                    @export-all="advancedLogic.handleExportAll"
+                  />
+                </GenesisTutorialItem>
               </div>
             </div>
           </div>
@@ -340,6 +342,7 @@ import { useGeneratorStore } from '@genesis-labs/web-core/features/generator/sto
 import { isNoneOnly } from '../../utils/projectConfigHelpers';
 import projectIllustration from '../../assets/project-summary.png'; // Assure-toi que le chemin est bon
 import GenesisConfigurationManageData from '@genesis-labs/web-core/core/components/layouts/display/configuration/GenesisConfigurationManageData.vue';
+import GenesisTutorialItem from '@genesis-labs/web-core/core/features/tutorial/components/GenesisTutorialItem.vue';
 
 // ============================================================================
 // 1. EMITS & CONSTANTES

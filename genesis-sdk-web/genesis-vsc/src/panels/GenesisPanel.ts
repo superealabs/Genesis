@@ -13,6 +13,10 @@ export class GenesisPanel {
     private static readonly WEBVIEW_DIST_PATH = ['packages', 'webview', 'dist'];
     private static readonly ICON_PATH = ['resources', 'genesis-icon.png'];
 
+    private static shutdownTimer: NodeJS.Timeout | undefined;
+
+    private static readonly SHUTDOWN_DELAY_MS = 5 * 60 * 1000;
+
     private panel: vscode.WebviewPanel;
     private shutdownTimer: NodeJS.Timeout | null = null;
     
@@ -43,8 +47,8 @@ export class GenesisPanel {
     }
 
     static show(context: vscode.ExtensionContext, genesisApi: GenesisApiService): void {
+        GenesisPanel.cancelShutdown();
         if (GenesisPanel.instance) {
-            GenesisPanel.instance.cancelShutdown();
             GenesisPanel.instance.panel.reveal();
             return;
         }
@@ -100,19 +104,18 @@ export class GenesisPanel {
     }
 
     private scheduleShutdown(): void {
-        if (this.shutdownTimer) clearTimeout(this.shutdownTimer);
-        console.log('[Genesis] Arrêt de l\'API programmé dans 10 minutes...');
-        this.shutdownTimer = setTimeout(() => {
-            console.log('[Genesis] Arrêt effectif de l\'API après 10 min d\'inactivité.');
-            this.genesisApi.stop();
-        }, 5 * 60 * 1000);
+        // GenesisPanel.cancelShutdown();
+        // console.log('[Genesis] Arrêt de l\'API programmé dans 5 minutes...');
+        // GenesisPanel.shutdownTimer = setTimeout(() => {
+        //     GenesisPanel.shutdownTimer = undefined;
+        //     this.genesisApi.stop();
+        // }, GenesisPanel.SHUTDOWN_DELAY_MS);
     }
 
-    private cancelShutdown(): void {
-        if (this.shutdownTimer) {
-            clearTimeout(this.shutdownTimer);
-            this.shutdownTimer = null;
-            console.log('[Genesis] Arrêt de l\'API annulé (réouverture de la webview).');
+    private static cancelShutdown(): void {
+        if (GenesisPanel.shutdownTimer) {
+            clearTimeout(GenesisPanel.shutdownTimer);
+            GenesisPanel.shutdownTimer = undefined;
         }
     }
 
@@ -121,7 +124,7 @@ export class GenesisPanel {
             
             // ── 1. Message de Cycle de Vie (Géré UNIQUEMENT par le Panel) ──
             if (message.type === 'ready') {
-                this.cancelShutdown();
+                GenesisPanel.cancelShutdown();
 
                 if (!this.genesisApi.isRunning()) {
                     console.log('[Genesis] Démarrage de l\'API à la demande...');

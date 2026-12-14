@@ -1,203 +1,145 @@
 <template>
-    <ShowcaseLayout title="Buttons">
-        <div class="w-full space-y-8">
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <!-- RECTANGLE -->
-            <!-- ═══════════════════════════════════════════════════════════ -->
+    <ShowcaseLayout title="Genesis Button">
+        <div class="w-full space-y-12">
             
-            <!-- Section 1 : Rectangle - Primary -->
+            <!-- ═══════════════════════════════════════════════════════════ -->
+            <!-- PARTIE 1 : BOUTONS TEXTE SEUL -->
+            <!-- ═══════════════════════════════════════════════════════════ -->
             <section>
-                <h3 class="text-xs font-semibold text-text-muted uppercase mb-3">Rectangle - Primary</h3>
-                <div class="grid grid-cols-8 gap-4">
-                    <div v-for="size in sizes" :key="size" class="aspect-square flex items-center justify-center bg-bg-light rounded p-2">
-                        <GenesisButton variant="primary" :size="size">
-                            <template #leftIcon>
-                                <IconHome />
-                            </template>
-                            Home
-                        </GenesisButton>
-                    </div>
-                </div>
-                <div class="grid grid-cols-8 gap-4 mt-2">
-                    <div v-for="size in sizes" :key="size" class="text-center text-[10px] text-text-muted">
-                        {{ size }}
-                    </div>
-                </div>
-            </section>
+                <h2 class="text-xl font-bold text-text mb-4 flex items-center justify-center text-center gap-2">
+                    Only Text
+                </h2>
+                
+                <div class="w-full overflow-x-auto">
+                    <div class="min-w-[800px] grid grid-cols-7 gap-x-4 gap-y-3 items-start">
+                        <!-- En-têtes des colonnes -->
+                        <div class="text-[10px] font-bold text-text-muted uppercase tracking-wider py-2 sticky left-0 text-center">
+                            Variante / État
+                        </div>
+                        <div v-for="size in sizes" :key="size" class="text-[10px] font-bold text-text-muted uppercase tracking-wider text-center py-2">
+                            {{ size }}
+                        </div>
 
-            <!-- Section 2 : Rectangle - Secondary -->
-            <section>
-                <h3 class="text-xs font-semibold text-text-muted uppercase mb-3">Rectangle - Secondary</h3>
-                <div class="grid grid-cols-8 gap-4">
-                    <div v-for="size in sizes" :key="size" class="aspect-square flex items-center justify-center bg-bg-light rounded p-2">
-                        <GenesisButton variant="secondary" :size="size">
-                            <template #leftIcon>
-                                <IconHome />
-                            </template>
-                            Home
-                        </GenesisButton>
-                    </div>
-                </div>
-            </section>
+                        <!-- Lignes des variantes (Default) -->
+                        <template v-for="variant in variants" :key="variant">
+                            <div class="flex justify-center items-center text-xs font-semibold text-text capitalize py-3 sticky left-0 h-full text-center">
+                                {{ variant }}
+                            </div>
+                            <div v-for="size in sizes" :key="size" class="flex flex-col items-center justify-center rounded border border-bg-neutral-genesis/30 p-3 gap-3 h-full">
+                                <GenesisButton 
+                                    :variant="variant" 
+                                    :size="size" 
+                                    is-perspective
+                                >
+                                    {{ variant }}
+                                </GenesisButton>
+                                
+                                <!-- Métadonnées de taille -->
+                                <div class="text-[10px] text-text-muted font-mono text-center leading-tight space-y-0.5">
+                                    <div>H : {{ sizeInfo[size].height }}</div>
+                                    <div>W : {{ sizeInfo[size].width }}</div>
+                                    <div>Txt : {{ sizeInfo[size].textSize }}</div>
+                                </div>
+                            </div>
+                        </template>
 
-            <!-- Section 3 : Rectangle - Text Only -->
-            <section>
-                <h3 class="text-xs font-semibold text-text-muted uppercase mb-3">Rectangle - Text Only</h3>
-                <div class="grid grid-cols-8 gap-4">
-                    <div v-for="size in sizes" :key="size" class="aspect-square flex items-center justify-center bg-bg-light rounded p-2">
-                        <GenesisButton variant="secondary" :size="size">
-                            Home
-                        </GenesisButton>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Section 4 : Rectangle + RightIcon (CaretRight) -->
-            <section>
-                <h3 class="text-xs font-semibold text-text-muted uppercase mb-3">Rectangle + RightIcon (CaretRight)</h3>
-                <div class="grid grid-cols-8 gap-4">
-                    <div v-for="size in sizes" :key="size" class="aspect-square flex items-center justify-center bg-bg-light rounded p-2">
-                        <GenesisButton variant="secondary" :size="size">
-                            <template #leftIcon>
-                                <IconHome />
-                            </template>
-                            Home
-                            <template #rightIcon>
-                                <IconCaretRight />
-                            </template>
-                        </GenesisButton>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Section 5 : Rectangle + RightIcon (ChevronDown) -->
-            <section>
-                <h3 class="text-xs font-semibold text-text-muted uppercase mb-3">Rectangle + RightIcon (ChevronDown)</h3>
-                <div class="grid grid-cols-8 gap-4">
-                    <div v-for="size in sizes" :key="size" class="aspect-square flex items-center justify-center bg-bg-light rounded p-2">
-                        <GenesisButton variant="secondary" :size="size">
-                            <template #leftIcon>
-                                <IconHome />
-                            </template>
-                            Home
-                            <template #rightIcon>
-                                <IconChevronDown />
-                            </template>
-                        </GenesisButton>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Section 6 : Ghost (visibleBackground=false) -->
-            <section>
-                <h3 class="text-xs font-semibold text-text-muted uppercase mb-3">Ghost (visibleBackground=false)</h3>
-                <div class="grid grid-cols-8 gap-4">
-                    <div v-for="size in sizes" :key="size" class="aspect-square flex items-center justify-center bg-bg-light rounded p-2">
-                        <GenesisButton variant="secondary" :size="size" :visibleBackground="false">
-                            <template #leftIcon>
-                                <IconHome />
-                            </template>
-                            Home
-                        </GenesisButton>
+                        <!-- Ligne Disabled -->
+                        <div class="flex justify-center items-center text-xs font-semibold text-text-muted py-3 sticky left-0 h-full text-center">
+                            Disabled
+                        </div>
+                        <div v-for="size in sizes" :key="size" class="flex flex-col items-center justify-center rounded border border-bg-neutral-genesis/30 p-3 gap-3 h-full">
+                            <GenesisButton 
+                                variant="primary" 
+                                :size="size" 
+                                is-perspective 
+                                disabled
+                            >
+                                Disabled
+                            </GenesisButton>
+                            
+                            <!-- Métadonnées de taille -->
+                            <div class="text-[10px] text-text-muted font-mono text-center leading-tight space-y-0.5">
+                                <div>H : {{ sizeInfo[size].height }}</div>
+                                <div>W : {{ sizeInfo[size].width }}</div>
+                                <div>Txt : {{ sizeInfo[size].textSize }}</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
 
             <!-- ═══════════════════════════════════════════════════════════ -->
-            <!-- SQUARE (GenesisButtonIcon) -->
+            <!-- PARTIE 2 : BOUTONS AVEC ICÔNE À GAUCHE -->
             <!-- ═══════════════════════════════════════════════════════════ -->
-
-            <!-- Section 7 : Square - Primary -->
             <section>
-                <h3 class="text-xs font-semibold text-text-muted uppercase mb-3">Square - Primary</h3>
-                <div class="grid grid-cols-8 gap-4">
-                    <div v-for="size in sizes" :key="size" class="aspect-square flex items-center justify-center bg-bg-light rounded p-2">
-                        <GenesisButtonIcon variant="primary" :size="size">
-                            <IconHome />
-                        </GenesisButtonIcon>
+                <h2 class="text-xl font-bold text-text mb-4 flex items-center justify-center text-center gap-2">
+                    Text with icon
+                </h2>
+                
+                <div class="w-full overflow-x-auto">
+                    <div class="min-w-[800px] grid grid-cols-7 gap-x-4 gap-y-3 items-start">
+                        <!-- En-têtes des colonnes -->
+                        <div class="text-[10px] font-bold text-text-muted uppercase tracking-wider py-2 sticky left-0 text-center">
+                            Variante / État
+                        </div>
+                        <div v-for="size in sizes" :key="size" class="text-[10px] font-bold text-text-muted uppercase tracking-wider text-center py-2">
+                            {{ size }}
+                        </div>
+
+                        <!-- Lignes des variantes (Default) -->
+                        <template v-for="variant in variants" :key="variant">
+                            <div class="flex justify-center items-center text-xs font-semibold text-text capitalize py-3 sticky left-0 h-full text-center">
+                                {{ variant }}
+                            </div>
+                            <div v-for="size in sizes" :key="size" class="flex flex-col items-center justify-center rounded border border-bg-neutral-genesis/30 p-3 gap-3 h-full">
+                                <GenesisButton 
+                                    :variant="variant" 
+                                    :size="size" 
+                                    is-perspective
+                                >
+                                    <template #leftIcon>
+                                        <IconHome />
+                                    </template>
+                                    {{ variant }}
+                                </GenesisButton>
+                                
+                                <!-- Métadonnées de taille -->
+                                <div class="text-[10px] text-text-muted font-mono text-center leading-tight space-y-0.5">
+                                    <div>H : {{ sizeInfo[size].height }}</div>
+                                    <div>W : {{ sizeInfo[size].width }}</div>
+                                    <div>Txt : {{ sizeInfo[size].textSize }}</div>
+                                </div>
+                            </div>
+                        </template>
+
+                        <!-- Ligne Disabled -->
+                        <div class="flex justify-center items-center text-xs font-semibold text-text-muted py-3 sticky left-0 h-full text-center">
+                            Disabled
+                        </div>
+                        <div v-for="size in sizes" :key="size" class="flex flex-col items-center justify-center rounded border border-bg-neutral-genesis/30 p-3 gap-3 h-full">
+                            <GenesisButton 
+                                variant="primary" 
+                                :size="size" 
+                                is-perspective 
+                                disabled
+                            >
+                                <template #leftIcon>
+                                    <IconHome />
+                                </template>
+                                Disabled
+                            </GenesisButton>
+                            
+                            <!-- Métadonnées de taille -->
+                            <div class="text-[10px] text-text-muted font-mono text-center leading-tight space-y-0.5">
+                                <div>H : {{ sizeInfo[size].height }}</div>
+                                <div>W : {{ sizeInfo[size].width }}</div>
+                                <div>Txt : {{ sizeInfo[size].textSize }}</div>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
 
-            <!-- Section 8 : Square - Secondary -->
-            <section>
-                <h3 class="text-xs font-semibold text-text-muted uppercase mb-3">Square - Secondary</h3>
-                <div class="grid grid-cols-8 gap-4">
-                    <div v-for="size in sizes" :key="size" class="aspect-square flex items-center justify-center bg-bg-light rounded p-2">
-                        <GenesisButtonIcon variant="secondary" :size="size">
-                            <IconHome />
-                        </GenesisButtonIcon>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Section 9 : Square - Ghost -->
-            <section>
-                <h3 class="text-xs font-semibold text-text-muted uppercase mb-3">Square - Ghost</h3>
-                <div class="grid grid-cols-8 gap-4">
-                    <div v-for="size in sizes" :key="size" class="aspect-square flex items-center justify-center bg-bg-light rounded p-2">
-                        <GenesisButtonIcon variant="secondary" :size="size" :visibleBackground="false">
-                            <IconHome />
-                        </GenesisButtonIcon>
-                    </div>
-                </div>
-            </section>
-
-            <!-- ═══════════════════════════════════════════════════════════ -->
-            <!-- ÉTATS SPÉCIAUX -->
-            <!-- ═══════════════════════════════════════════════════════════ -->
-
-            <!-- Section 13 : Disabled -->
-            <section>
-                <h3 class="text-xs font-semibold text-text-muted uppercase mb-3">Disabled</h3>
-                <div class="grid grid-cols-8 gap-4">
-                    <div v-for="size in sizes" :key="size" class="aspect-square flex items-center justify-center bg-bg-light rounded p-2">
-                        <GenesisButton variant="primary" :size="size" disabled>
-                            <template #leftIcon>
-                                <IconHome />
-                            </template>
-                            Home
-                        </GenesisButton>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Section 14 : FillWidth -->
-            <section>
-                <h3 class="text-xs font-semibold text-text-muted uppercase mb-3">FillWidth</h3>
-                <div class="space-y-4">
-                    <div class="bg-bg-light rounded p-4">
-                        <GenesisButton variant="primary" :fillWidth="true">
-                            <template #leftIcon>
-                                <IconHome />
-                            </template>
-                            Home (fillWidth)
-                        </GenesisButton>
-                    </div>
-                    <div class="bg-bg-light rounded p-4">
-                        <GenesisButton variant="secondary" :fillWidth="true">
-                            <template #leftIcon>
-                                <IconHome />
-                            </template>
-                            Home
-                            <template #rightIcon>
-                                <IconCaretRight />
-                            </template>
-                        </GenesisButton>
-                    </div>
-                    <div class="bg-bg-light rounded p-4">
-                        <GenesisButton variant="secondary" :fillWidth="true" :visibleBackground="false">
-                            <template #leftIcon>
-                                <IconHome />
-                            </template>
-                            Home (ghost + fillWidth)
-                            <template #rightIcon>
-                                <IconChevronDown />
-                            </template>
-                        </GenesisButton>
-                    </div>
-                </div>
-            </section>
         </div>
     </ShowcaseLayout>
 </template>
@@ -205,10 +147,19 @@
 <script setup lang="ts">
 import ShowcaseLayout from '@genesis-labs/web-core/features/designSystem/components/layouts/ShowcaseLayout.vue';
 import GenesisButton from '@genesis-labs/web-core/core/components/ui/actions/GenesisButton.vue';
-import GenesisButtonIcon from '@genesis-labs/web-core/core/components/ui/actions/GenesisButtonIcon.vue';
 import IconHome from '@genesis-labs/web-core/core/components/ui/icons/IconHome.vue';
-import IconCaretRight from '@genesis-labs/web-core/core/components/ui/icons/IconCaretRight.vue';
-import IconChevronDown from '@genesis-labs/web-core/core/components/ui/icons/IconChevronDown.vue';
+import type { UI_Size_Unit, ButtonVariant } from '@genesis-labs/web-core/core/config/ui.config';
 
-const sizes = ['xs', 'sm', 'md', 'lg', 'xl', '2xl'] as const;
+const sizes: UI_Size_Unit[] = ['xs', 'sm', 'md', 'lg', 'xl', '2xl'];
+const variants: ButtonVariant[] = ['primary', 'accent', 'secondary', 'tertiary', 'neutral'];
+
+// Mapping des valeurs en pixels basé sur CONTROL_SIZES de ui.config.ts
+const sizeInfo: Record<UI_Size_Unit, { height: string; width: string; textSize: string }> = {
+    xs: { height: '24px', width: 'Auto', textSize: '8px' },
+    sm: { height: '28px', width: 'Auto', textSize: '8px' },
+    md: { height: '32px', width: 'Auto', textSize: '12px' },
+    lg: { height: '40px', width: 'Auto', textSize: '12px' },
+    xl: { height: '48px', width: 'Auto', textSize: '14px' },
+    '2xl': { height: '56px', width: 'Auto', textSize: '16px' },
+};
 </script>

@@ -26,10 +26,10 @@ const router = useRouter();
 
 const showcases = [
     { name: 'design-system-buttons', label: 'Buttons' },
+    { name: 'design-system-dropdowns', label: 'Dropdowns' },
+    { name: 'design-system-inputs', label: 'Inputs' },
     { name: 'design-system-popups',  label: 'Popups'  },
     { name: 'design-system-loaders', label: 'Loaders' },
-    { name: 'design-system-colors',  label: 'Colors'  },
     { name: 'design-system-errors', label: 'Errors' },
-    { name: 'design-system-progressBar', label: 'progressBar' }
 ];
 </script>

@@ -60,7 +60,7 @@ export class GenesisApiService {
         const elapsed = () => `${((Date.now() - startedAt) / 1000).toFixed(1)}s`;
         let logPath = '';
 
-        // ✅ Reset défensif : évite toute instance fantôme d'un run précédent.
+        // Reset défensif : évite toute instance fantôme d'un run précédent.
         resetAxiosInstance();
         this.ready = false;
         this.startupError = null;
@@ -77,7 +77,7 @@ export class GenesisApiService {
             logPath = path.join(logDir, 'genesis-api.log');
             const logFd = fs.openSync(logPath, 'a');
 
-            // nécessiste une bonne compréhension de ma part 
+            // excécution de la commande de démarrage du jar
             this.process = spawn(java, [
                 '-jar', jarPath,
                 `--server.port=${this.port}`,
@@ -178,6 +178,7 @@ export class GenesisApiService {
      * - Reset l'instance axios.
      */
     async stop(): Promise<void> {
+        logger.log(LOG_CHANNEL, `stop() appelé depuis :\n${new Error().stack}`);
         const proc = this.process;
         if (!proc) {
             // Rien à arrêter, mais on s'assure que l'état est propre.
