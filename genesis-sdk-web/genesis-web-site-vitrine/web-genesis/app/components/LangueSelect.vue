@@ -1,7 +1,5 @@
 <script setup lang="ts">
-// Sélecteur de langue : drapeau et nom viennent de t_langue (code, nom, drapeau), rien n'est écrit en dur.
-// Un champ de recherche filtre la liste pendant la frappe (autocomplétion) : code ou nom, sans tenir compte des accents.
-// Clavier : flèches haut / bas, Entrée pour choisir, Échap pour fermer.
+
 import { useLangue, useTextes } from '~/services/ui/Langue'
 import type { Langue } from '~/services/Langue'
 
@@ -39,6 +37,7 @@ function ouvrir() {
 function fermer() { ouvert.value = false }
 function basculer() { if (ouvert.value) fermer(); else ouvrir() }
 function choisir(code: string) {
+  if (!code) return
   langue.value = code
   fermer()
 }
@@ -84,7 +83,10 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', clicDehors))
           :placeholder="t('rechercherLangue')" :aria-label="t('rechercherLangue')"
           class="mb-1.5 h-8 w-full rounded-lg border border-g-line bg-transparent px-2.5 font-g-body text-[13px] text-g-text outline-none placeholder:text-g-text-muted focus:border-g-primary"
         >
-        <ul id="liste-langues" role="listbox" :aria-label="t('langueContenu')" class="m-0 max-h-60 list-none overflow-y-auto p-0">
+        <ul
+          id="liste-langues" role="listbox" :aria-label="t('langueContenu')"
+          class="max-h-60 overflow-y-auto" style="list-style: none; margin: 0; padding: 0"
+        >
           <li v-for="(l, i) in resultats" :id="`langue-${l.code}`" :key="l.code">
             <button
               type="button" role="option" :aria-selected="l.code === langue" tabindex="-1"
@@ -94,7 +96,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', clicDehors))
               @click="choisir(l.code)" @mouseenter="surligne = i"
             >
               <LangueDrapeau :langue="l" />
-              <span class="flex-1">{{ nomDe(l) }}</span>
               <span class="text-[11px] opacity-60">{{ l.code }}</span>
             </button>
           </li>

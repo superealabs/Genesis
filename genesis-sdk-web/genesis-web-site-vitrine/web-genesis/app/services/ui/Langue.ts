@@ -4,6 +4,7 @@ import { texteFixe, nomPage, nomNavbar, type CleTexte } from '~/utils/traduction
 import type { Content } from '~/services/Content'
 import type { Navbar } from '~/services/Navbar'
 
+
 /** Cookie qui garde la langue choisie (un an) */
 export function cookieLangue() {
   return useCookie<string | undefined>('genesis-langue', { maxAge: 60 * 60 * 24 * 365, sameSite: 'lax', path: '/' })
@@ -15,7 +16,9 @@ export function etatLangue(initiale?: string) {
 
 /** Adresse d'une page dans une langue : avecLangue('/docs/guide', 'EN') → /en/docs/guide */
 export function avecLangue(chemin: string, langue: string) {
-  return `/${langue.toLowerCase()}${chemin === '/' ? '' : chemin}`
+  console.log('avecLangue', chemin, langue)
+  const code = (langue).toLowerCase()
+  return `/${code}${chemin === '/' ? '' : chemin}`
 }
 
 export function useLangue() {

@@ -15,7 +15,6 @@ const { s, picker, allowFolders, security, choisirDossier, opt } = usePgStepProj
         <span class="mb-1 block text-sm font-medium text-text-muted">Récupérer le projet</span>
         <div class="flex w-fit rounded-md bg-bg-light p-1">
           <button type="button" class="rounded px-3 py-1 text-xs font-medium" :class="s.output === 'zip' ? 'bg-primary text-primary-text' : 'text-text-muted'" @click="s.output = 'zip'">Télécharger un .zip</button>
-          <button type="button" class="rounded px-3 py-1 text-xs font-medium" :class="s.output === 'folder' ? 'bg-primary text-primary-text' : 'text-text-muted'" @click="s.output = 'folder'">Écrire dans un dossier</button>
         </div>
       </div>
       <GenesisInput v-if="s.output === 'folder'" v-model="s.project.projectLocation" type="path" label="Dossier de destination" placeholder="Cliquez sur l'icône dossier pour choisir" is-mandatory fill-width class="md:col-span-2"
