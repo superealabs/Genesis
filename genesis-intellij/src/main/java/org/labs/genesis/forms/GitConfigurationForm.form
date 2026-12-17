@@ -6,7 +6,7 @@
   <grid id="27dc6"
         binding="mainPanel"
         layout-manager="GridLayoutManager"
-        row-count="20"
+        row-count="12"
         column-count="4"
         same-size-horizontally="false"
         same-size-vertically="false"
@@ -518,29 +518,26 @@
         <properties>
           <text value="Private repository"/>
           <selected value="false"/>
-          visible value="false"/>
+          <visible value="false"/>
         </properties>
       </component>
 
       <!-- ===================================================== -->
       <!-- SPACER -->
       <!-- ===================================================== -->
-
       <vspacer id="spacer">
-
-        <constraints>
-          <grid row="10"
-                column="0"
-                row-span="2"
-                col-span="4"
-                vsize-policy="6"
-                hsize-policy="1"
-                anchor="0"
-                fill="2"
-                indent="0"
-                use-parent-layout="false"/>
-        </constraints>
-
+          <constraints>
+              <grid row="11"
+                    column="0"
+                    row-span="1"
+                    col-span="4"
+                    vsize-policy="6"
+                    hsize-policy="1"
+                    anchor="0"
+                    fill="2"
+                    indent="0"
+                    use-parent-layout="false"/>
+          </constraints>
       </vspacer>
 
     </children>

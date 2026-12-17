@@ -191,12 +191,18 @@ public class FrameworkMetadataProvider {
                 .map(fk -> fk.get("type").toString())
                 .distinct()
                 .toList();
+        List<String> fkTypesNonParent = fkList.stream()
+                .filter(fk -> !Boolean.TRUE.equals(fk.get("isParentForeignKey")))
+                .map(fk -> fk.get("type").toString())
+                .distinct()
+                .toList();
 
         addGeneralMetadata(metadata, tableMetadata, framework, frameworkConfiguration, destinationFolder, projectName, groupLink);
         metadata.put("fields", getFieldsList(tableMetadata));
         metadata.put("fieldsPK", getFieldsPKList(tableMetadata));
         metadata.put("fieldsFK", fkList);
         metadata.put("fkTypes", fkTypes);
+        metadata.put("fkTypesNonParent", fkTypesNonParent);
         metadata.putAll(MereFilleMetadataProvider.getRelationsHashMap(tableMetadata));
 
         return metadata;
@@ -222,12 +228,18 @@ public class FrameworkMetadataProvider {
                 .map(fk -> fk.get("type").toString())
                 .distinct()
                 .toList();
+        List<String> fkTypesNonParent = fkList.stream()
+                .filter(fk -> !Boolean.TRUE.equals(fk.get("isParentForeignKey")))
+                .map(fk -> fk.get("type").toString())
+                .distinct()
+                .toList();
 
         addGeneralMetadata(metadata, tableMetadata, framework, frameworkConfiguration, destinationFolder, projectName, groupLink);
         metadata.put("fields", getFieldsList(tableMetadata, language));
         metadata.put("fieldsPK", getFieldsPKList(tableMetadata, language));
         metadata.put("fieldsFK", fkList);
         metadata.put("fkTypes", fkTypes);
+        metadata.put("fkTypesNonParent", fkTypesNonParent);
         metadata.putAll(MereFilleMetadataProvider.getRelationsHashMap(tableMetadata));
 
         return metadata;
@@ -318,16 +330,9 @@ public class FrameworkMetadataProvider {
             if (field.isForeign()) {
                 Map<String, Object> fieldMap = getFieldHashMap(field);
 
-                String fieldType = field.getType();
-
-                boolean exists = fieldsFK.stream()
-                        .anyMatch(existing -> fieldType.equals(existing.get("type")));
-
-                if (!exists) {
-                    // Ajouter les données des options FK pour le template
-                    addForeignKeyOptions(fieldMap, field);
-                    fieldsFK.add(fieldMap);
-                }
+                // Ajouter les données des options FK pour le template
+                addForeignKeyOptions(fieldMap, field);
+                fieldsFK.add(fieldMap);
             }
         }
         return fieldsFK;

@@ -51,6 +51,11 @@ public class FrameworkFrontendMetadataProvider {
         HashMap<String, Object> metadata = new HashMap<>();
 
         List<Map<String,Object>> fkList=getFieldsFKList(tableMetadata, formConfiguration);
+        List<String> fkTypesNonParent = fkList.stream()
+                .filter(fk -> !Boolean.TRUE.equals(fk.get("isParentForeignKey")))
+                .map(fk -> fk.get("type").toString())
+                .distinct()
+                .toList();
         List<Map<String, Object>> fields = getFieldsList(tableMetadata, formConfiguration);
         List<String> fkTypes = fkList.stream()
                 .map(fk -> fk.get("type").toString())
@@ -90,6 +95,7 @@ public class FrameworkFrontendMetadataProvider {
         metadata.put("isView",tableMetadata.getIsView());
         metadata.put("className",tableMetadata.getClassName());
         metadata.put("classNameLink",tableMetadata.getClassName()+"s");
+        metadata.put("fkTypesNonParent", fkTypesNonParent);
 
         metadata.putAll(getHashMapComponentSavePath(destinationFolder, projectName, tableMetadata));
         metadata.putAll(MereFilleMetadataProvider.getRelationsHashMap(tableMetadata));
