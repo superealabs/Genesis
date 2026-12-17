@@ -30,7 +30,7 @@
                 ref="nameInput"
                 v-model="editName"
                 type="text"
-                class="w-full bg-bg border border-accent rounded px-2 py-1 text-sm text-text focus:outline-none focus:ring-1 focus:ring-accent"
+                class="w-full bg-bg border border-bg-light rounded px-2 py-1 text-sm text-text focus:outline-none focus:ring-1 focus:ring-primary-text"
                 @keyup.enter="saveName"
                 @blur="saveName"
                 @click.stop

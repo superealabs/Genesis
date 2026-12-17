@@ -1,5 +1,5 @@
 // genesis-sdk-web/genesis-web-core/src/features/frontend/composables/useWizardFrontend.ts
-import { computed } from 'vue';
+import { ref, computed } from 'vue'; // ✅ Ajout de ref
 
 // Types
 import type { FrontendFramework } from '@genesis-labs/shared-types';
@@ -8,29 +8,17 @@ import type { SelectionOption } from '@genesis-labs/web-core/core/components/lay
 // Composables
 import { useFrontend } from './useFrontend';
 
-/**
- * Composable adaptateur pour intégrer la logique des frameworks frontend dans le Wizard.
- * 
- * Il fait le pont entre useFrontend (logique métier et état) et l'interface utilisateur 
- * du Stepper, en formatant les données et les événements spécifiquement pour ce contexte.
- */
 export function useWizardFrontend(onSelect: (framework: FrontendFramework, event?: MouseEvent) => void) {
-  // ==========================================================================
-  // 1. COMPOSABLE DE BASE
-  // ==========================================================================
   const fe = useFrontend();
 
-  // ==========================================================================
-  // 2. COMPUTEDS LOCAUX (Adaptation pour l'UI du Wizard)
-  // ==========================================================================
-  
-  /**
-   * Transforme les slots de comparaison actifs en une liste d'options 
-   * exploitables par le popup de remplacement du Wizard.
-   */
+  // ═══ 2. ÉTAT UI LOCAL (Spécifique au Wizard) ═══
+  const isFilterOpen = ref(false);
+  const detailFramework = ref<FrontendFramework | null>(null);
+  const frontendGroupBy = ref<keyof FrontendFramework | null>(null); // ✅ AJOUT
+
+  // ═══ 3. COMPUTEDS LOCAUX ═══
   const replaceOptions = computed<SelectionOption[]>(() => {
     if (!fe.compare?.slots?.value) return [];
-    
     return Object.entries(fe.compare.slots.value)
       .filter(([, fw]) => fw !== null)
       .map(([slot, fw]) => ({
@@ -40,14 +28,7 @@ export function useWizardFrontend(onSelect: (framework: FrontendFramework, event
       }));
   });
 
-  // ==========================================================================
-  // 3. ACTIONS WRAPPERS (Adaptation pour le Stepper)
-  // ==========================================================================
-
-  /**
-   * Wrapper autour de la sélection pour intercepter le résultat, 
-   * gérer les erreurs potentielles et déclencher le callback du parent.
-   */
+  // ═══ 4. ACTIONS WRAPPERS & LOCALES ═══
   async function handleSelectWrapper(framework: FrontendFramework, event?: MouseEvent) {
     try {
       await fe.handleSelect(framework, event);
@@ -57,10 +38,6 @@ export function useWizardFrontend(onSelect: (framework: FrontendFramework, event
     }
   }
 
-  /**
-   * Gère le remplacement d'un framework dans un slot de comparaison, 
-   * puis annule l'état d'attente du popup.
-   */
   function handleReplaceSelection(slotId: string | number) {
     if (fe.pendingFramework.value) {
       fe.handleReplace(slotId, fe.pendingFramework.value);
@@ -68,15 +45,25 @@ export function useWizardFrontend(onSelect: (framework: FrontendFramework, event
     fe.cancelReplace();
   }
 
-  // ==========================================================================
-  // 4. RETOUR (Ordonné par domaine)
-  // ==========================================================================
+  // Actions UI locales
+  function openFilter() { isFilterOpen.value = true; }
+  function closeFilter() { isFilterOpen.value = false; }
+  function closeDetail() { detailFramework.value = null; }
+  function handleInfo(fw: FrontendFramework) { detailFramework.value = fw; }
+  function updateFrontendGroupBy(value: keyof FrontendFramework | null) { // ✅ AJOUT
+    frontendGroupBy.value = value;
+  }
+
+  // ═══ 5. RETOUR (Ordonné) ═══
   return {
     // Données
-    frontends: fe.availableFrontendFrameworks,
+    frontends: fe.filteredFrontendFrameworks, // ✅ IMPORTANT : L'UI utilise la liste filtrée
+    allFrontends: fe.availableFrontendFrameworks, // ✅ Pour le popup de filtre / comparateur
+
+    searchQuery: fe.searchQuery,
     selectedId: fe.selectedId,
     frontendFrameworkSlots: fe.frontendFrameworkSlots,
-    searchQuery: fe.searchQuery,
+    filters: fe.filters,
     
     // État UI
     displayMode: fe.displayMode,
@@ -88,7 +75,12 @@ export function useWizardFrontend(onSelect: (framework: FrontendFramework, event
     isLoading: fe.isLoading,
     replaceOptions,
     
-    // ✅ Comparaison (Ajouté pour le Stepper)
+    // État UI local Wizard
+    isFilterOpen,
+    detailFramework,
+    frontendGroupBy, // ✅ AJOUT
+    
+    // Comparaison
     compare: fe.compare,
     comparator: fe.comparator,
     
@@ -98,7 +90,12 @@ export function useWizardFrontend(onSelect: (framework: FrontendFramework, event
     cancelReplace: fe.cancelReplace,
     handleModeChange: fe.handleModeChange,
     setSearch: fe.setSearch,
+    setFilters: fe.setFilters,
     setDisplayMode: fe.setDisplayMode,
-    handleInfo: fe.handleInfo
+    openFilter,
+    closeFilter,
+    closeDetail,
+    handleInfo,
+    updateFrontendGroupBy, // ✅ AJOUT
   };
 }

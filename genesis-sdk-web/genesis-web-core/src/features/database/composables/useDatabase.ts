@@ -4,6 +4,7 @@ import { storeToRefs } from 'pinia';
 
 // Types
 import type { DatabaseConfig, DatabaseEngineDto } from '@genesis-labs/shared-types';
+import type { DatabaseFilterState } from '../store/useDatabase.store'; //  AJOUT
 
 // Services & Stores
 import { DATABASE_SERVICE_KEY, type IDatabaseService } from '../types/database.service.interface';
@@ -18,9 +19,6 @@ import DatabaseDetails from '../components/DatabaseDetails.vue';
 
 /**
  * Composable métier pour la gestion des bases de données.
- * 
- * Il orchestre le chargement des moteurs de base de données, la gestion de l'état 
- * via le store, et la logique de sélection/comparaison multiple via un composable générique.
  */
 export function useDatabase() {
   // ==========================================================================
@@ -39,6 +37,9 @@ export function useDatabase() {
   // ==========================================================================
   const {
     availableEngines, 
+    filteredEngines,     //  AJOUT : La liste filtrée pour l'UI
+    searchQuery,         //  AJOUT
+    filters,             //  AJOUT
     isLoading,
     connectionTestResult,
     hasEngines,
@@ -69,10 +70,12 @@ export function useDatabase() {
     return map;
   });
 
-  // ✅ AJOUT : Initialisation du comparateur pour la vue de comparaison
+  //  IMPORTANT : Le comparateur utilise 'availableEngines' (TOUTE la liste)
+  // et non 'filteredEngines', pour que l'utilisateur puisse chercher n'importe 
+  // quel moteur dans le sélecteur du comparateur, même s'il est filtré dans la vue principale.
   const comparator = useComparator<DatabaseEngineDto>({
     compare,
-    items: availableEngines,
+    items: availableEngines, 
     getId: (db) => db.id,
     getLabel: (db) => db.name,
     component: DatabaseDetails,
@@ -83,10 +86,6 @@ export function useDatabase() {
   // 4. ACTIONS MÉTIER
   // ==========================================================================
 
-  /**
-   * Récupère la liste des moteurs de base de données disponibles depuis le service
-   * et met à jour le store. Gère l'état de chargement et les erreurs.
-   */
   async function fetchAvailableEngines() {
     store.setLoading(true);
     try {
@@ -99,10 +98,6 @@ export function useDatabase() {
     }
   }
 
-  /**
-   * Teste la connexion à une base de données avec la configuration fournie.
-   * Retourne le résultat du test et met à jour l'état dans le store.
-   */
   async function testConnection(config: DatabaseConfig) {
     store.setLoading(true);
     try {
@@ -122,10 +117,15 @@ export function useDatabase() {
     }
   }
 
-  /**
-   * Wrapper autour de la logique de sélection du composable de comparaison.
-   * Permet de gérer les cas où un remplacement de slot est nécessaire.
-   */
+  //  AJOUT : Actions de filtrage (Proxies vers le store)
+  function setSearch(query: string) { 
+    store.setSearch(query); 
+  }
+  
+  function setFilters(newFilters: DatabaseFilterState) { 
+    store.setFilters(newFilters); 
+  }
+
   function handleSelect(engine: DatabaseEngineDto, event?: MouseEvent) {
     const result = compare.handleSelect(engine, event); 
     return { action: result.action, event, engine };
@@ -140,18 +140,18 @@ export function useDatabase() {
   }
 
   // ==========================================================================
-  // 5. RETOUR FINAL (Ordonné par domaine)
+  // 5. RETOUR FINAL (Ordonné par domaine, aligné avec useFrameworks)
   // ==========================================================================
   return {
     // Données
-    engines: availableEngines,
+    engines: filteredEngines,    //  L'UI utilise la liste filtrée
+    allEngines: availableEngines, //  Le comparateur utilise la liste complète
     
-    // État UI
+    // État UI & Recherche
     displayMode,
     isLoading,
-    selectedId: currentSelectedId,
-    databaseSlots: databaseSlotsMap,
-    compareMode,
+    searchQuery,                 //  AJOUT
+    filters,                     //  AJOUT
     
     // État de connexion
     connectionTestResult,
@@ -159,8 +159,11 @@ export function useDatabase() {
     isConnectionSuccessful,
     
     // Comparaison & Popup
+    selectedId: currentSelectedId,
+    databaseSlots: databaseSlotsMap,
+    compareMode,
     compare,
-    comparator, // ✅ AJOUT : Exposition du comparateur
+    comparator,
     showReplacePopup: compare.showReplacePopup,
     pendingEngine: compare.pendingItem,
     mouseX: compare.mouseX,
@@ -169,10 +172,12 @@ export function useDatabase() {
     // Actions
     fetchAvailableEngines,
     testConnection,
+    setSearch,                   //  AJOUT
+    setFilters,                  //  AJOUT
+    setDisplayMode: store.setDisplayMode,
+    handleModeChange,
     handleSelect,
     handleReplace,
-    handleModeChange,
-    setDisplayMode: store.setDisplayMode,
     reset: store.reset,
     cancelReplace: compare.cancelReplace,
     triggerReplace: compare.triggerReplace

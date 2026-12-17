@@ -199,7 +199,7 @@ const emit = defineEmits<{
   'update:displayMode': [mode: DisplayMode];
   'update:mode': [mode: 'selection' | 'compare'];
   'update:filters': [filters: any];
-  'update:groupBy': [value: string | null]; 
+  'update:groupBy': [value: keyof Framework | null];
 }>();
 
 // ============================================================================
@@ -233,6 +233,6 @@ const dynamicGroupLabels = computed<Record<string | number, string>>(() => {
 });
 
 function handleUpdateGroupBy(value: keyof Framework | null) {
-  emit('update:groupBy', value as string | null);
+  emit('update:groupBy', value);
 }
 </script>

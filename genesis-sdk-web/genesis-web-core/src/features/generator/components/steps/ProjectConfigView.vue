@@ -208,7 +208,7 @@
               <GenesisButtonIcon 
                 variant="neutral" 
                 size="sm" 
-                @click="tutorial.restart('')"
+                @click="tutorial.restart('advanced')"
                 title="Aide sur la configuration avancée"
               >
                 <IconHelp :size="16" />

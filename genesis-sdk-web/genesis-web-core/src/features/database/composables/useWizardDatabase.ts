@@ -1,5 +1,5 @@
 // genesis-sdk-web/genesis-web-core/src/features/database/composables/useWizardDatabase.ts
-import { computed, watch } from 'vue';
+import { ref, computed, watch } from 'vue'; // ✅ Ajout de ref
 
 // Types
 import type { DatabaseEngineDto } from '@genesis-labs/shared-types';
@@ -7,32 +7,19 @@ import type { SelectionOption } from '@genesis-labs/web-core/core/components/lay
 
 // Composables
 import { useDatabase } from './useDatabase';
-import { useGeneratorStore } from '../../generator/manifest';
+import { useGeneratorStore } from '../../generator/store/useGenerator.store';
 
-/**
- * Composable adaptateur pour intégrer la logique des bases de données dans le Wizard.
- * 
- * Il fait le pont entre useDatabase (logique métier et état) et l'interface utilisateur 
- * du Stepper, en formatant les données et les événements spécifiquement pour ce contexte.
- */
 export function useWizardDatabase(onSelect: (engine: DatabaseEngineDto, event?: MouseEvent) => void) {
-  // ==========================================================================
-  // 1. COMPOSABLE DE BASE
-  // ==========================================================================
   const db = useDatabase();
   const generatorStore = useGeneratorStore();
 
-  // ==========================================================================
-  // 2. COMPUTEDS LOCAUX (Adaptation pour l'UI du Wizard)
-  // ==========================================================================
-  
-  /**
-   * Transforme les slots de comparaison actifs en une liste d'options 
-   * exploitables par le popup de remplacement du Wizard.
-   */
+  // ═══ 2. ÉTAT UI LOCAL (Spécifique au Wizard) ═══
+  const isFilterOpen = ref(false);
+  const detailEngine = ref<DatabaseEngineDto | null>(null);
+
+  // ═══ 3. COMPUTEDS LOCAUX ═══
   const replaceOptions = computed<SelectionOption[]>(() => {
     if (!db.compare?.slots?.value) return [];
-    
     return Object.entries(db.compare.slots.value)
       .filter(([, engine]) => engine !== null)
       .map(([slot, engine]) => ({
@@ -42,14 +29,7 @@ export function useWizardDatabase(onSelect: (engine: DatabaseEngineDto, event?: 
       }));
   });
 
-  // ==========================================================================
-  // 3. ACTIONS WRAPPERS (Adaptation pour le Stepper)
-  // ==========================================================================
-
-  /**
-   * Wrapper autour de la sélection pour intercepter le résultat, 
-   * gérer les erreurs potentielles et déclencher le callback du parent.
-   */
+  // ═══ 4. ACTIONS WRAPPERS (Adaptation pour le Stepper) ═══
   async function handleSelectWrapper(engine: DatabaseEngineDto, event?: MouseEvent) {
     try {
       await db.handleSelect(engine, event);
@@ -59,10 +39,6 @@ export function useWizardDatabase(onSelect: (engine: DatabaseEngineDto, event?: 
     }
   }
 
-  /**
-   * Gère le remplacement d'un moteur dans un slot de comparaison, 
-   * puis annule l'état d'attente du popup.
-   */
   function handleReplaceSelection(slotId: string | number) {
     if (db.pendingEngine.value) {
       db.handleReplace(slotId, db.pendingEngine.value);
@@ -70,17 +46,21 @@ export function useWizardDatabase(onSelect: (engine: DatabaseEngineDto, event?: 
     db.cancelReplace();
   }
 
+  // Actions UI locales
+  function openFilter() { isFilterOpen.value = true; }
+  function closeFilter() { isFilterOpen.value = false; }
+  function closeDetail() { detailEngine.value = null; }
+  function handleInfo(engine: DatabaseEngineDto) { detailEngine.value = engine; }
 
-  // ═══ SYNCHRONISATION : aligner la sélection visuelle sur le moteur commité ═══
+  // ═══ SYNCHRONISATION ═══
   watch(
     () => [
-      generatorStore.stepperData.database.engine,
+      generatorStore.stepperData.database?.engine,
       db.compareMode.value,
-      db.engines.value.length,  // 👈 redéclenche quand les engines se chargent
+      db.engines.value.length,
     ] as const,
     ([engine, mode]) => {
-      if (mode !== 'selection') return;
-      if (!engine) return;
+      if (mode !== 'selection' || !engine) return;
 
       const matched = db.engines.value.find(e => {
         const n = e.name.toLowerCase().replace(/\s+/g, '');
@@ -95,16 +75,15 @@ export function useWizardDatabase(onSelect: (engine: DatabaseEngineDto, event?: 
     { immediate: true }
   );
   
-  // ==========================================================================
-  // 4. RETOUR (Ordonné par domaine)
-  // ==========================================================================
+  // ═══ 5. RETURN (Ordonné) ═══
   return {
-    // Données
+    // Données & État (délégués à useDatabase)
     engines: db.engines,
+    allEngines: db.allEngines,
+    searchQuery: db.searchQuery,
+    filters: db.filters,
     selectedId: db.selectedId,
     databaseSlots: db.databaseSlots,
-    
-    // État UI
     displayMode: db.displayMode,
     compareMode: db.compareMode,
     showReplacePopup: db.showReplacePopup,
@@ -112,17 +91,27 @@ export function useWizardDatabase(onSelect: (engine: DatabaseEngineDto, event?: 
     mouseX: db.mouseX,
     mouseY: db.mouseY,
     isLoading: db.isLoading,
-    replaceOptions,
-    
-    // Comparaison (Ajouté pour le Stepper)
     compare: db.compare,
     comparator: db.comparator,
+
+    // État UI local & Computeds
+    isFilterOpen,
+    detailEngine,
+    replaceOptions,
+
+    // Actions déléguées
+    setSearch: db.setSearch,
+    setFilters: db.setFilters,
+    setDisplayMode: db.setDisplayMode,
+    handleModeChange: db.handleModeChange,
+    cancelReplace: db.cancelReplace,
     
-    // Actions
+    // Actions wrappers & locales
     handleSelectWrapper,
     handleReplaceSelection,
-    cancelReplace: db.cancelReplace,
-    handleModeChange: db.handleModeChange,
-    setDisplayMode: db.setDisplayMode
+    openFilter,
+    closeFilter,
+    closeDetail,
+    handleInfo,
   };
 }

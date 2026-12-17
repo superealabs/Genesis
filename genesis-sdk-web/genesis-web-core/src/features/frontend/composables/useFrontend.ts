@@ -39,9 +39,12 @@ export function useFrontend() {
   // ==========================================================================
   const { 
     availableFrontendFrameworks, 
+    filteredFrontendFrameworks, // ✅ AJOUT
     displayMode,
     searchQuery,
-    isLoading
+    isLoading,
+    filters,                    // ✅ AJOUT
+    isFilterOpen                // ✅ AJOUT (optionnel ici, mais bon pour la cohérence)
   } = storeToRefs(store);
 
   // ==========================================================================
@@ -132,7 +135,10 @@ export function useFrontend() {
   return {
     // Données
     availableFrontendFrameworks,
+    filteredFrontendFrameworks, // ✅ AJOUT
     searchQuery,
+    filters,                    // ✅ AJOUT
+    isFilterOpen,
     
     // État UI
     displayMode,
@@ -143,7 +149,7 @@ export function useFrontend() {
     
     // Comparaison & Popup
     compare,
-    comparator, // ✅ AJOUT : Exposition du comparateur
+    comparator,
     showReplacePopup: compare.showReplacePopup,
     pendingFramework: compare.pendingItem,
     mouseX: compare.mouseX,
@@ -156,6 +162,7 @@ export function useFrontend() {
     handleModeChange,
     handleInfo,
     setSearch: store.setSearch,
+    setFilters: store.setFilters, // ✅ AJOUT
     setDisplayMode: store.setDisplayMode,
     reset: store.reset,
     cancelReplace: compare.cancelReplace,

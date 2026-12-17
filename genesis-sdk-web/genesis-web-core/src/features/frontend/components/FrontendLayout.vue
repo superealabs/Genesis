@@ -9,7 +9,7 @@
     @update:mode="$emit('update:mode', $event)"
     :searchPlaceholder="searchPlaceholder"
     :showBackButton="showBackButton"
-    :showFilter="false"
+    :showFilter="true"
     :showSort="false"
     :showCarousel="true"
     @back="$emit('back')"
@@ -26,6 +26,7 @@
     :comparing="comparing"
     @compare="$emit('compare')"
     @close-compare="$emit('close-compare')"
+    @open-filter="$emit('openFilter')"
   >
     <!-- ✅ NOUVEAU : Dropdown de regroupement -->
     <template #custom-menu>
@@ -89,6 +90,20 @@
       :framework="detailFramework" 
     />
   </BaseFormPopup>
+
+  <BaseFormPopup
+    v-if="isFilterOpen"
+    title="Filtres des Frameworks Frontend"
+    size="lg"
+    @close="$emit('closeFilter')"
+  >
+    <FrontendFilter
+      :filters="filters"
+      @update:filters="$emit('update:filters', $event)"
+      @close="$emit('closeFilter')" 
+    />
+  </BaseFormPopup>
+
 </template>
 
 <script setup lang="ts">
@@ -99,6 +114,7 @@ import type { PanelEditorDefinition } from '@genesis-labs/web-core/core/composab
 
 import FrontendList from './FrontendList.vue';
 import FrontendDetails from './FrontendDetails.vue';
+import FrontendFilter from './FrontendFilter.vue';
 import GenesisCollectionLayout from '@genesis-labs/web-core/core/components/layouts/GenesisCollectionLayout.vue';
 import GenesisItemComparator from '@genesis-labs/web-core/core/components/layouts/GenesisItemComparator.vue';
 import BaseFormPopup from '@genesis-labs/web-core/core/components/layouts/Popup/BaseFormPopup.vue';
@@ -136,6 +152,10 @@ export interface FrontendLayoutProps {
   comparing?: boolean;
   comparatorEditors?: PanelEditorDefinition[];
   comparatorEditorIds?: string[];
+  filters?: any;                 // ✅ AJOUT
+  isFilterOpen?: boolean;        // ✅ AJOUT
+  allFrontends?: FrontendFramework[]; // ✅ AJOUT (pour cohérence, même si pas utilisé dans le popup pour l'instant)
+
 }
 
 withDefaults(defineProps<FrontendLayoutProps>(), {
@@ -167,8 +187,11 @@ const emit = defineEmits<{
   'info': [framework: FrontendFramework];
   'compare': [];
   'close-compare': [];
-  // ✅ NOUVEAU
-  'update:groupBy': [value: string | null];
+  // ✅ CORRIGÉ : Type strict au lieu de string | null
+  'update:groupBy': [value: keyof FrontendFramework | null];
+  'openFilter': [];              // ✅ AJOUT
+  'closeFilter': [];             // ✅ AJOUT
+  'update:filters': [filters: any]; // ✅ AJOUT
 }>();
 
 // ============================================================================
@@ -179,6 +202,6 @@ const frontendGroupOptions: { label: string; value: keyof FrontendFramework | nu
 ];
 
 function handleUpdateGroupBy(value: keyof FrontendFramework | null) {
-  emit('update:groupBy', value as string | null);
+  emit('update:groupBy', value);
 }
 </script>

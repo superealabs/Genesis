@@ -1,75 +1,68 @@
 // genesis-sdk-web/genesis-web-core/src/features/frontend/store/useFrontend.store.ts
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import type { CheckboxState } from '@genesis-labs/web-core/core/components/ui/inputs/GenesisCheckbox.vue';
 
 // Types
 import type { FrontendFramework, FrontendProgrammingLanguage, InterfaceLanguage } from '@genesis-labs/shared-types';
 import type { DisplayMode } from '@genesis-labs/web-core/core/components/layouts/display/items/GenesisItem.types';
 
-export const useFrontendStore = defineStore('frontend', () => {
+// ✅ AJOUT : Interface pour les futurs filtres
+export interface FrontendFilterState {
+  programmingLanguages?: Record<string, CheckboxState>;
+  // Ajoute d'autres catégories ici plus tard (ex: templateEngines)
+}
 
-  // ==========================================================================
-  // 1. ÉTAT (STATE) - Groupé par domaine
-  // ==========================================================================
-  
+export const useFrontendStore = defineStore('frontend', () => {
   // Domaine : Données métier
   const availableFrontendFrameworks = ref<FrontendFramework[]>([]);
   const selectedFrontendFramework = ref<FrontendFramework | null>(null);
   const availableInterfaceLanguages = ref<InterfaceLanguage[]>([]);
   const availableProgrammingLanguages = ref<FrontendProgrammingLanguage[]>([]);
 
-  // Domaine : Interface Utilisateur (UI)
+  // Domaine : Interface Utilisateur (UI) & Recherche
   const displayMode = ref<DisplayMode>('grid');
   const searchQuery = ref('');
   const isLoading = ref(false);
-
-
-  // ==========================================================================
-  // 2. GETTERS (COMPUTED) - Dérivés de l'état
-  // ==========================================================================
   
+  // ✅ AJOUT : Filtres
+  const filters = ref<Partial<FrontendFilterState>>({});
+  const isFilterOpen = ref(false);
+
+  // Getters
   const hasSelectedFrontendFramework = computed(() => selectedFrontendFramework.value !== null);
-  
   const getAvailableInterfaceLanguages = computed(() => availableInterfaceLanguages.value);
-
   const getAvailableProgrammingLanguages = computed(() => availableProgrammingLanguages.value);
 
+  // ✅ AJOUT : Getter de filtrage (prêt pour l'avenir)
+  const filteredFrontendFrameworks = computed(() => {
+    let result = availableFrontendFrameworks.value;
 
-  // ==========================================================================
-  // 3. ACTIONS - Groupées par domaine
-  // ==========================================================================
+    if (searchQuery.value.trim()) {
+      const q = searchQuery.value.toLowerCase();
+      result = result.filter(fw => 
+        fw.name.toLowerCase().includes(q) || 
+        fw.coreFramework.toLowerCase().includes(q)
+      );
+    }
+
+    // Ici, tu ajouteras plus tard la logique pour `filters.value.programmingLanguages`
+    
+    return result;
+  });
+
+  // Actions
+  function setAvailableFrontendFrameworks(frameworks: FrontendFramework[]) { availableFrontendFrameworks.value = frameworks; }
+  function selectFrontendFramework(framework: FrontendFramework) { selectedFrontendFramework.value = framework; }
+  function setAvailableInterfaceLanguages(languages: InterfaceLanguage[]) { availableInterfaceLanguages.value = languages; }
+  function setAvailableProgrammingLanguages(languages: FrontendProgrammingLanguage[]) { availableProgrammingLanguages.value = languages; }
+  function setDisplayMode(mode: DisplayMode) { displayMode.value = mode; }
+  function setSearch(query: string) { searchQuery.value = query; }
+  function setLoading(state: boolean) { isLoading.value = state; }
   
-  // Actions : Données métier
-  function setAvailableFrontendFrameworks(frameworks: FrontendFramework[]) {
-    availableFrontendFrameworks.value = frameworks;
-  }
+  // ✅ AJOUT
+  function setFilters(newFilters: FrontendFilterState) { filters.value = newFilters; }
 
-  function selectFrontendFramework(framework: FrontendFramework) {
-    selectedFrontendFramework.value = framework;
-  }
-
-  function setAvailableInterfaceLanguages(languages: InterfaceLanguage[]) {
-    availableInterfaceLanguages.value = languages;
-  }
-
-  function setAvailableProgrammingLanguages(languages: FrontendProgrammingLanguage[]) {
-    availableProgrammingLanguages.value = languages;
-  }
-
-  // Actions : Interface Utilisateur (UI)
-  function setDisplayMode(mode: DisplayMode) {
-    displayMode.value = mode;
-  }
-
-  function setSearch(query: string) {
-    searchQuery.value = query;
-  }
-
-  function setLoading(state: boolean) {
-    isLoading.value = state;
-  }
-
-  // Action : Réinitialisation complète du store
   function reset() {
     availableProgrammingLanguages.value = [];
     availableFrontendFrameworks.value = [];
@@ -78,27 +71,25 @@ export const useFrontendStore = defineStore('frontend', () => {
     displayMode.value = 'grid';
     searchQuery.value = '';
     isLoading.value = false;
+    // ✅ AJOUT
+    filters.value = {};
+    isFilterOpen.value = false;
   }
 
-
-  // ==========================================================================
-  // 4. RETURN - Ordre identique à la déclaration
-  // ==========================================================================
   return {
-    // État
     availableFrontendFrameworks,
+    filteredFrontendFrameworks, // ✅ AJOUT
     selectedFrontendFramework,
     availableInterfaceLanguages,
+    availableProgrammingLanguages,
     displayMode,
     searchQuery,
     isLoading,
-    
-    // Getters
+    filters,                    // ✅ AJOUT
+    isFilterOpen,               // ✅ AJOUT
     hasSelectedFrontendFramework,
     getAvailableInterfaceLanguages,
     getAvailableProgrammingLanguages,
-    
-    // Actions
     setAvailableFrontendFrameworks,
     selectFrontendFramework,
     setAvailableInterfaceLanguages,
@@ -106,6 +97,7 @@ export const useFrontendStore = defineStore('frontend', () => {
     setDisplayMode,
     setSearch,
     setLoading,
+    setFilters,                 // ✅ AJOUT
     reset
   };
 });

@@ -50,7 +50,7 @@
                                 </GenesisInput>
                             </div>
 
-                            <div class="relative flex gap-2 items-center shrink-0 pr-6 max-md:flex-wrap max-md:px-6">
+                            <div class="relative flex gap-2 justify-between items-center shrink-0 pr-6 max-md:flex-wrap max-md:px-6">
                                 <!-- ═══ BOUTON FILTRE (Émet un événement) ═══ -->
                                 <GenesisButtonIcon
                                     v-if="showFilter"

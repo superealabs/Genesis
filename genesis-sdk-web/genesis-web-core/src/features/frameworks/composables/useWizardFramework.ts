@@ -15,6 +15,7 @@ export function useWizardFramework(onSelect: (framework: Framework, event?: Mous
   // ═══ 2. ÉTAT UI LOCAL (Spécifique au Wizard) ═══
   const isFilterOpen = ref(false);
   const detailFramework = ref<Framework | null>(null);
+  const frameworkGroupBy = ref<keyof Framework | null>(null);
 
   // ═══ 3. COMPUTEDS LOCAUX ═══
   const replaceOptions = computed<SelectionOption[]>(() => {
@@ -50,6 +51,9 @@ export function useWizardFramework(onSelect: (framework: Framework, event?: Mous
   function closeFilter() { isFilterOpen.value = false; }
   function closeDetail() { detailFramework.value = null; }
   function handleInfo(fwItem: Framework) { detailFramework.value = fwItem; }
+  function updateFrameworkGroupBy(value: keyof Framework | null) { 
+    frameworkGroupBy.value = value;
+  }
 
 
   watch(
@@ -86,6 +90,7 @@ export function useWizardFramework(onSelect: (framework: Framework, event?: Mous
     // État UI local & Computeds
     isFilterOpen,
     detailFramework,
+    frameworkGroupBy, 
     replaceOptions,
 
     // Actions déléguées
@@ -104,5 +109,6 @@ export function useWizardFramework(onSelect: (framework: Framework, event?: Mous
     closeFilter,
     closeDetail,
     handleInfo,
+    updateFrameworkGroupBy, 
   };
 }

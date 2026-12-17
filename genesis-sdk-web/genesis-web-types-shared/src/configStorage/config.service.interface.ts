@@ -6,7 +6,7 @@ import { ConfigType } from "./config.types";
  * Le générique T permet de typer strictement le payload en fonction du ConfigType.
  */
 export interface GenesisConfig<T = Record<string, unknown>> {
-  id: string;            // UUID unique
+  id: string;            // UUID unique **Universal Unique Identifier
   name: string;          // Nom lisible par l'utilisateur
   configType: ConfigType; // Catégorie de la configuration
   schemaVersion: string; // Version du schéma (ex: "1.0.0") pour la rétrocompatibilité

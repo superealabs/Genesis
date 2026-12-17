@@ -26,6 +26,7 @@
     <GenesisTutorialItem :id="sub('exportAll')">
       <GenesisButtonIcon
         v-if="showExportAll"
+        :variant="'secondary'"
         is-perspective
         title="Exporter toutes les configurations"
         @click="$emit('exportAll')"

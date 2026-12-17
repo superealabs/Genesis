@@ -60,20 +60,20 @@
             </h1>
 
             <!-- ═══ CONTENU : texte à gauche, images à droite ═══ -->
-            <div class="flex flex-col lg:flex-row lg:justify-around gap-16 lg:items-center">
+            <div class="flex flex-col-reverse lg:flex-row lg:justify-around gap-16 lg:items-center">
 
                 <div class="w-fit lg:w-1/3 flex flex-col gap-8">
                     <div class="flex flex-col gap-4">
-                        <h2 class="text-5xl font-semibold leading-tight text-text">
+                        <h2 class="text-5xl font-semibold leading-tight text-text lg:text-left text-center">
                             Commencer à Générer vos projets
                         </h2>
-                        <p class="text-sm text-text-muted leading-relaxed">
+                        <p class="text-sm text-text-muted leading-relaxed lg:text-left text-center">
                             Générez votre projet pas à pas : choisissez votre framework,
                             votre base de données et votre dépôt, Genesis s'occupe du reste.
                         </p>
                     </div>
 
-                    <div class="flex flex-row gap-2">
+                    <div class="flex flex-row lg:justify-start justify-center gap-2">
                         <GenesisButton
                             variant="accent"
                             size="lg"

@@ -61,6 +61,8 @@ export interface TutorialContext {
     attach: (stepId: string) => () => void;
     /** Un composant enfant insère un groupe d'étapes juste après `afterId`. Retourne la fonction de retrait. */
     registerGroup: (afterId: string, steps: TutorialStep[]) => () => void;
+    back: () => void;
+    canGoBack: ComputedRef<boolean>;
 }
 
 // ============================================================================
@@ -184,7 +186,42 @@ export function useGenesisTutorial(screenId: string, sections: MaybeRefOrGetter<
             present.add(stepId);
             return () => { present.delete(stepId); };
         },
-        registerGroup
+        registerGroup,
+        back: () => {
+            if (!enabled.value || activeScreenId.value !== screenId) return;
+            /*
+                idManipulation
+                0 1 2 3 : list(array)
+                0 1 3 : present(set)
+                0 1 : completed(set)
+            */
+
+            const steps = list.value;
+            const currentIdx = current.value ? steps.findIndex(s => s.id === current.value?.id) : steps.length;
+
+            for (let i = currentIdx - 1; i >= 0; i--) {
+                if (present.has(steps[i].id)) {
+                    completed.delete(keyOf(screenId, steps[i].id));
+                }
+            }
+        },
+        canGoBack: computed<boolean>(() => {
+            if (!enabled.value || activeScreenId.value !== screenId) return false;
+            /*
+                idManipulation
+                0 1 2 3 : list(array)
+                0 1 3 : present(set)
+                0 1 : completed(set)
+            */
+
+            const steps = list.value;
+            const currentIdx = current.value ? steps.findIndex(s => s.id === current.value?.id) : steps.length;
+
+            const stepBetween = steps.slice(0, currentIdx);
+            if (stepBetween.some(sb => present.has(sb.id))) return true;
+
+            return false;
+        })
     };
 
     provide(TUTORIAL_KEY, context);

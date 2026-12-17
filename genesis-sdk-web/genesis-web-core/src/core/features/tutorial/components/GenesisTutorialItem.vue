@@ -55,8 +55,11 @@
                                         <GenesisButton variant="accent" size="sm" @click="context?.complete(id)">
                                             OK
                                         </GenesisButton>
+                                        <GenesisButton variant="neutral" size="sm" @click="context?.back()" :disabled="!context?.canGoBack.value">
+                                            Précédent
+                                        </GenesisButton>
                                     </div>
-                                    <GenesisButton :variant="'neutral'" size="sm" @click="tutorialSwitch.disable()">
+                                    <GenesisButton :variant="'secondary'" size="sm" @click="tutorialSwitch.disable()">
                                         Tout passer
                                     </GenesisButton>
                                 </div>

@@ -46,7 +46,7 @@
       @select-framework="(fw: Framework) => emit('select-framework', fw)"
       @compare="comparator.open"
       @close-compare="comparator.close"
-      @update:group-by="handleUpdateFrameworkGroupBy"
+      @update:group-by="updateFrameworkGroupBy" 
     />
 
     <!-- ÉTAPE : CONFIGURATION PROJET -->
@@ -66,9 +66,13 @@
       @close-replace="cancelReplaceDb"
       @select="handleSelectWrapperDb"
       @select-database="(db: DatabaseEngineDto) => emit('select-database', db)"
-
-      @info="(engine) => dbDetailEngine = engine"
-      @close-detail="dbDetailEngine = null"
+      
+      @update:search-value="setDbSearch"
+      @update:filters="setDbFilters"
+      @open-filter="openDbFilter"
+      @close-filter="closeDbFilter"
+      @info="handleInfoDb"
+      @close-detail="closeDbDetail"
 
       @compare="dbComparator.open"
       @close-compare="dbComparator.close"
@@ -96,7 +100,6 @@
     <RelationConfigView v-else-if="currentStepId === 'relations'" />
 
     <!-- ÉTAPE : SÉLECTION FRONTEND -->
-    <!-- ÉTAPE : SÉLECTION FRONTEND -->
     <FrontendLayout 
       v-else-if="currentStepId === 'frontend_select'"
       v-bind="frontendLayoutProps"
@@ -108,9 +111,13 @@
       @close-replace="cancelReplaceFe"
       @select="handleSelectWrapperFe"
       @select-frontend="(fe: FrontendFramework) => emit('select-frontend', fe)"
+      @info="handleInfoFe"
+      @close-detail="closeFeDetail"
+      @update:group-by="updateFrontendGroupBy"
       
-      @info="(fw) => feDetailFramework = fw"
-      @close-detail="feDetailFramework = null"
+      @open-filter="openFeFilter"
+      @close-filter="closeFeFilter"
+      @update:filters="setFeFilters" 
       
       @compare="feComparator.open"
       @close-compare="feComparator.close"
@@ -262,11 +269,6 @@ const emit = defineEmits<{
 const store = useGeneratorStore();
 const stepContentClass = 'overflow-y-auto';
 
-const frameworkGroupBy = ref<keyof Framework | null>(null);
-
-const feDetailFramework = ref<FrontendFramework | null>(null);
-const dbDetailEngine = ref<DatabaseEngineDto | null>(null);
-// const repoDetailProvider = ref<RepositoryProviderMetadata | null>(null);
 const isEditingScript = ref(false);
 
 
@@ -289,16 +291,39 @@ const {
   setDisplayMode, handleModeChange, handleSelectWrapper, handleReplaceSelection,
   cancelReplace, openFilter, closeFilter, closeDetail, handleInfo, languages,
   compare, comparator,
+  frameworkGroupBy,          
+  updateFrameworkGroupBy,    
 } = useWizardFramework((framework: Framework) => {
   emit('select-framework', framework);
 });
 
 const {
-  engines, selectedId: dbSelectedId, databaseSlots, displayMode: dbDisplayMode,
-  compareMode: dbCompareMode, showReplacePopup: dbShowReplacePopup, mouseX: dbMouseX,
-  mouseY: dbMouseY, isLoading: dbIsLoading, replaceOptions: dbReplaceOptions,
-  handleSelectWrapper: handleSelectWrapperDb, handleReplaceSelection: handleReplaceSelectionDb,
-  cancelReplace: cancelReplaceDb, handleModeChange: handleModeChangeDb, setDisplayMode: setDisplayModeDb,
+  engines: dbEngines,
+  allEngines: dbAllEngines,
+  searchQuery: dbSearchQuery,
+  filters: dbFilters,
+  selectedId: dbSelectedId, 
+  databaseSlots, 
+  displayMode: dbDisplayMode,
+  compareMode: dbCompareMode, 
+  showReplacePopup: dbShowReplacePopup, 
+  mouseX: dbMouseX,
+  mouseY: dbMouseY, 
+  isLoading: dbIsLoading, 
+  replaceOptions: dbReplaceOptions,
+  isFilterOpen: dbIsFilterOpen,
+  detailEngine: dbDetailEngine,
+  handleSelectWrapper: handleSelectWrapperDb, 
+  handleReplaceSelection: handleReplaceSelectionDb,
+  cancelReplace: cancelReplaceDb, 
+  handleModeChange: handleModeChangeDb, 
+  setDisplayMode: setDisplayModeDb,
+  setSearch: setDbSearch,
+  setFilters: setDbFilters,
+  openFilter: openDbFilter,
+  closeFilter: closeDbFilter,
+  closeDetail: closeDbDetail,
+  handleInfo: handleInfoDb,
   compare: dbCompare,
   comparator: dbComparator
 } = useWizardDatabase((engine: DatabaseEngineDto) => {
@@ -306,13 +331,33 @@ const {
 });
 
 const {
-  frontends, selectedId: feSelectedId, frontendFrameworkSlots: feSlots, displayMode: feDisplayMode,
-  searchQuery: feSearchQuery, compareMode: feCompareMode, showReplacePopup: feShowReplacePopup,
-  mouseX: feMouseX, mouseY: feMouseY, isLoading: feIsLoading, replaceOptions: feReplaceOptions,
-  handleSelectWrapper: handleSelectWrapperFe, handleReplaceSelection: handleReplaceSelectionFe,
-  cancelReplace: cancelReplaceFe, handleModeChange: handleModeChangeFe, setSearch: setSearchFe,
+  frontends: feFrontends,
+  allFrontends: feAllFrontends,
+  searchQuery: feSearchQuery,
+  displayMode: feDisplayMode,
+  compareMode: feCompareMode,
+  showReplacePopup: feShowReplacePopup,
+  mouseX: feMouseX,
+  mouseY: feMouseY,
+  isLoading: feIsLoading,
+  replaceOptions: feReplaceOptions,
+  selectedId: feSelectedId,
+  frontendFrameworkSlots: feSlots,
+  isFilterOpen: feIsFilterOpen,     
+  detailFramework: feDetailFramework, 
+  frontendGroupBy,                  
+  handleSelectWrapper: handleSelectWrapperFe,
+  handleReplaceSelection: handleReplaceSelectionFe,
+  cancelReplace: cancelReplaceFe,
+  handleModeChange: handleModeChangeFe,
+  setSearch: setSearchFe,
   setDisplayMode: setDisplayModeFe,
-  // ✅ AJOUT : Comparaison pour le frontend
+  openFilter: openFeFilter,
+  setFilters: setFeFilters,      
+  closeFilter: closeFeFilter, 
+  closeDetail: closeFeDetail,       
+  handleInfo: handleInfoFe,         
+  updateFrontendGroupBy,            
   compare: feCompare,
   comparator: feComparator
 } = useWizardFrontend((framework: FrontendFramework) => {
@@ -380,7 +425,11 @@ const frameworkLayoutProps = computed<FrameworkLayoutProps>(() => ({
 }));
 
 const databaseLayoutProps = computed<DatabaseLayoutProps>(() => ({
-  engines: engines.value,
+  engines: dbEngines.value,
+  allEngines: dbAllEngines.value,
+  searchQuery: dbSearchQuery.value,
+  filters: dbFilters.value,
+  isFilterOpen: dbIsFilterOpen.value,
   selectedId: dbSelectedId.value,
   databaseSlots: databaseSlots.value,
   displayMode: dbDisplayMode.value,
@@ -391,7 +440,6 @@ const databaseLayoutProps = computed<DatabaseLayoutProps>(() => ({
   mouseX: dbMouseX.value,
   mouseY: dbMouseY.value,
   isLoading: dbIsLoading.value,
-  
   detailEngine: dbDetailEngine.value,
 
   canCompare: dbComparator.canOpen.value,
@@ -402,11 +450,10 @@ const databaseLayoutProps = computed<DatabaseLayoutProps>(() => ({
 }));
 
 const frontendLayoutProps = computed<FrontendLayoutProps>(() => ({
-  frontends: frontends.value,
-  selectedId: feSelectedId.value,
-  frontendFrameworkSlots: feSlots.value,
-  displayMode: feDisplayMode.value,
+  frontends: feFrontends.value,
+  allFrontends: feAllFrontends.value, 
   searchQuery: feSearchQuery.value,
+  displayMode: feDisplayMode.value,
   compareMode: feCompareMode.value,
   showBackButton: false,
   replaceOptions: feReplaceOptions.value,
@@ -414,10 +461,12 @@ const frontendLayoutProps = computed<FrontendLayoutProps>(() => ({
   mouseX: feMouseX.value,
   mouseY: feMouseY.value,
   isLoading: feIsLoading.value,
-  
-  detailFramework: feDetailFramework.value,
+  selectedId: feSelectedId.value,
+  frontendFrameworkSlots: feSlots.value,
+  detailFramework: feDetailFramework.value, // ✅ Utilise la ref du composable
+  isFilterOpen: feIsFilterOpen.value,       
+  groupBy: frontendGroupBy.value,           
 
-  // ✅ AJOUT : Props de comparaison pour le frontend
   canCompare: feComparator.canOpen.value,
   compareCount: feCompare.compareCount.value,
   comparing: feComparator.isOpen.value,
@@ -449,9 +498,6 @@ const repositoryLayoutProps = computed<RepositoryLayoutProps>(() => ({
 // ============================================================================
 // 5. ACTIONS & HANDLERS
 // ============================================================================
-function handleUpdateFrameworkGroupBy(value: string | null) {
-  frameworkGroupBy.value = value as keyof Framework | null;
-}
 
 function handleClose() { 
   emit('close'); 
