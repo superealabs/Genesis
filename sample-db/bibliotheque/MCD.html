@@ -1,0 +1,632 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bibliothèque · MCD</title><style>body{background:#eff4f7;color:#173654;font:17px system-ui;max-width:1250px;margin:auto;padding:24px}section{background:white;border-radius:18px;padding:20px;margin:24px 0;break-inside:avoid}svg{width:100%;height:auto;max-height:80vh}h2{margin:0 0 16px}a{color:#086761}p{line-height:1.6}</style><h1>Bibliothèque · Modèle conceptuel</h1><p>35 entités et associations représentées en 4 vues · 46 liens. Les entités communes se répètent pour faciliter la lecture. Les cardinalités se lisent du côté de l’entité concernée. Par exemple, un prêt porte sur un seul exemplaire (1,1), un exemplaire peut faire l’objet de plusieurs prêts (0,N).</p><p><b style="color:#a04b08">En orange</b> figurent les associations <code>ouvrage_auteur</code>, <code>indexation</code> et <code>participation</code>. Chacune possède un identifiant simple et une contrainte d’unicité sur les deux références.</p><a href="#g0">Catalogue et auteurs</a> · <a href="#g1">Réseau, achats et stock</a> · <a href="#g2">Prêts, réservations et règlements</a> · <a href="#g3">Adhésions et animations</a><section id="g0"><h2>01 &nbsp; Catalogue et auteurs</h2><svg width="548pt" height="419pt"
+ viewBox="0.00 0.00 548.00 419.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="p1-graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 397.6)">
+<title>G</title>
+<polygon fill="white" stroke="none" points="-21.6,21.6 -21.6,-397.6 526.81,-397.6 526.81,21.6 -21.6,21.6"/>
+<!-- auteur -->
+<g id="p1-node1" class="node">
+<title>auteur</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M260.23,-376C260.23,-376 212.62,-376 212.62,-376 206.62,-376 200.62,-370 200.62,-364 200.62,-364 200.62,-352 200.62,-352 200.62,-346 206.62,-340 212.62,-340 212.62,-340 260.23,-340 260.23,-340 266.23,-340 272.23,-346 272.23,-352 272.23,-352 272.23,-364 272.23,-364 272.23,-370 266.23,-376 260.23,-376"/>
+<text xml:space="preserve" text-anchor="middle" x="236.42" y="-351.62" font-family="Helvetica,sans-Serif" font-size="15.00">Auteur</text>
+</g>
+<!-- ouvrage_auteur -->
+<g id="p1-node10" class="node">
+<title>ouvrage_auteur</title>
+<path fill="#fff0d7" stroke="#b55a12" stroke-width="1.4" d="M493.21,-342C493.21,-342 384.85,-342 384.85,-342 378.85,-342 372.85,-336 372.85,-330 372.85,-330 372.85,-318 372.85,-318 372.85,-312 378.85,-306 384.85,-306 384.85,-306 493.21,-306 493.21,-306 499.21,-306 505.21,-312 505.21,-318 505.21,-318 505.21,-330 505.21,-330 505.21,-336 499.21,-342 493.21,-342"/>
+<text xml:space="preserve" text-anchor="middle" x="439.03" y="-317.62" font-family="Helvetica,sans-Serif" font-size="15.00">Ouvrage auteur</text>
+</g>
+<!-- auteur&#45;&gt;ouvrage_auteur -->
+<g id="p1-edge8" class="edge">
+<title>auteur&#45;&gt;ouvrage_auteur</title>
+<path fill="none" stroke="#748b9d" d="M272.83,-352C300.27,-347.35 339.08,-340.77 372.19,-335.16"/>
+<text xml:space="preserve" text-anchor="middle" x="352.65" y="-326.42" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="292.36" y="-351.84" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- categorie -->
+<g id="p1-node2" class="node">
+<title>categorie</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M87.99,-308C87.99,-308 20.13,-308 20.13,-308 14.13,-308 8.13,-302 8.13,-296 8.13,-296 8.13,-284 8.13,-284 8.13,-278 14.13,-272 20.13,-272 20.13,-272 87.99,-272 87.99,-272 93.99,-272 99.99,-278 99.99,-284 99.99,-284 99.99,-296 99.99,-296 99.99,-302 93.99,-308 87.99,-308"/>
+<text xml:space="preserve" text-anchor="middle" x="54.06" y="-283.62" font-family="Helvetica,sans-Serif" font-size="15.00">Categorie</text>
+</g>
+<!-- categorie&#45;&gt;categorie -->
+<g id="p1-edge1" class="edge">
+<title>categorie&#45;&gt;categorie</title>
+<path fill="none" stroke="#748b9d" d="M25.09,-308.46C12.71,-323.88 22.36,-340 54.06,-340 85.76,-340 95.42,-323.88 83.04,-308.46"/>
+<text xml:space="preserve" text-anchor="middle" x="86.99" y="-323.62" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,1</text>
+<text xml:space="preserve" text-anchor="middle" x="8.62" y="-315.37" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- ouvrage -->
+<g id="p1-node9" class="node">
+<title>ouvrage</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M266.98,-308C266.98,-308 205.87,-308 205.87,-308 199.87,-308 193.87,-302 193.87,-296 193.87,-296 193.87,-284 193.87,-284 193.87,-278 199.87,-272 205.87,-272 205.87,-272 266.98,-272 266.98,-272 272.98,-272 278.98,-278 278.98,-284 278.98,-284 278.98,-296 278.98,-296 278.98,-302 272.98,-308 266.98,-308"/>
+<text xml:space="preserve" text-anchor="middle" x="236.42" y="-283.62" font-family="Helvetica,sans-Serif" font-size="15.00">Ouvrage</text>
+</g>
+<!-- categorie&#45;&gt;ouvrage -->
+<g id="p1-edge10" class="edge">
+<title>categorie&#45;&gt;ouvrage</title>
+<path fill="none" stroke="#748b9d" d="M100.58,-290C129.06,-290 165.51,-290 193.33,-290"/>
+<text xml:space="preserve" text-anchor="middle" x="174.78" y="-278.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="119.12" y="-293.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- editeur -->
+<g id="p1-node3" class="node">
+<title>editeur</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M261.73,-240C261.73,-240 211.12,-240 211.12,-240 205.12,-240 199.12,-234 199.12,-228 199.12,-228 199.12,-216 199.12,-216 199.12,-210 205.12,-204 211.12,-204 211.12,-204 261.73,-204 261.73,-204 267.73,-204 273.73,-210 273.73,-216 273.73,-216 273.73,-228 273.73,-228 273.73,-234 267.73,-240 261.73,-240"/>
+<text xml:space="preserve" text-anchor="middle" x="236.42" y="-215.62" font-family="Helvetica,sans-Serif" font-size="15.00">Editeur</text>
+</g>
+<!-- edition -->
+<g id="p1-node4" class="node">
+<title>edition</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M463.21,-206C463.21,-206 414.85,-206 414.85,-206 408.85,-206 402.85,-200 402.85,-194 402.85,-194 402.85,-182 402.85,-182 402.85,-176 408.85,-170 414.85,-170 414.85,-170 463.21,-170 463.21,-170 469.21,-170 475.21,-176 475.21,-182 475.21,-182 475.21,-194 475.21,-194 475.21,-200 469.21,-206 463.21,-206"/>
+<text xml:space="preserve" text-anchor="middle" x="439.03" y="-181.62" font-family="Helvetica,sans-Serif" font-size="15.00">Edition</text>
+</g>
+<!-- editeur&#45;&gt;edition -->
+<g id="p1-edge2" class="edge">
+<title>editeur&#45;&gt;edition</title>
+<path fill="none" stroke="#748b9d" d="M274.22,-215.76C310.75,-209.57 366.39,-200.14 402.48,-194.03"/>
+<text xml:space="preserve" text-anchor="middle" x="382.95" y="-185.29" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="293.75" y="-215.6" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- format_livre -->
+<g id="p1-node5" class="node">
+<title>format_livre</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M277.85,-172C277.85,-172 194.99,-172 194.99,-172 188.99,-172 182.99,-166 182.99,-160 182.99,-160 182.99,-148 182.99,-148 182.99,-142 188.99,-136 194.99,-136 194.99,-136 277.85,-136 277.85,-136 283.85,-136 289.85,-142 289.85,-148 289.85,-148 289.85,-160 289.85,-160 289.85,-166 283.85,-172 277.85,-172"/>
+<text xml:space="preserve" text-anchor="middle" x="236.42" y="-147.62" font-family="Helvetica,sans-Serif" font-size="15.00">Format livre</text>
+</g>
+<!-- format_livre&#45;&gt;edition -->
+<g id="p1-edge3" class="edge">
+<title>format_livre&#45;&gt;edition</title>
+<path fill="none" stroke="#748b9d" d="M290.39,-162.98C325.68,-168.96 371.11,-176.66 402.2,-181.93"/>
+<text xml:space="preserve" text-anchor="middle" x="385.17" y="-166.99" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="307.42" y="-169.01" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- indexation -->
+<g id="p1-node6" class="node">
+<title>indexation</title>
+<path fill="#fff0d7" stroke="#b55a12" stroke-width="1.4" d="M475.21,-70C475.21,-70 402.85,-70 402.85,-70 396.85,-70 390.85,-64 390.85,-58 390.85,-58 390.85,-46 390.85,-46 390.85,-40 396.85,-34 402.85,-34 402.85,-34 475.21,-34 475.21,-34 481.21,-34 487.21,-40 487.21,-46 487.21,-46 487.21,-58 487.21,-58 487.21,-64 481.21,-70 475.21,-70"/>
+<text xml:space="preserve" text-anchor="middle" x="439.03" y="-45.62" font-family="Helvetica,sans-Serif" font-size="15.00">Indexation</text>
+</g>
+<!-- langue -->
+<g id="p1-node7" class="node">
+<title>langue</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M262.85,-104C262.85,-104 209.99,-104 209.99,-104 203.99,-104 197.99,-98 197.99,-92 197.99,-92 197.99,-80 197.99,-80 197.99,-74 203.99,-68 209.99,-68 209.99,-68 262.85,-68 262.85,-68 268.85,-68 274.85,-74 274.85,-80 274.85,-80 274.85,-92 274.85,-92 274.85,-98 268.85,-104 262.85,-104"/>
+<text xml:space="preserve" text-anchor="middle" x="236.42" y="-79.62" font-family="Helvetica,sans-Serif" font-size="15.00">Langue</text>
+</g>
+<!-- langue&#45;&gt;edition -->
+<g id="p1-edge4" class="edge">
+<title>langue&#45;&gt;edition</title>
+<path fill="none" stroke="#748b9d" d="M273.75,-104.47C310.22,-123.01 366.06,-151.4 402.31,-169.84"/>
+<text xml:space="preserve" text-anchor="middle" x="389.18" y="-150.3" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="286.89" y="-115.1" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- mot_cle -->
+<g id="p1-node8" class="node">
+<title>mot_cle</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M262.48,-36C262.48,-36 210.37,-36 210.37,-36 204.37,-36 198.37,-30 198.37,-24 198.37,-24 198.37,-12 198.37,-12 198.37,-6 204.37,0 210.37,0 210.37,0 262.48,0 262.48,0 268.48,0 274.48,-6 274.48,-12 274.48,-12 274.48,-24 274.48,-24 274.48,-30 268.48,-36 262.48,-36"/>
+<text xml:space="preserve" text-anchor="middle" x="236.42" y="-11.62" font-family="Helvetica,sans-Serif" font-size="15.00">Mot clé</text>
+</g>
+<!-- mot_cle&#45;&gt;indexation -->
+<g id="p1-edge6" class="edge">
+<title>mot_cle&#45;&gt;indexation</title>
+<path fill="none" stroke="#748b9d" d="M275.16,-24.4C307.73,-29.92 354.96,-37.92 390.19,-43.89"/>
+<text xml:space="preserve" text-anchor="middle" x="373.16" y="-28.96" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="292.19" y="-30.43" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- ouvrage&#45;&gt;edition -->
+<g id="p1-edge5" class="edge">
+<title>ouvrage&#45;&gt;edition</title>
+<path fill="none" stroke="#748b9d" d="M273.75,-271.53C310.22,-252.99 366.06,-224.6 402.31,-206.16"/>
+<text xml:space="preserve" text-anchor="middle" x="382.39" y="-203.44" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="293.68" y="-265.35" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- ouvrage&#45;&gt;indexation -->
+<g id="p1-edge7" class="edge">
+<title>ouvrage&#45;&gt;indexation</title>
+<path fill="none" stroke="#748b9d" d="M270.14,-271.44C277,-266.84 283.95,-261.6 289.85,-256 322.09,-225.42 396.38,-115.06 425.75,-70.68"/>
+<text xml:space="preserve" text-anchor="middle" x="409.25" y="-77.52" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="289.69" y="-262.77" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- ouvrage&#45;&gt;ouvrage_auteur -->
+<g id="p1-edge9" class="edge">
+<title>ouvrage&#45;&gt;ouvrage_auteur</title>
+<path fill="none" stroke="#748b9d" d="M279.48,-297.13C306.36,-301.68 341.79,-307.69 372.34,-312.87"/>
+<text xml:space="preserve" text-anchor="middle" x="355.31" y="-297.93" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="296.51" y="-303.16" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+</g>
+</svg>
+</section><section id="g1"><h2>02 &nbsp; Réseau, achats et stock</h2><svg width="1069pt" height="351pt"
+ viewBox="0.00 0.00 1069.00 351.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="p2-graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 329.6)">
+<title>G</title>
+<polygon fill="white" stroke="none" points="-21.6,21.6 -21.6,-329.6 1047.76,-329.6 1047.76,21.6 -21.6,21.6"/>
+<!-- bibliotheque -->
+<g id="p2-node1" class="node">
+<title>bibliotheque</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M233.72,-172C233.72,-172 149.36,-172 149.36,-172 143.36,-172 137.36,-166 137.36,-160 137.36,-160 137.36,-148 137.36,-148 137.36,-142 143.36,-136 149.36,-136 149.36,-136 233.72,-136 233.72,-136 239.72,-136 245.72,-142 245.72,-148 245.72,-148 245.72,-160 245.72,-160 245.72,-166 239.72,-172 233.72,-172"/>
+<text xml:space="preserve" text-anchor="middle" x="191.54" y="-147.62" font-family="Helvetica,sans-Serif" font-size="15.00">Bibliotheque</text>
+</g>
+<!-- commande -->
+<g id="p2-node3" class="node">
+<title>commande</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M421.33,-240C421.33,-240 340.72,-240 340.72,-240 334.72,-240 328.72,-234 328.72,-228 328.72,-228 328.72,-216 328.72,-216 328.72,-210 334.72,-204 340.72,-204 340.72,-204 421.33,-204 421.33,-204 427.33,-204 433.33,-210 433.33,-216 433.33,-216 433.33,-228 433.33,-228 433.33,-234 427.33,-240 421.33,-240"/>
+<text xml:space="preserve" text-anchor="middle" x="381.03" y="-215.62" font-family="Helvetica,sans-Serif" font-size="15.00">Commande</text>
+</g>
+<!-- bibliotheque&#45;&gt;commande -->
+<g id="p2-edge2" class="edge">
+<title>bibliotheque&#45;&gt;commande</title>
+<path fill="none" stroke="#748b9d" d="M243.77,-172.58C270.12,-182.14 302.15,-193.75 328.53,-203.32"/>
+<text xml:space="preserve" text-anchor="middle" x="313.65" y="-185.51" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="258.65" y="-181.5" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- employe -->
+<g id="p2-node5" class="node">
+<title>employe</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M411.58,-36C411.58,-36 350.47,-36 350.47,-36 344.47,-36 338.47,-30 338.47,-24 338.47,-24 338.47,-12 338.47,-12 338.47,-6 344.47,0 350.47,0 350.47,0 411.58,0 411.58,0 417.58,0 423.58,-6 423.58,-12 423.58,-12 423.58,-24 423.58,-24 423.58,-30 417.58,-36 411.58,-36"/>
+<text xml:space="preserve" text-anchor="middle" x="381.03" y="-11.62" font-family="Helvetica,sans-Serif" font-size="15.00">Employe</text>
+</g>
+<!-- bibliotheque&#45;&gt;employe -->
+<g id="p2-edge4" class="edge">
+<title>bibliotheque&#45;&gt;employe</title>
+<path fill="none" stroke="#748b9d" d="M223.04,-135.36C230.57,-130.53 238.54,-125.21 245.72,-120 284.32,-92 290.35,-80.32 328.72,-52 335.77,-46.8 343.57,-41.44 350.91,-36.56"/>
+<text xml:space="preserve" text-anchor="middle" x="331.33" y="-36.17" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="242.69" y="-127.16" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- rayon -->
+<g id="p2-node10" class="node">
+<title>rayon</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M404.08,-104C404.08,-104 357.97,-104 357.97,-104 351.97,-104 345.97,-98 345.97,-92 345.97,-92 345.97,-80 345.97,-80 345.97,-74 351.97,-68 357.97,-68 357.97,-68 404.08,-68 404.08,-68 410.08,-68 416.08,-74 416.08,-80 416.08,-80 416.08,-92 416.08,-92 416.08,-98 410.08,-104 404.08,-104"/>
+<text xml:space="preserve" text-anchor="middle" x="381.03" y="-79.62" font-family="Helvetica,sans-Serif" font-size="15.00">Rayon</text>
+</g>
+<!-- bibliotheque&#45;&gt;rayon -->
+<g id="p2-edge10" class="edge">
+<title>bibliotheque&#45;&gt;rayon</title>
+<path fill="none" stroke="#748b9d" d="M243.77,-135.42C276.08,-123.7 316.94,-108.88 345.45,-98.54"/>
+<text xml:space="preserve" text-anchor="middle" x="325.46" y="-93.37" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="263.76" y="-131.69" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- salle -->
+<g id="p2-node12" class="node">
+<title>salle</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M398.83,-172C398.83,-172 363.22,-172 363.22,-172 357.22,-172 351.22,-166 351.22,-160 351.22,-160 351.22,-148 351.22,-148 351.22,-142 357.22,-136 363.22,-136 363.22,-136 398.83,-136 398.83,-136 404.83,-136 410.83,-142 410.83,-148 410.83,-148 410.83,-160 410.83,-160 410.83,-166 404.83,-172 398.83,-172"/>
+<text xml:space="preserve" text-anchor="middle" x="381.03" y="-147.62" font-family="Helvetica,sans-Serif" font-size="15.00">Salle</text>
+</g>
+<!-- bibliotheque&#45;&gt;salle -->
+<g id="p2-edge13" class="edge">
+<title>bibliotheque&#45;&gt;salle</title>
+<path fill="none" stroke="#748b9d" d="M246.27,-154C280.24,-154 322.85,-154 350.73,-154"/>
+<text xml:space="preserve" text-anchor="middle" x="332.19" y="-142.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="264.81" y="-157.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- categorie -->
+<g id="p2-node2" class="node">
+<title>categorie</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M225.47,-104C225.47,-104 157.61,-104 157.61,-104 151.61,-104 145.61,-98 145.61,-92 145.61,-92 145.61,-80 145.61,-80 145.61,-74 151.61,-68 157.61,-68 157.61,-68 225.47,-68 225.47,-68 231.47,-68 237.47,-74 237.47,-80 237.47,-80 237.47,-92 237.47,-92 237.47,-98 231.47,-104 225.47,-104"/>
+<text xml:space="preserve" text-anchor="middle" x="191.54" y="-79.62" font-family="Helvetica,sans-Serif" font-size="15.00">Categorie</text>
+</g>
+<!-- categorie&#45;&gt;rayon -->
+<g id="p2-edge11" class="edge">
+<title>categorie&#45;&gt;rayon</title>
+<path fill="none" stroke="#748b9d" d="M237.92,-86C270.98,-86 315.08,-86 345.33,-86"/>
+<text xml:space="preserve" text-anchor="middle" x="326.79" y="-74.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="256.47" y="-89.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- ligne_commande -->
+<g id="p2-node9" class="node">
+<title>ligne_commande</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M646.44,-240C646.44,-240 528.33,-240 528.33,-240 522.33,-240 516.33,-234 516.33,-228 516.33,-228 516.33,-216 516.33,-216 516.33,-210 522.33,-204 528.33,-204 528.33,-204 646.44,-204 646.44,-204 652.44,-204 658.44,-210 658.44,-216 658.44,-216 658.44,-228 658.44,-228 658.44,-234 652.44,-240 646.44,-240"/>
+<text xml:space="preserve" text-anchor="middle" x="587.39" y="-215.62" font-family="Helvetica,sans-Serif" font-size="15.00">Ligne commande</text>
+</g>
+<!-- commande&#45;&gt;ligne_commande -->
+<g id="p2-edge8" class="edge">
+<title>commande&#45;&gt;ligne_commande</title>
+<path fill="none" stroke="#748b9d" d="M433.86,-222C458.69,-222 488.81,-222 515.71,-222"/>
+<text xml:space="preserve" text-anchor="middle" x="497.16" y="-210.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="452.4" y="-225.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- edition -->
+<g id="p2-node4" class="node">
+<title>edition</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M405.21,-308C405.21,-308 356.85,-308 356.85,-308 350.85,-308 344.85,-302 344.85,-296 344.85,-296 344.85,-284 344.85,-284 344.85,-278 350.85,-272 356.85,-272 356.85,-272 405.21,-272 405.21,-272 411.21,-272 417.21,-278 417.21,-284 417.21,-284 417.21,-296 417.21,-296 417.21,-302 411.21,-308 405.21,-308"/>
+<text xml:space="preserve" text-anchor="middle" x="381.03" y="-283.62" font-family="Helvetica,sans-Serif" font-size="15.00">Edition</text>
+</g>
+<!-- edition&#45;&gt;ligne_commande -->
+<g id="p2-edge9" class="edge">
+<title>edition&#45;&gt;ligne_commande</title>
+<path fill="none" stroke="#748b9d" d="M417.62,-278.16C448.73,-267.81 494.41,-252.6 530.41,-240.63"/>
+<text xml:space="preserve" text-anchor="middle" x="510.45" y="-234.92" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="437.58" y="-274.96" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- exemplaire -->
+<g id="p2-node6" class="node">
+<title>exemplaire</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M831.05,-206C831.05,-206 753.44,-206 753.44,-206 747.44,-206 741.44,-200 741.44,-194 741.44,-194 741.44,-182 741.44,-182 741.44,-176 747.44,-170 753.44,-170 753.44,-170 831.05,-170 831.05,-170 837.05,-170 843.05,-176 843.05,-182 843.05,-182 843.05,-194 843.05,-194 843.05,-200 837.05,-206 831.05,-206"/>
+<text xml:space="preserve" text-anchor="middle" x="792.25" y="-181.62" font-family="Helvetica,sans-Serif" font-size="15.00">Exemplaire</text>
+</g>
+<!-- reparation -->
+<g id="p2-node11" class="node">
+<title>reparation</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M1014.16,-206C1014.16,-206 938.05,-206 938.05,-206 932.05,-206 926.05,-200 926.05,-194 926.05,-194 926.05,-182 926.05,-182 926.05,-176 932.05,-170 938.05,-170 938.05,-170 1014.16,-170 1014.16,-170 1020.16,-170 1026.16,-176 1026.16,-182 1026.16,-182 1026.16,-194 1026.16,-194 1026.16,-200 1020.16,-206 1014.16,-206"/>
+<text xml:space="preserve" text-anchor="middle" x="976.11" y="-181.62" font-family="Helvetica,sans-Serif" font-size="15.00">Reparation</text>
+</g>
+<!-- exemplaire&#45;&gt;reparation -->
+<g id="p2-edge12" class="edge">
+<title>exemplaire&#45;&gt;reparation</title>
+<path fill="none" stroke="#748b9d" d="M843.42,-188C868.97,-188 899.93,-188 925.41,-188"/>
+<text xml:space="preserve" text-anchor="middle" x="906.86" y="-176.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="861.96" y="-191.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- fonction -->
+<g id="p2-node7" class="node">
+<title>fonction</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M221.72,-36C221.72,-36 161.36,-36 161.36,-36 155.36,-36 149.36,-30 149.36,-24 149.36,-24 149.36,-12 149.36,-12 149.36,-6 155.36,0 161.36,0 161.36,0 221.72,0 221.72,0 227.72,0 233.72,-6 233.72,-12 233.72,-12 233.72,-24 233.72,-24 233.72,-30 227.72,-36 221.72,-36"/>
+<text xml:space="preserve" text-anchor="middle" x="191.54" y="-11.62" font-family="Helvetica,sans-Serif" font-size="15.00">Fonction</text>
+</g>
+<!-- fonction&#45;&gt;employe -->
+<g id="p2-edge5" class="edge">
+<title>fonction&#45;&gt;employe</title>
+<path fill="none" stroke="#748b9d" d="M234.15,-18C265,-18 306.9,-18 337.88,-18"/>
+<text xml:space="preserve" text-anchor="middle" x="319.34" y="-6.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="252.69" y="-21.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- fournisseur -->
+<g id="p2-node8" class="node">
+<title>fournisseur</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M232.6,-240C232.6,-240 150.49,-240 150.49,-240 144.49,-240 138.49,-234 138.49,-228 138.49,-228 138.49,-216 138.49,-216 138.49,-210 144.49,-204 150.49,-204 150.49,-204 232.6,-204 232.6,-204 238.6,-204 244.6,-210 244.6,-216 244.6,-216 244.6,-228 244.6,-228 244.6,-234 238.6,-240 232.6,-240"/>
+<text xml:space="preserve" text-anchor="middle" x="191.54" y="-215.62" font-family="Helvetica,sans-Serif" font-size="15.00">Fournisseur</text>
+</g>
+<!-- fournisseur&#45;&gt;commande -->
+<g id="p2-edge3" class="edge">
+<title>fournisseur&#45;&gt;commande</title>
+<path fill="none" stroke="#748b9d" d="M245.26,-222C271.15,-222 302.23,-222 328.02,-222"/>
+<text xml:space="preserve" text-anchor="middle" x="309.48" y="-210.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="263.81" y="-225.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- ligne_commande&#45;&gt;exemplaire -->
+<g id="p2-edge6" class="edge">
+<title>ligne_commande&#45;&gt;exemplaire</title>
+<path fill="none" stroke="#748b9d" d="M659.05,-210.16C686.04,-205.63 716.23,-200.57 740.94,-196.43"/>
+<text xml:space="preserve" text-anchor="middle" x="721.42" y="-187.66" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="678.58" y="-210.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- rayon&#45;&gt;exemplaire -->
+<g id="p2-edge7" class="edge">
+<title>rayon&#45;&gt;exemplaire</title>
+<path fill="none" stroke="#748b9d" d="M416.56,-94.61C488.92,-112.64 656.67,-154.46 740.98,-175.47"/>
+<text xml:space="preserve" text-anchor="middle" x="724.8" y="-159.27" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="432.74" y="-101.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- ville -->
+<g id="p2-node13" class="node">
+<title>ville</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M42.36,-172C42.36,-172 12,-172 12,-172 6,-172 0,-166 0,-160 0,-160 0,-148 0,-148 0,-142 6,-136 12,-136 12,-136 42.36,-136 42.36,-136 48.36,-136 54.36,-142 54.36,-148 54.36,-148 54.36,-160 54.36,-160 54.36,-166 48.36,-172 42.36,-172"/>
+<text xml:space="preserve" text-anchor="middle" x="27.18" y="-147.62" font-family="Helvetica,sans-Serif" font-size="15.00">Ville</text>
+</g>
+<!-- ville&#45;&gt;bibliotheque -->
+<g id="p2-edge1" class="edge">
+<title>ville&#45;&gt;bibliotheque</title>
+<path fill="none" stroke="#748b9d" d="M54.99,-154C77.15,-154 109.3,-154 136.74,-154"/>
+<text xml:space="preserve" text-anchor="middle" x="118.19" y="-142.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="73.53" y="-157.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+</g>
+</svg>
+</section><section id="g2"><h2>03 &nbsp; Prêts, réservations et règlements</h2><svg width="703pt" height="390pt"
+ viewBox="0.00 0.00 703.00 390.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="p3-graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 368.76)">
+<title>G</title>
+<polygon fill="white" stroke="none" points="-21.6,21.6 -21.6,-368.76 681.54,-368.76 681.54,21.6 -21.6,21.6"/>
+<!-- adherent -->
+<g id="p3-node1" class="node">
+<title>adherent</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M82.86,-174C82.86,-174 18.75,-174 18.75,-174 12.75,-174 6.75,-168 6.75,-162 6.75,-162 6.75,-150 6.75,-150 6.75,-144 12.75,-138 18.75,-138 18.75,-138 82.86,-138 82.86,-138 88.86,-138 94.86,-144 94.86,-150 94.86,-150 94.86,-162 94.86,-162 94.86,-168 88.86,-174 82.86,-174"/>
+<text xml:space="preserve" text-anchor="middle" x="50.8" y="-149.62" font-family="Helvetica,sans-Serif" font-size="15.00">Adherent</text>
+</g>
+<!-- avis -->
+<g id="p3-node3" class="node">
+<title>avis</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M254.34,-308C254.34,-308 223.23,-308 223.23,-308 217.23,-308 211.23,-302 211.23,-296 211.23,-296 211.23,-284 211.23,-284 211.23,-278 217.23,-272 223.23,-272 223.23,-272 254.34,-272 254.34,-272 260.34,-272 266.34,-278 266.34,-284 266.34,-284 266.34,-296 266.34,-296 266.34,-302 260.34,-308 254.34,-308"/>
+<text xml:space="preserve" text-anchor="middle" x="238.79" y="-283.62" font-family="Helvetica,sans-Serif" font-size="15.00">Avis</text>
+</g>
+<!-- adherent&#45;&gt;avis -->
+<g id="p3-edge2" class="edge">
+<title>adherent&#45;&gt;avis</title>
+<path fill="none" stroke="#748b9d" d="M75.39,-174.63C101.63,-195.14 145.5,-228.83 184.61,-256 192.98,-261.81 202.29,-267.89 210.75,-273.27"/>
+<text xml:space="preserve" text-anchor="middle" x="199.14" y="-252.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="85.41" y="-187.48" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- pret -->
+<g id="p3-node10" class="node">
+<title>pret</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M254.34,-106C254.34,-106 223.23,-106 223.23,-106 217.23,-106 211.23,-100 211.23,-94 211.23,-94 211.23,-82 211.23,-82 211.23,-76 217.23,-70 223.23,-70 223.23,-70 254.34,-70 254.34,-70 260.34,-70 266.34,-76 266.34,-82 266.34,-82 266.34,-94 266.34,-94 266.34,-100 260.34,-106 254.34,-106"/>
+<text xml:space="preserve" text-anchor="middle" x="238.79" y="-81.62" font-family="Helvetica,sans-Serif" font-size="15.00">Pret</text>
+</g>
+<!-- adherent&#45;&gt;pret -->
+<g id="p3-edge6" class="edge">
+<title>adherent&#45;&gt;pret</title>
+<path fill="none" stroke="#748b9d" d="M95.41,-140.06C131.06,-127.02 180.34,-109 210.59,-97.95"/>
+<text xml:space="preserve" text-anchor="middle" x="190.6" y="-92.83" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="115.4" y="-136.28" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- reservation -->
+<g id="p3-node12" class="node">
+<title>reservation</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M472.7,-240C472.7,-240 389.84,-240 389.84,-240 383.84,-240 377.84,-234 377.84,-228 377.84,-228 377.84,-216 377.84,-216 377.84,-210 383.84,-204 389.84,-204 389.84,-204 472.7,-204 472.7,-204 478.7,-204 484.7,-210 484.7,-216 484.7,-216 484.7,-228 484.7,-228 484.7,-234 478.7,-240 472.7,-240"/>
+<text xml:space="preserve" text-anchor="middle" x="431.27" y="-215.62" font-family="Helvetica,sans-Serif" font-size="15.00">Reservation</text>
+</g>
+<!-- adherent&#45;&gt;reservation -->
+<g id="p3-edge10" class="edge">
+<title>adherent&#45;&gt;reservation</title>
+<path fill="none" stroke="#748b9d" d="M95.16,-160.29C143.62,-165.42 224.29,-174.98 292.97,-188 321.08,-193.33 352.04,-200.85 377.44,-207.46"/>
+<text xml:space="preserve" text-anchor="middle" x="361.35" y="-191.12" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="112.8" y="-165.28" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- amende -->
+<g id="p3-node2" class="node">
+<title>amende</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M460.7,-172C460.7,-172 401.84,-172 401.84,-172 395.84,-172 389.84,-166 389.84,-160 389.84,-160 389.84,-148 389.84,-148 389.84,-142 395.84,-136 401.84,-136 401.84,-136 460.7,-136 460.7,-136 466.7,-136 472.7,-142 472.7,-148 472.7,-148 472.7,-160 472.7,-160 472.7,-166 466.7,-172 460.7,-172"/>
+<text xml:space="preserve" text-anchor="middle" x="431.27" y="-147.62" font-family="Helvetica,sans-Serif" font-size="15.00">Amende</text>
+</g>
+<!-- paiement -->
+<g id="p3-node9" class="node">
+<title>paiement</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M647.94,-172C647.94,-172 581.58,-172 581.58,-172 575.58,-172 569.58,-166 569.58,-160 569.58,-160 569.58,-148 569.58,-148 569.58,-142 575.58,-136 581.58,-136 581.58,-136 647.94,-136 647.94,-136 653.94,-136 659.94,-142 659.94,-148 659.94,-148 659.94,-160 659.94,-160 659.94,-166 653.94,-172 647.94,-172"/>
+<text xml:space="preserve" text-anchor="middle" x="614.76" y="-147.62" font-family="Helvetica,sans-Serif" font-size="15.00">Paiement</text>
+</g>
+<!-- amende&#45;&gt;paiement -->
+<g id="p3-edge5" class="edge">
+<title>amende&#45;&gt;paiement</title>
+<path fill="none" stroke="#748b9d" d="M473,-154C501.53,-154 539.66,-154 569.03,-154"/>
+<text xml:space="preserve" text-anchor="middle" x="550.49" y="-142.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="491.55" y="-157.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- bibliotheque -->
+<g id="p3-node4" class="node">
+<title>bibliotheque</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M280.97,-240C280.97,-240 196.61,-240 196.61,-240 190.61,-240 184.61,-234 184.61,-228 184.61,-228 184.61,-216 184.61,-216 184.61,-210 190.61,-204 196.61,-204 196.61,-204 280.97,-204 280.97,-204 286.97,-204 292.97,-210 292.97,-216 292.97,-216 292.97,-228 292.97,-228 292.97,-234 286.97,-240 280.97,-240"/>
+<text xml:space="preserve" text-anchor="middle" x="238.79" y="-215.62" font-family="Helvetica,sans-Serif" font-size="15.00">Bibliotheque</text>
+</g>
+<!-- bibliotheque&#45;&gt;reservation -->
+<g id="p3-edge11" class="edge">
+<title>bibliotheque&#45;&gt;reservation</title>
+<path fill="none" stroke="#748b9d" d="M293.61,-222C319.8,-222 351.17,-222 377.24,-222"/>
+<text xml:space="preserve" text-anchor="middle" x="358.7" y="-210.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="312.16" y="-225.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- employe -->
+<g id="p3-node5" class="node">
+<title>employe</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M81.36,-106C81.36,-106 20.25,-106 20.25,-106 14.25,-106 8.25,-100 8.25,-94 8.25,-94 8.25,-82 8.25,-82 8.25,-76 14.25,-70 20.25,-70 20.25,-70 81.36,-70 81.36,-70 87.36,-70 93.36,-76 93.36,-82 93.36,-82 93.36,-94 93.36,-94 93.36,-100 87.36,-106 81.36,-106"/>
+<text xml:space="preserve" text-anchor="middle" x="50.8" y="-81.62" font-family="Helvetica,sans-Serif" font-size="15.00">Employe</text>
+</g>
+<!-- employe&#45;&gt;pret -->
+<g id="p3-edge7" class="edge">
+<title>employe&#45;&gt;pret</title>
+<path fill="none" stroke="#748b9d" d="M94.01,-88C129.8,-88 180.08,-88 210.72,-88"/>
+<text xml:space="preserve" text-anchor="middle" x="192.17" y="-76.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="112.55" y="-91.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- exemplaire -->
+<g id="p3-node6" class="node">
+<title>exemplaire</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M89.61,-38C89.61,-38 12,-38 12,-38 6,-38 0,-32 0,-26 0,-26 0,-14 0,-14 0,-8 6,-2 12,-2 12,-2 89.61,-2 89.61,-2 95.61,-2 101.61,-8 101.61,-14 101.61,-14 101.61,-26 101.61,-26 101.61,-32 95.61,-38 89.61,-38"/>
+<text xml:space="preserve" text-anchor="middle" x="50.8" y="-13.62" font-family="Helvetica,sans-Serif" font-size="15.00">Exemplaire</text>
+</g>
+<!-- exemplaire&#45;&gt;pret -->
+<g id="p3-edge8" class="edge">
+<title>exemplaire&#45;&gt;pret</title>
+<path fill="none" stroke="#748b9d" d="M102.14,-38.4C137.1,-51.18 182.33,-67.72 210.71,-78.1"/>
+<text xml:space="preserve" text-anchor="middle" x="195.87" y="-60.25" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="116.98" y="-47.36" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- notification -->
+<g id="p3-node7" class="node">
+<title>notification</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M469.7,-104C469.7,-104 392.84,-104 392.84,-104 386.84,-104 380.84,-98 380.84,-92 380.84,-92 380.84,-80 380.84,-80 380.84,-74 386.84,-68 392.84,-68 392.84,-68 469.7,-68 469.7,-68 475.7,-68 481.7,-74 481.7,-80 481.7,-80 481.7,-92 481.7,-92 481.7,-98 475.7,-104 469.7,-104"/>
+<text xml:space="preserve" text-anchor="middle" x="431.27" y="-79.62" font-family="Helvetica,sans-Serif" font-size="15.00">Notification</text>
+</g>
+<!-- ouvrage -->
+<g id="p3-node8" class="node">
+<title>ouvrage</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M81.36,-341C81.36,-341 20.25,-341 20.25,-341 14.25,-341 8.25,-335 8.25,-329 8.25,-329 8.25,-317 8.25,-317 8.25,-311 14.25,-305 20.25,-305 20.25,-305 81.36,-305 81.36,-305 87.36,-305 93.36,-311 93.36,-317 93.36,-317 93.36,-329 93.36,-329 93.36,-335 87.36,-341 81.36,-341"/>
+<text xml:space="preserve" text-anchor="middle" x="50.8" y="-316.62" font-family="Helvetica,sans-Serif" font-size="15.00">Ouvrage</text>
+</g>
+<!-- ouvrage&#45;&gt;avis -->
+<g id="p3-edge3" class="edge">
+<title>ouvrage&#45;&gt;avis</title>
+<path fill="none" stroke="#748b9d" d="M94.01,-315.51C129.8,-309.16 180.08,-300.24 210.72,-294.8"/>
+<text xml:space="preserve" text-anchor="middle" x="191.15" y="-286.22" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="113.58" y="-315.2" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- ouvrage&#45;&gt;reservation -->
+<g id="p3-edge12" class="edge">
+<title>ouvrage&#45;&gt;reservation</title>
+<path fill="none" stroke="#748b9d" d="M94.03,-331.1C143.2,-338.76 226.19,-346.09 292.97,-324 342.87,-307.49 389.41,-265.05 413.37,-240.43"/>
+<text xml:space="preserve" text-anchor="middle" x="394.98" y="-243.83" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="111.32" y="-336.71" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- pret&#45;&gt;amende -->
+<g id="p3-edge1" class="edge">
+<title>pret&#45;&gt;amende</title>
+<path fill="none" stroke="#748b9d" d="M266.68,-97.32C298.57,-108.37 352.08,-126.91 389.18,-139.76"/>
+<text xml:space="preserve" text-anchor="middle" x="374.11" y="-122.16" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="281.75" y="-106.02" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,1</text>
+</g>
+<!-- pret&#45;&gt;notification -->
+<g id="p3-edge4" class="edge">
+<title>pret&#45;&gt;notification</title>
+<path fill="none" stroke="#748b9d" d="M266.68,-87.72C296.11,-87.41 343.95,-86.91 380.31,-86.52"/>
+<text xml:space="preserve" text-anchor="middle" x="361.69" y="-74.78" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="285.3" y="-90.56" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- prolongation -->
+<g id="p3-node11" class="node">
+<title>prolongation</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M474.58,-36C474.58,-36 387.97,-36 387.97,-36 381.97,-36 375.97,-30 375.97,-24 375.97,-24 375.97,-12 375.97,-12 375.97,-6 381.97,0 387.97,0 387.97,0 474.58,0 474.58,0 480.58,0 486.58,-6 486.58,-12 486.58,-12 486.58,-24 486.58,-24 486.58,-30 480.58,-36 474.58,-36"/>
+<text xml:space="preserve" text-anchor="middle" x="431.27" y="-11.62" font-family="Helvetica,sans-Serif" font-size="15.00">Prolongation</text>
+</g>
+<!-- pret&#45;&gt;prolongation -->
+<g id="p3-edge9" class="edge">
+<title>pret&#45;&gt;prolongation</title>
+<path fill="none" stroke="#748b9d" d="M266.68,-78.12C295.91,-67.38 343.28,-49.97 379.55,-36.64"/>
+<text xml:space="preserve" text-anchor="middle" x="359.56" y="-31.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="286.67" y="-74.31" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- pret&#45;&gt;reservation -->
+<g id="p3-edge13" class="edge">
+<title>pret&#45;&gt;reservation</title>
+<path fill="none" stroke="#748b9d" d="M264,-106.62C290.93,-127.13 335.93,-160.82 375.97,-188 383.52,-193.12 391.8,-198.45 399.57,-203.33"/>
+<text xml:space="preserve" text-anchor="middle" x="387.87" y="-182.66" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,1</text>
+<text xml:space="preserve" text-anchor="middle" x="274.24" y="-119.35" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,1</text>
+</g>
+</g>
+</svg>
+</section><section id="g3"><h2>04 &nbsp; Adhésions et animations</h2><svg width="543pt" height="351pt"
+ viewBox="0.00 0.00 543.00 351.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="p4-graph0" class="graph" transform="scale(1 1) rotate(0) translate(21.6 329.6)">
+<title>G</title>
+<polygon fill="white" stroke="none" points="-21.6,21.6 -21.6,-329.6 521.68,-329.6 521.68,21.6 -21.6,21.6"/>
+<!-- abonnement -->
+<g id="p4-node1" class="node">
+<title>abonnement</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M488.08,-36C488.08,-36 399.97,-36 399.97,-36 393.97,-36 387.97,-30 387.97,-24 387.97,-24 387.97,-12 387.97,-12 387.97,-6 393.97,0 399.97,0 399.97,0 488.08,0 488.08,0 494.08,0 500.08,-6 500.08,-12 500.08,-12 500.08,-24 500.08,-24 500.08,-30 494.08,-36 488.08,-36"/>
+<text xml:space="preserve" text-anchor="middle" x="444.03" y="-11.62" font-family="Helvetica,sans-Serif" font-size="15.00">Abonnement</text>
+</g>
+<!-- adherent -->
+<g id="p4-node2" class="node">
+<title>adherent</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M290.35,-104C290.35,-104 226.24,-104 226.24,-104 220.24,-104 214.24,-98 214.24,-92 214.24,-92 214.24,-80 214.24,-80 214.24,-74 220.24,-68 226.24,-68 226.24,-68 290.35,-68 290.35,-68 296.35,-68 302.35,-74 302.35,-80 302.35,-80 302.35,-92 302.35,-92 302.35,-98 296.35,-104 290.35,-104"/>
+<text xml:space="preserve" text-anchor="middle" x="258.29" y="-79.62" font-family="Helvetica,sans-Serif" font-size="15.00">Adherent</text>
+</g>
+<!-- adherent&#45;&gt;abonnement -->
+<g id="p4-edge1" class="edge">
+<title>adherent&#45;&gt;abonnement</title>
+<path fill="none" stroke="#748b9d" d="M302.83,-69.88C329.79,-59.91 364.5,-47.06 392.64,-36.65"/>
+<text xml:space="preserve" text-anchor="middle" x="372.65" y="-31.61" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="322.82" y="-66.02" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- carte -->
+<g id="p4-node5" class="node">
+<title>carte</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M464.08,-104C464.08,-104 423.97,-104 423.97,-104 417.97,-104 411.97,-98 411.97,-92 411.97,-92 411.97,-80 411.97,-80 411.97,-74 417.97,-68 423.97,-68 423.97,-68 464.08,-68 464.08,-68 470.08,-68 476.08,-74 476.08,-80 476.08,-80 476.08,-92 476.08,-92 476.08,-98 470.08,-104 464.08,-104"/>
+<text xml:space="preserve" text-anchor="middle" x="444.03" y="-79.62" font-family="Helvetica,sans-Serif" font-size="15.00">Carte</text>
+</g>
+<!-- adherent&#45;&gt;carte -->
+<g id="p4-edge8" class="edge">
+<title>adherent&#45;&gt;carte</title>
+<path fill="none" stroke="#748b9d" d="M302.83,-86C336.15,-86 381.33,-86 411.29,-86"/>
+<text xml:space="preserve" text-anchor="middle" x="392.75" y="-74.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="321.38" y="-89.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,1</text>
+</g>
+<!-- participation -->
+<g id="p4-node8" class="node">
+<title>participation</title>
+<path fill="#fff0d7" stroke="#b55a12" stroke-width="1.4" d="M486.58,-206C486.58,-206 401.47,-206 401.47,-206 395.47,-206 389.47,-200 389.47,-194 389.47,-194 389.47,-182 389.47,-182 389.47,-176 395.47,-170 401.47,-170 401.47,-170 486.58,-170 486.58,-170 492.58,-170 498.58,-176 498.58,-182 498.58,-182 498.58,-194 498.58,-194 498.58,-200 492.58,-206 486.58,-206"/>
+<text xml:space="preserve" text-anchor="middle" x="444.03" y="-181.62" font-family="Helvetica,sans-Serif" font-size="15.00">Participation</text>
+</g>
+<!-- adherent&#45;&gt;participation -->
+<g id="p4-edge9" class="edge">
+<title>adherent&#45;&gt;participation</title>
+<path fill="none" stroke="#748b9d" d="M292.56,-104.47C325.66,-122.84 376.16,-150.88 409.38,-169.32"/>
+<text xml:space="preserve" text-anchor="middle" x="396.8" y="-149.32" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="305.14" y="-115.57" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- animation -->
+<g id="p4-node3" class="node">
+<title>animation</title>
+<path fill="#dcf4ec" stroke="#10766f" stroke-width="1.4" d="M292.97,-206C292.97,-206 223.61,-206 223.61,-206 217.61,-206 211.61,-200 211.61,-194 211.61,-194 211.61,-182 211.61,-182 211.61,-176 217.61,-170 223.61,-170 223.61,-170 292.97,-170 292.97,-170 298.97,-170 304.97,-176 304.97,-182 304.97,-182 304.97,-194 304.97,-194 304.97,-200 298.97,-206 292.97,-206"/>
+<text xml:space="preserve" text-anchor="middle" x="258.29" y="-181.62" font-family="Helvetica,sans-Serif" font-size="15.00">Animation</text>
+</g>
+<!-- animation&#45;&gt;participation -->
+<g id="p4-edge10" class="edge">
+<title>animation&#45;&gt;participation</title>
+<path fill="none" stroke="#748b9d" d="M305.65,-188C330.96,-188 362.42,-188 388.85,-188"/>
+<text xml:space="preserve" text-anchor="middle" x="370.3" y="-176.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="324.2" y="-191.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- bibliotheque -->
+<g id="p4-node4" class="node">
+<title>bibliotheque</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M106.49,-104C106.49,-104 22.13,-104 22.13,-104 16.12,-104 10.12,-98 10.12,-92 10.12,-92 10.12,-80 10.12,-80 10.12,-74 16.12,-68 22.12,-68 22.12,-68 106.49,-68 106.49,-68 112.49,-68 118.49,-74 118.49,-80 118.49,-80 118.49,-92 118.49,-92 118.49,-98 112.49,-104 106.49,-104"/>
+<text xml:space="preserve" text-anchor="middle" x="64.31" y="-79.62" font-family="Helvetica,sans-Serif" font-size="15.00">Bibliotheque</text>
+</g>
+<!-- bibliotheque&#45;&gt;adherent -->
+<g id="p4-edge3" class="edge">
+<title>bibliotheque&#45;&gt;adherent</title>
+<path fill="none" stroke="#748b9d" d="M119.04,-86C148.88,-86 185.53,-86 213.59,-86"/>
+<text xml:space="preserve" text-anchor="middle" x="195.05" y="-74.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="137.58" y="-89.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- employe -->
+<g id="p4-node6" class="node">
+<title>employe</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M94.86,-308C94.86,-308 33.75,-308 33.75,-308 27.75,-308 21.75,-302 21.75,-296 21.75,-296 21.75,-284 21.75,-284 21.75,-278 27.75,-272 33.75,-272 33.75,-272 94.86,-272 94.86,-272 100.86,-272 106.86,-278 106.86,-284 106.86,-284 106.86,-296 106.86,-296 106.86,-302 100.86,-308 94.86,-308"/>
+<text xml:space="preserve" text-anchor="middle" x="64.31" y="-283.62" font-family="Helvetica,sans-Serif" font-size="15.00">Employe</text>
+</g>
+<!-- employe&#45;&gt;animation -->
+<g id="p4-edge5" class="edge">
+<title>employe&#45;&gt;animation</title>
+<path fill="none" stroke="#748b9d" d="M100.07,-271.53C134.65,-253.16 187.42,-225.12 222.13,-206.68"/>
+<text xml:space="preserve" text-anchor="middle" x="202.24" y="-204.31" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="119.96" y="-264.99" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- formule -->
+<g id="p4-node7" class="node">
+<title>formule</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M287.35,-36C287.35,-36 229.24,-36 229.24,-36 223.24,-36 217.24,-30 217.24,-24 217.24,-24 217.24,-12 217.24,-12 217.24,-6 223.24,0 229.24,0 229.24,0 287.35,0 287.35,0 293.35,0 299.35,-6 299.35,-12 299.35,-12 299.35,-24 299.35,-24 299.35,-30 293.35,-36 287.35,-36"/>
+<text xml:space="preserve" text-anchor="middle" x="258.29" y="-11.62" font-family="Helvetica,sans-Serif" font-size="15.00">Formule</text>
+</g>
+<!-- formule&#45;&gt;abonnement -->
+<g id="p4-edge2" class="edge">
+<title>formule&#45;&gt;abonnement</title>
+<path fill="none" stroke="#748b9d" d="M299.61,-18C325.39,-18 359.17,-18 387.47,-18"/>
+<text xml:space="preserve" text-anchor="middle" x="368.92" y="-6.06" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="318.16" y="-21.04" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- salle -->
+<g id="p4-node9" class="node">
+<title>salle</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M82.11,-240C82.11,-240 46.5,-240 46.5,-240 40.5,-240 34.5,-234 34.5,-228 34.5,-228 34.5,-216 34.5,-216 34.5,-210 40.5,-204 46.5,-204 46.5,-204 82.11,-204 82.11,-204 88.11,-204 94.11,-210 94.11,-216 94.11,-216 94.11,-228 94.11,-228 94.11,-234 88.11,-240 82.11,-240"/>
+<text xml:space="preserve" text-anchor="middle" x="64.31" y="-215.62" font-family="Helvetica,sans-Serif" font-size="15.00">Salle</text>
+</g>
+<!-- salle&#45;&gt;animation -->
+<g id="p4-edge6" class="edge">
+<title>salle&#45;&gt;animation</title>
+<path fill="none" stroke="#748b9d" d="M94.46,-216.84C125.41,-211.36 174.75,-202.62 211.01,-196.2"/>
+<text xml:space="preserve" text-anchor="middle" x="191.45" y="-187.6" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="114.03" y="-216.53" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- type_animation -->
+<g id="p4-node10" class="node">
+<title>type_animation</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M116.61,-172C116.61,-172 12,-172 12,-172 6,-172 0,-166 0,-160 0,-160 0,-148 0,-148 0,-142 6,-136 12,-136 12,-136 116.61,-136 116.61,-136 122.61,-136 128.61,-142 128.61,-148 128.61,-148 128.61,-160 128.61,-160 128.61,-166 122.61,-172 116.61,-172"/>
+<text xml:space="preserve" text-anchor="middle" x="64.31" y="-147.62" font-family="Helvetica,sans-Serif" font-size="15.00">Type animation</text>
+</g>
+<!-- type_animation&#45;&gt;animation -->
+<g id="p4-edge7" class="edge">
+<title>type_animation&#45;&gt;animation</title>
+<path fill="none" stroke="#748b9d" d="M129.23,-165.32C155.96,-170.05 186.43,-175.45 210.94,-179.79"/>
+<text xml:space="preserve" text-anchor="middle" x="193.99" y="-164.73" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="146.19" y="-171.48" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+<!-- ville -->
+<g id="p4-node11" class="node">
+<title>ville</title>
+<path fill="#edf5ff" stroke="#41678c" stroke-width="1.4" d="M79.49,-36C79.49,-36 49.13,-36 49.13,-36 43.13,-36 37.13,-30 37.13,-24 37.13,-24 37.13,-12 37.13,-12 37.13,-6 43.13,0 49.13,0 49.13,0 79.49,0 79.49,0 85.49,0 91.49,-6 91.49,-12 91.49,-12 91.49,-24 91.49,-24 91.49,-30 85.49,-36 79.49,-36"/>
+<text xml:space="preserve" text-anchor="middle" x="64.31" y="-11.62" font-family="Helvetica,sans-Serif" font-size="15.00">Ville</text>
+</g>
+<!-- ville&#45;&gt;adherent -->
+<g id="p4-edge4" class="edge">
+<title>ville&#45;&gt;adherent</title>
+<path fill="none" stroke="#748b9d" d="M92,-27.46C123.53,-38.62 176.41,-57.35 213.86,-70.62"/>
+<text xml:space="preserve" text-anchor="middle" x="198.88" y="-52.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">1,1</text>
+<text xml:space="preserve" text-anchor="middle" x="106.98" y="-36.26" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#223952">0,N</text>
+</g>
+</g>
+</svg>
+</section>
+</html>

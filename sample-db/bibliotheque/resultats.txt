@@ -1,0 +1,62 @@
+Bibliothèque · Restauration PostgreSQL 16.16 du 18 décembre 2026
+Jeu initial du 13 décembre 2026. La dernière valeur varie avec CURRENT_DATE.
+
+BEGIN
+SET
+psql:controles.sql:28: NOTICE:  35 tables, 6 vues, 46 clés étrangères, 282246 lignes
+DO
+           controle            | anomalies
+-------------------------------+-----------
+ Prêts simultanés              |         0
+ Prêt sans abonnement          |         0
+ Réparation pendant un prêt    |         0
+ Réservation incohérente       |         0
+ Montant incorrect             |         0
+ Paiement excessif ou anticipé |         0
+ Salle surchargée              |         0
+ Date incohérente              |         0
+ Stock incorrect               |         0
+(9 rows)
+
+    statut     | count
+---------------+-------
+ Disponible    |  8429
+ En prêt       |  3478
+ En réparation |   333
+(3 rows)
+
+ retards_reference
+-------------------
+              1005
+(1 row)
+
+ amendes_impayees | total_euros
+------------------+-------------
+             2159 |     3764.00
+(1 row)
+
+  id  |           titre           | emprunts | lecteurs
+------+---------------------------+----------+----------
+  321 | Lou au musée              |       82 |       81
+  655 | Le silence de la mer      |       82 |       82
+ 1008 | Le piano des quatre vents |       79 |       77
+  635 | La cour des souvenirs     |       74 |       74
+  978 | Milo au musée             |       74 |       73
+(5 rows)
+
+ cles_etrangeres
+-----------------
+              46
+(1 row)
+
+ ouvrages_incomplets
+---------------------
+                   0
+(1 row)
+
+ date_serveur | retards_du_jour
+--------------+-----------------
+ 2026-12-18   |            1617
+(1 row)
+
+COMMIT
