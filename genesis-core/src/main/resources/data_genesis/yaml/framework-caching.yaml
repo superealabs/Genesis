@@ -166,8 +166,10 @@
             {
               provide: 'KEYV_INSTANCE',
               useFactory: () => {
+                const redisUrl = process.env.REDIS_URL;
+                if (!redisUrl) throw new Error('REDIS_URL is required when Redis caching is enabled');
                 const keyv = new Keyv({
-                  store: new KeyvRedis('redis://localhost:6379'),
+                  store: new KeyvRedis(redisUrl),
                   ttl: 60000, 
                 });
                                   

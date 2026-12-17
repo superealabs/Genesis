@@ -903,6 +903,7 @@
         import org.springframework.web.cors.CorsConfiguration;
         import org.springframework.web.cors.CorsConfigurationSource;
         import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+        import org.springframework.beans.factory.annotation.Value;
         
         import java.util.Arrays;
         import java.util.List;
@@ -911,6 +912,9 @@
         @EnableWebSecurity
         @EnableMethodSecurity
         public class SecurityConfig {
+          @Value("$[CORS_ALLOWED_ORIGINS:http://localhost:5173]")
+          private String corsAllowedOrigins;
+
           public static final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder(); // Password encoding
           public final UserDetailsService userDetailsService;
           private final JwtAuthenticationFilter authFilter;
@@ -967,7 +971,7 @@
           @Bean
           public CorsConfigurationSource corsConfigurationSource() {
             CorsConfiguration configuration = new CorsConfiguration();
-            configuration.setAllowedOrigins(List.of("*")); // Spécifiez explicitement l'origine
+            configuration.setAllowedOriginPatterns(Arrays.asList(corsAllowedOrigins.split(",")));
             return getCorsConfigurationSource(configuration);
           }
         

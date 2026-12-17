@@ -567,6 +567,8 @@
         .cache/
 
         .env
+        .env.*
+        !.env.example
         .env.local
         .env.development.local
         .env.test.local
@@ -2168,6 +2170,8 @@
         .vite/
 
         .env
+        .env.*
+        !.env.example
         .env.local
         .env.development.local
         .env.test.local
@@ -3792,7 +3796,7 @@
         import RestResponse from '@/models/api/RestResponseModel.ts'{{#if useJWT}}
         import { useAuth } from '@/composables/useAuth.ts'{{/if}}
         const instance = axios.create({
-          baseURL: import.meta.env.VITE_APP_API_URL || 'http://localhost:8080',
+          baseURL: import.meta.env.VITE_APP_API_URL,
           headers: {
             'Content-Type': 'application/json',
           },
@@ -8416,27 +8420,27 @@
 
         export const authService = {
             login: (payload: AuthRequest) =>
-                axios.post<ApiResponse<string>>(`$[API_BASE]/auth/login`, payload)
+                axios.post<ApiResponse<string>>(API_BASE + '/auth/login', payload)
                       .then(r => r.data),
 
             // S’appuie sur l’intercepteur axios pour Authorization
             me: () =>
-                axios.get<ApiResponse<any>>(`$[API_BASE]/auth/current`).then(r => r.data),
+                axios.get<ApiResponse<any>>(API_BASE + '/auth/current').then(r => r.data),
 
             register: (payload: RegisterPayload) =>
-                axios.post<ApiResponse<string>>(`$[API_BASE]/auth/register`, payload).then(r => r.data),
+                axios.post<ApiResponse<string>>(API_BASE + '/auth/register', payload).then(r => r.data),
 
             updateProfile: (payload: UpdateRequest) =>
-                axios.patch<ApiResponse<string>>(`$[API_BASE]/auth/update`, payload).then(r => r.data),
+                axios.patch<ApiResponse<string>>(API_BASE + '/auth/update', payload).then(r => r.data),
 
             changePassword: (payload: ChangePasswordRequest) =>
-                axios.post<ApiResponse<string>>(`$[API_BASE]/auth/change-password`, payload).then(r => r.data),
+                axios.post<ApiResponse<string>>(API_BASE + '/auth/change-password', payload).then(r => r.data),
 
             logout: () =>
-                axios.post<ApiResponse<void>>(`$[API_BASE]/auth/logout`, {}).then(r => r.data),
+                axios.post<ApiResponse<void>>(API_BASE + '/auth/logout', {}).then(r => r.data),
 
             refresh: (token: string) =>
-                axios.post<ApiResponse<string>>(`$[API_BASE]/auth/refresh`, { refreshToken: token })
+                axios.post<ApiResponse<string>>(API_BASE + '/auth/refresh', { refreshToken: token })
                     .then(res => res.data),
         };
       destinationPath: "${destinationFolder}/src/services"
