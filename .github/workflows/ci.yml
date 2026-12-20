@@ -31,9 +31,9 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
-      # Trois exécutions Gradle séparées : Core et le plugin IntelliJ ne peuvent pas
-      # encore être dans la même exécution (constat N-24, plugin Kotlin 1.9.24 et Gradle 9.5.1).
-      - name: Core · tests portables
+      # Une seule exécution : build de tous les modules, JAR de la CLI et vérification du plugin.
+      # Le filtre --tests s'applique à :genesis-core:test, que build réutilise.
+      - name: Build, tests portables de Core, CLI et plugin IntelliJ
         # Liste explicite tant que PR-04 n'a pas marqué les tests non portables (tag « local »).
         run: >
           ./gradlew :genesis-core:test
@@ -42,10 +42,9 @@ jobs:
           --tests 'frontend.VueParentChildFormTest'
           --tests 'org.labs.genesis.config.*'
           --tests 'org.labs.genesis.connexion.ScriptDatabaseGenerationTest'
-      - name: CLI · JAR exécutable
-        run: ./gradlew :genesis-cli:shadowJar
-      - name: IntelliJ · construction et vérification du plugin
-        run: ./gradlew :genesis-intellij:buildPlugin :genesis-intellij:verifyPlugin
+          build
+          :genesis-cli:shadowJar
+          :genesis-intellij:verifyPlugin
 
       - name: Rapports JUnit dans le résumé
         if: always()

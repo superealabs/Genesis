@@ -1,7 +1,6 @@
 val projectVersion = rootProject.version
 
 plugins {
-    id("org.jetbrains.kotlin.jvm") version "1.9.24"
     id("org.jetbrains.intellij.platform") version "2.16.0"
 }
 
