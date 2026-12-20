@@ -49,3 +49,8 @@ bin/
 ### Ny Antema logfix
 /_log-fix/
 /graphify-out
+
+### Fichiers parasites de la JVM et paquets VS Code
+hs_err_pid*.log
+replay_pid*.log
+*.vsix
