@@ -23,7 +23,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 **Responsable** Nomena · **Avant** toute autre action
 
 - ~~Chaque personne du [tableau des responsables](../ROADMAP-STABILISATION.md#5-qui-fait-quoi) confirme son temps disponible.~~ **Fait le 20 décembre 2026** : les quatre stagiaires sont disponibles, 1 à 2 heures par jour, bénévolement.
-- Ouvrir les issues N-01 à N-26 (R-9), les milestones J0 à J8, les libellés et le Project « Stabilisation » (R-6).
+- Ouvrir les issues N-01 à N-27 (R-9), les milestones J0 à J8, les libellés et le Project « Stabilisation » (R-6).
 
 ### PR-01 · Publier la feuille de route V3
 
@@ -99,6 +99,14 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 - **À faire** : retirer le plugin Kotlin des modules qui n'en ont pas besoin, ou le monter dans une version compatible avec Gradle 9 si le plugin IntelliJ l'exige. Garder `kotlin-test` seulement s'il est utilisé.
 - **Tests exigés** : `./gradlew build` passe. Les tests portables, `shadowJar`, `buildPlugin` et `verifyPlugin` donnent les mêmes résultats qu'avant. La CI repasse à une seule exécution Gradle.
 
+### PR-09 · Corriger les dépendances Gradle vulnérables
+
+> `build/n27-dependances-gradle` → `dev` · squash · Nomena / Ny Antema · Taille S · Issue Refs N-27 · Après PR-08
+
+- **Pourquoi** : 25 alertes Dependabot portent sur les dépendances Gradle du dépôt (Jackson 2.18.1 en direct, Log4j, jsoup et Undertow en transitif). Dependabot ne sait pas corriger les transitives et laisse une exécution rouge à chaque tentative.
+- **À faire** : monter les dépendances directes (absorber la PR Dependabot #318), puis imposer des versions corrigées aux transitives par des contraintes Gradle (`constraints`) au plus près du module concerné. Ne pas toucher aux versions proposées aux projets générés : c'est J7.
+- **Tests exigés** : L0 vert, contenu du JAR de la CLI comparé avant et après (seules les versions changent), `verifyPlugin` inchangé. Les alertes Gradle sont fermées par GitHub après fusion.
+
 ### Réglages du dépôt (R-1 à R-9)
 
 À faire par un administrateur (Nomena) **après PR-03**, dans cet ordre :
@@ -113,9 +121,9 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 | R-6 | Organisation du travail | Milestones J0–J8, libellés de l'annexe D, Project « Stabilisation » avec colonnes À faire / En cours / En relecture / Fusionné / Vérifié après fusion. |
 | R-7 | Photographie de référence | **Fait le 21 décembre 2026.** L0 de Core (78 tests, 19 échecs dus à l'environnement, 7 classes portables vertes) et génération Spring REST de Bibliothèque (311 fichiers, compilation Maven, 41/41 listes conformes). Rapports dans la release brouillon `reference-dev-54ac8a9f`, visible des membres ayant le droit d'écriture. Tout écart futur se mesure par rapport à elle. |
 | R-8 | Rôles du dépôt | Décision Q-03. `admin` : `Nomena-1918`, `WesleyRS-creator`. `maintain` : `VanilleSoa`, `AlphaTech23`, `tookNyAina0907`. `write` : tous les autres contributeurs (11 administrateurs et 7 `maintain` actuels). `read` inchangé (`Dinamx`, `Pymkly`). `FanantenanaR` reste administrateur en tant que propriétaire de l'organisation `superealabs` (accepté par Nomena). Vérifier ensuite avec `gh api repos/superealabs/Genesis/collaborators`. |
-| R-9 | Issues N-01 à N-26 | Voir l'annexe A. Tout constat ultérieur suit la règle D-09 ([annexe A, section 5](annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09)). |
+| R-9 | Issues N-01 à N-27 | Voir l'annexe A. Tout constat ultérieur suit la règle D-09 ([annexe A, section 5](annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09)). |
 
-**J0 est terminé** quand R-1 est actif, `CI / gate` est vert et obligatoire sur `dev`, PR-01 à PR-08 sont fusionnées et R-7 est archivé.
+**J0 est terminé** quand R-1 est actif, `CI / gate` est vert et obligatoire sur `dev`, PR-01 à PR-09 sont fusionnées et R-7 est archivé.
 
 ---
 
@@ -604,6 +612,7 @@ Détail dans [06 · Montées de version](06-montees-de-version.md). Une PR par f
 | PR-93 | .NET 10 et EF Core 10 pour .NET REST et MVC | Myah / Vanille | L |
 | PR-94a | Dépendances de `genesis-api` | Vanille / Ny Antema | M |
 | PR-94b | Siteback (parent Spring Boot 3.3.6) | Tokiniaina / Vanille | M |
+| PR-96 | Squelettes Angular et React : version supportée et lockfiles sans vulnérabilité connue (N-27) | Myah / Tokiniaina | L |
 | PR-95 | Nouvelles valeurs par défaut, après réussite des PR précédentes sur les 4 SGBD | Nomena / Vanille | S |
 
 ---

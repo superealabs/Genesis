@@ -76,7 +76,7 @@ Chaque jalon correspond à un *milestone* GitHub du même nom. Le détail de cha
 
 | Jalon | Objectif | Peut commencer quand | Terminé quand (critère vérifiable) | PR |
 |---|---|---|---|---|
-| **J0 · Socle** | Rendre les règles applicables et poser la première CI. | Maintenant. | Rulesets actifs sur les 4 branches partagées. Le check `CI / gate` est obligatoire et vert sur `dev`. `main` est réintégré dans `dev`. Une photographie de référence de `dev` est archivée. | PR-01 à PR-08 |
+| **J0 · Socle** | Rendre les règles applicables et poser la première CI. | Maintenant. | Rulesets actifs sur les 4 branches partagées. Le check `CI / gate` est obligatoire et vert sur `dev`. `main` est réintégré dans `dev`. Une photographie de référence de `dev` est archivée. | PR-01 à PR-09 |
 | **J1 · Core fiable** | Corriger sur `dev` ce qui fausse déjà la génération et charger Bibliothèque sur les 4 SGBD. | J0 terminé. | L1 vert sur PostgreSQL 16, MySQL 8.4, SQL Server 2022 et Oracle (Free 23ai en CI, 19c réel contrôlé sur le Mac de Nomena). Parité JDBC/script sans écart non expliqué. Aucun secret dans les artefacts générés. Le premier parcours L4–L5 (Spring REST, PostgreSQL, backend seul) est vert. | PR-10 à PR-25 |
 | **J2 · Moteur** | Intégrer le moteur optimisé ([#306](https://github.com/superealabs/Genesis/issues/306)) sans changer les sorties. | J1 terminé. | Les tests d'approbation sont identiques, sauf différences approuvées une à une. Gain mesuré ≥ 1,5× selon le protocole de #306. | PR-30 à PR-33 |
 | **J3 · Spring MVC et dashboard** | Réunir Spring MVC, le dashboard MVC, REST et .NET sur `spring-mvc`, corriger #279–#291, puis fusionner dans `dev`. | Port du dashboard : après J0. Synchronisation : après J2. | Les 9 visualisations donnent les mêmes chiffres en SQL, dans l'aperçu jOOQ, dans la réponse HTTP et à l'écran, pour Spring MVC, Spring REST et .NET REST, Maven et Gradle, sur les 4 SGBD. PR-55 fusionnée. | A-3.1, PR-40 à PR-55 |
@@ -106,7 +106,7 @@ Les stages sont terminés. Les quatre stagiaires ont confirmé le 20 décembre 2
 
 | Personne | Compte GitHub | Périmètre | PR pressenties |
 |---|---|---|---|
-| **Nomena Vahatriniaina** | `Nomena-1918` | Mainteneur. Gouvernance, CI, moteur, métadonnées SQL, livraison. Relit toutes les PR qui touchent `genesis-core`. | PR-01 à PR-08, PR-10, PR-17, PR-18, PR-21, PR-23, PR-25, PR-30 à PR-33, PR-80, PR-90, PR-95, PR-100, PR-101 |
+| **Nomena Vahatriniaina** | `Nomena-1918` | Mainteneur. Gouvernance, CI, moteur, métadonnées SQL, livraison. Relit toutes les PR qui touchent `genesis-core`. | PR-01 à PR-09, PR-10, PR-17, PR-18, PR-21, PR-23, PR-25, PR-30 à PR-33, PR-80, PR-90, PR-95, PR-100, PR-101 |
 | **Vanille Anderson** | `VanilleSoa` | Spring MVC, dashboard MVC, `genesis-api`, Oracle. | PR-13, PR-15, PR-16, PR-18b, PR-19, PR-40, PR-42, PR-46 à PR-48, PR-50 à PR-52, PR-54, PR-55, PR-64, PR-91, PR-92, PR-94a |
 | **Myah Rakoto Andrianohavy** | `AlphaTech23` | Dashboard commun, IntelliJ, REST/.NET, multi-FK, secrets, SQL Server. | PR-12, PR-14, PR-22, PR-40b, PR-41, PR-43 à PR-45, PR-49, PR-53, PR-81, PR-82, PR-93 |
 | **Ny Antema Ranaivosolohery** | `WesleyRS-creator` | `genesis-sdk-web`, extension VS Code. | PR-60 à PR-63, PR-66, PR-67 |

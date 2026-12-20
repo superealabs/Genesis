@@ -14,7 +14,7 @@ La livraison suit trois temps :
 
 - J0 à J7 sont terminés : leurs critères de sortie sont atteints et vérifiés.
 - Les 18 branches de l'[inventaire](02-inventaire-des-branches.md) sont soit fusionnées, soit archivées par tag. Il ne reste que `main` et `dev`.
-- Les 29 issues #279 à #307 et les issues N-01 à N-26 sont fermées, sauf celles du milestone `1.2` (N-11, N-20 à N-23), chacune avec un lien vers la PR et le run vert qui la prouvent. Une issue n'est jamais fermée sur la seule base d'un numéro de commit. Les rares issues reportées à 1.2 sont explicitement déplacées dans le milestone `1.2`, avec l'accord de Nomena.
+- Les 29 issues #279 à #307 et les issues N-01 à N-27 sont fermées, sauf celles du milestone `1.2` (N-11, N-20 à N-23), chacune avec un lien vers la PR et le run vert qui la prouvent. Une issue n'est jamais fermée sur la seule base d'un numéro de commit. Les rares issues reportées à 1.2 sont explicitement déplacées dans le milestone `1.2`, avec l'accord de Nomena.
 - `dev` est vert sur la dernière campagne d'après-fusion et sur la dernière campagne de nuit.
 
 ## 2. Geler le candidat
