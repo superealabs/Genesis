@@ -103,7 +103,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 
 > `build/n27-dependances-gradle` → `dev` · squash · Nomena / Ny Antema · Taille S · Issue Refs N-27 · Après PR-08
 
-- **Pourquoi** : 25 alertes Dependabot portent sur les dépendances Gradle du dépôt (Jackson 2.18.1 en direct, Log4j, jsoup et Undertow en transitif). Dependabot ne sait pas corriger les transitives et laisse une exécution rouge à chaque tentative.
+- **Pourquoi** : 25 alertes Dependabot portent sur les dépendances Gradle du dépôt (Jackson 2.18.1 en direct, Log4j, jsoup et Undertow en transitif). Dependabot ne sait pas corriger les transitives ; ses tentatives laissaient des exécutions rouges, d'où sa suspension (#322).
 - **À faire** : monter les dépendances directes (absorber la PR Dependabot #318), puis imposer des versions corrigées aux transitives par des contraintes Gradle (`constraints`) au plus près du module concerné. Ne pas toucher aux versions proposées aux projets générés : c'est J7.
 - **Tests exigés** : L0 vert, contenu du JAR de la CLI comparé avant et après (seules les versions changent), `verifyPlugin` inchangé. Les alertes Gradle sont fermées par GitHub après fusion.
 
@@ -117,7 +117,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 | R-2 | Branche par défaut `dev` | **Fait le 20 décembre 2026** (décision Q-01). Retour à `main` en J8. |
 | R-3 | Fusions | Autoriser « squash » et « commit de fusion », désactiver « rebase ». Supprimer automatiquement les branches fusionnées. Proposer la mise à jour des PR en retard. |
 | R-4 | Actions | Approbation obligatoire des workflows venant de contributeurs externes. Permissions par défaut du `GITHUB_TOKEN` en lecture seule. |
-| R-5 | Sécurité | *Secret scanning*, *push protection*, alertes Dependabot, signalement privé de vulnérabilités. |
+| R-5 | Sécurité | *Secret scanning*, *push protection*, alertes Dependabot, signalement privé de vulnérabilités. Les mises à jour Dependabot (version et sécurité) restent suspendues jusqu'à J8 : décision de Nomena du 21 décembre 2026, #322. |
 | R-6 | Organisation du travail | Milestones J0–J8, libellés de l'annexe D, Project « Stabilisation » avec colonnes À faire / En cours / En relecture / Fusionné / Vérifié après fusion. |
 | R-7 | Photographie de référence | **Fait le 21 décembre 2026.** L0 de Core (78 tests, 19 échecs dus à l'environnement, 7 classes portables vertes) et génération Spring REST de Bibliothèque (311 fichiers, compilation Maven, 41/41 listes conformes). Rapports dans la release brouillon `reference-dev-54ac8a9f`, visible des membres ayant le droit d'écriture. Tout écart futur se mesure par rapport à elle. |
 | R-8 | Rôles du dépôt | Décision Q-03. `admin` : `Nomena-1918`, `WesleyRS-creator`. `maintain` : `VanilleSoa`, `AlphaTech23`, `tookNyAina0907`. `write` : tous les autres contributeurs (11 administrateurs et 7 `maintain` actuels). `read` inchangé (`Dinamx`, `Pymkly`). `FanantenanaR` reste administrateur en tant que propriétaire de l'organisation `superealabs` (accepté par Nomena). Vérifier ensuite avec `gh api repos/superealabs/Genesis/collaborators`. |

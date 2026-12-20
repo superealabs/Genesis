@@ -55,6 +55,7 @@ Tout est exécuté **sur le SHA du tag candidat**, depuis un clone neuf.
    - publier sur le JetBrains Marketplace et le Visual Studio Marketplace via l'environnement `publication` (approbation manuelle) ;
    - réinstaller depuis les Marketplaces dans des profils vierges et générer un projet.
 4. Repasser la branche par défaut sur `main` (décision Q-01). Fermer les milestones J0 à J8.
+5. **Réactiver Dependabot**, suspendu depuis le 21 décembre 2026 (#322) : restaurer `.github/dependabot.yml` (`git checkout faaafe9d -- .github/dependabot.yml`, en vérifiant que `target-branch` vise toujours la bonne branche) et rétablir les mises à jour de sécurité (`gh api -X PUT repos/superealabs/Genesis/automated-security-fixes`).
 
 ## 5. Retour arrière
 

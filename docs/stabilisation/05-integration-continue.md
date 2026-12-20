@@ -99,7 +99,7 @@ Pourquoi un seul check : si l'on rendait obligatoires dix tâches dont certaines
 
 ### 4.1. Squelette de `ci.yml`
 
-Cible à atteindre au fil des jalons. Les versions d'actions sont à **épingler par SHA complet**. Dependabot (`github-actions`, déjà configuré) les tiendra à jour.
+Cible à atteindre au fil des jalons. Les versions d'actions sont à **épingler par SHA complet**. Dependabot est suspendu jusqu'à J8 (#322) : d'ici là, ces SHA se montent à la main, avec l'empreinte vérifiée sur la release de l'action.
 
 La version réellement en place est `.github/workflows/ci.yml` (PR-03). Elle diffère de ce squelette sur trois points :
 
@@ -258,7 +258,7 @@ Hors CI, sur le Mac de Nomena : voir la [section 1.2](#12-quand-lancer-oracle-19
 | `gitleaks` + *push protection* GitHub | Secrets dans le code et l'historique de la PR | PR-03, R-5 | Oui |
 | CodeQL (Java/Kotlin, JavaScript/TypeScript) | Injections, désérialisation, chemins, XSS… | PR-03 | Oui pour les nouvelles alertes élevées et critiques |
 | `dependency-review-action` | Dépendance ajoutée avec une vulnérabilité connue ou une licence interdite | PR-03 | Oui (sévérité ≥ élevée) |
-| Dependabot (déjà configuré, cible `dev`) | Montées de version des dépendances Gradle, Actions, squelettes Angular et React | Existant | — |
+| Dependabot (cible `dev`) | Montées de version des dépendances Gradle, Actions, squelettes Angular et React | **Suspendu le 21 décembre 2026** (#322) ; alertes conservées | Réactivé en J8 |
 | JaCoCo (Core, API) | Couverture des lignes modifiées, publiée en commentaire de PR | J1 | Non au départ. Bloquant si la couverture des lignes modifiées baisse après J4 |
 | `vue-tsc --noEmit`, ESLint (`genesis-sdk-web`) | Types et règles TypeScript/Vue, sans désactiver les contrôles | PR-61 | Oui |
 | Plugin Verifier | Compatibilité du plugin avec les versions IntelliJ annoncées | PR-03 | Oui |

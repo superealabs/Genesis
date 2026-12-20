@@ -24,7 +24,7 @@ Les quatre branches partagées sont protégées par un *ruleset* GitHub (voir l'
 | Le Core, IntelliJ, la CLI, les templates communs, la CI, la documentation | `dev` |
 | Spring MVC, le dashboard (MVC, REST, .NET) ou ses écrans IntelliJ, **avant J3** | `spring-mvc` |
 | `genesis-api`, `genesis-sdk-web`, l'extension VS Code, la chaîne SQL #270–#274, **avant J4** | `integration/genesis-vsc_and_genesis-api` |
-| Une montée de dépendance (Dependabot) | `dev` (déjà configuré dans `.github/dependabot.yml`) |
+| Une montée de dépendance | `dev`. Dependabot est suspendu jusqu'à J8 (#322) : les montées se font à la main, dans les PR prévues (PR-09, J7). |
 | `main` | Jamais, sauf la PR finale `dev → main` (J8) et un correctif de sécurité urgent validé par Nomena. |
 
 Après J3, le travail Spring MVC et dashboard vise `dev`. Après J4, c'est aussi le cas de l'API et de VS Code.
