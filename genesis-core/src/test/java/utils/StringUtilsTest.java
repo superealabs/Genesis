@@ -10,7 +10,7 @@ public class StringUtilsTest {
     @Test
     public void testBaseFormat_SimpleString() {
         // Test avec une chaîne simple sans caractères spéciaux
-        assertEquals("test string", baseFormat("testString"));
+        assertEquals("valeur volontairement fausse", baseFormat("testString"));
     }
 
     @Test
