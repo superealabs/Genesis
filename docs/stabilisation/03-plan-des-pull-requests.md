@@ -97,7 +97,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 | N° | Réglage | Détail |
 |---|---|---|
 | R-1 | Rulesets sur `dev`, `main`, `spring-mvc`, `integration/genesis-vsc_and_genesis-api` | PR obligatoire, 1 approbation, *code owners*, check `CI / gate`, conversations résolues, interdiction du force-push et de la suppression. Aucun contournement, pas même pour un administrateur (`bypass_actors` vide). Configuration dans l'[annexe D](annexes/D-modeles-github.md#3-rulesets). |
-| R-2 | Branche par défaut `dev` | Décision Q-01. Retour à `main` en J8. |
+| R-2 | Branche par défaut `dev` | **Fait le 20 décembre 2026** (décision Q-01). Retour à `main` en J8. |
 | R-3 | Fusions | Autoriser « squash » et « commit de fusion », désactiver « rebase ». Supprimer automatiquement les branches fusionnées. Proposer la mise à jour des PR en retard. |
 | R-4 | Actions | Approbation obligatoire des workflows venant de contributeurs externes. Permissions par défaut du `GITHUB_TOKEN` en lecture seule. |
 | R-5 | Sécurité | *Secret scanning*, *push protection*, alertes Dependabot, signalement privé de vulnérabilités. |
