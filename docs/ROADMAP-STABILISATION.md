@@ -26,7 +26,7 @@ Si tu découvres le projet, lis cette page en entier (10 minutes), puis les [rè
 | Build | Le lanceur `gradlew` manque sur `dev` (seul `gradlew.bat` est présent). `genesis-api` n'est pas déclaré dans `settings.gradle.kts` de `dev`. | Corrigé par PR-02 et PR-63. |
 | Versions | Projet racine `0.0.1`, `plugin.xml` `1.0.1`, JetBrains Marketplace `1.0.3`, VSIX `0.0.1`, JAR API `1.0.0`. | Une seule source de version pour la livraison (décision D-08). |
 
-Les trois documents de départ (V2 de cette roadmap, bilan des stagiaires, plan d'implémentation) contiennent des chiffres qui ne concordent pas avec Git. Les corrections sont listées dans l'[annexe B](stabilisation/annexes/B-ecarts-entre-documents.md). **En cas de désaccord, Git et GitHub font foi, puis ce dossier.**
+Les trois documents de départ (V2 de cette roadmap, bilan des stagiaires, plan d'implémentation) contiennent des chiffres qui ne concordent pas avec Git. Les corrections sont listées dans l'[annexe B](stabilisation/annexes/B-ecarts-entre-documents.md). **En cas de désaccord, le code, Git et GitHub font foi, puis ce dossier** (décision D-11).
 
 ---
 
@@ -96,7 +96,13 @@ Chaque jalon correspond à un *milestone* GitHub du même nom. Le détail de cha
 
 ## 5. Qui fait quoi
 
-Les stages sont terminés. Les responsables ci-dessous sont **pressentis** d'après les travaux de chacun. Chaque personne confirme sa disponibilité avant la fin de J0. Toute PR sans responsable confirmé revient à Nomena.
+Les stages sont terminés. Les quatre stagiaires ont confirmé le 20 décembre 2026 qu'ils restent disponibles fin 2026 et en 2027, **bénévolement, 1 à 2 heures par jour en moyenne**. Les responsables ci-dessous ont été choisis d'après les travaux de chacun.
+
+**Ce que ce rythme implique** :
+- les tailles du plan (S : 1 jour, M : 2 à 4 jours, L : 1 à 2 semaines) comptent des journées pleines. À 1 ou 2 heures par jour, une PR de taille S prend environ une semaine à un stagiaire ;
+- une PR de taille L confiée à un stagiaire est découpée en PR plus petites au moment de la commencer, ou réalisée en binôme avec Nomena ;
+- aucune échéance n'est imposée aux stagiaires : les jalons avancent à leur rythme, et le chemin critique (CI, moteur, fusions) reste chez Nomena ;
+- une PR bloquée plus de deux semaines sans nouvelle revient à Nomena, sans reproche.
 
 | Personne | Compte GitHub | Périmètre | PR pressenties |
 |---|---|---|---|
@@ -124,6 +130,7 @@ Les stages sont terminés. Les responsables ci-dessous sont **pressentis** d'apr
 | D-08 | **Une seule source de version** (`gradle.properties`) pour Core, CLI, API, plugin IntelliJ et VSIX. Version livrée : `1.1.0`. | Cinq numéros différents circulent aujourd'hui. `1.1.0` suit la dernière version publiée (`1.0.3`) et signale l'ajout de fonctions. |
 | D-09 | **Aucun problème ne reste hors du registre.** Tout constat vérifié est inscrit dans l'[annexe A](stabilisation/annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09), ouvert en issue et relié à une PR ou au milestone `1.2`. Un problème remarqué pendant une autre PR n'y est pas corrigé en passant. | Les constats restés dans une conversation, un commentaire de PR ou la mémoire de quelqu'un finissent oubliés. |
 | D-10 | **SLF4J est la seule interface de journalisation.** Core ne dépend que de `slf4j-api`. Chaque application choisit l'implémentation : `slf4j-simple` pour la CLI, celle de la plateforme pour IntelliJ, Logback (fourni par Spring Boot) pour l'API. Un contrôle de CI empêche tout nouvel affichage console dans Core (PR-25), puis les affichages existants sont remplacés en J6 (PR-83). | Une bibliothèque qui impose une implémentation entre en conflit avec celle de l'application qui l'utilise. Migrer les 83 affichages avant la fusion des branches d'intégration créerait des conflits. |
+| D-11 | **Le code fait foi.** Quand un document (bilan des stagiaires, plan d'implémentation, V2, ce dossier) contredit le code, c'est le code qui a raison. Les documents de départ restent indicatifs : on ne les corrige pas, on s'appuie sur ce qui est vérifié dans le dépôt. | Arbitrage de Nomena du 20 décembre 2026. |
 
 ## 7. Questions tranchées le 20 décembre 2026
 
@@ -133,7 +140,7 @@ Les six questions de la V3 ont reçu une réponse de Nomena. **Aucune question n
 |---|---|---|---|
 | Q-01 | Faut-il passer la branche par défaut du dépôt de `main` à `dev` pendant la stabilisation ? | **Oui.** GitHub ne ferme automatiquement une issue (`Closes #…`) qu'à la fusion dans la branche par défaut. Dependabot, les nouveaux clones et les nouvelles PR viseront aussi `dev`. On repasse à `main` après J8. | R-2, **fait le 20 décembre 2026**. Retour en J8 |
 | Q-02 | Le dashboard doit-il être configurable depuis VS Code ? | **Non pour 1.1.0.** Aucun écran ni aucune route de l'API ne gère le dashboard. C'est une limite connue, suivie par N-11 dans le milestone `1.2`. | N-11 |
-| Q-03 | Faut-il réduire le nombre d'administrateurs du dépôt (15 au 20 décembre) ? | **Oui.** Administrateurs : **Nomena** (`Nomena-1918`) et **Ny Antema** (`WesleyRS-creator`). Les autres stagiaires passent en `maintain` : Vanille (`VanilleSoa`), Myah (`AlphaTech23`) et Tokiniaina (`tookNyAina0907`). Tous les autres contributeurs passent en `write`. Les deux comptes en lecture seule restent en `read`. Un administrateur peut désactiver les rulesets, un `maintain` ne le peut pas. | R-8 (J0) |
+| Q-03 | Faut-il réduire le nombre d'administrateurs du dépôt (15 au 20 décembre) ? | **Oui.** Administrateurs : **Nomena** (`Nomena-1918`) et **Ny Antema** (`WesleyRS-creator`), ainsi que `FanantenanaR`, qui le reste en tant que propriétaire de l'organisation (accepté). Les autres stagiaires passent en `maintain` : Vanille (`VanilleSoa`), Myah (`AlphaTech23`) et Tokiniaina (`tookNyAina0907`). Tous les autres contributeurs passent en `write`. Les deux comptes en lecture seule restent en `read`. Un administrateur peut désactiver les rulesets, un `maintain` ne le peut pas. | R-8 (J0) |
 | Q-04 | Faut-il activer la *merge queue* de GitHub sur `dev` ? | **Oui, dès que la CI sur PR dépasse 20 minutes.** Elle teste chaque PR sur le `dev` le plus récent et sérialise les fusions, ce qui applique la règle « une fusion à la fois ». | [Annexe D, section 3](stabilisation/annexes/D-modeles-github.md#3-rulesets), à partir de J1 |
 | Q-05 | Qui fournit la machine auto-hébergée ? | **Pas de machine dédiée.** Oracle 19c tourne sur le Mac de Nomena, le reste sur GitHub. | D-02 |
 | Q-06 | Que signifie « tester toutes les combinaisons » ? Le produit complet des options (sécurité × cache × Git × Docker × versions…) dépasse plusieurs milliers de cas par fusion. | **Les 328 parcours de base sont exécutés en entier jusqu'à L5.** Les options sont croisées par paires sur chaque PR, par triplets chaque nuit et à la version candidate. Les interactions connues (Git × Docker × `.env`) sont croisées en entier. Voir la [stratégie de tests](stabilisation/04-strategie-de-tests.md#72-réduire-sans-perdre-de-couverture). | PR-23, `nuit.yml`, PR-100 |

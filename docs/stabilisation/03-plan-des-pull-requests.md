@@ -22,7 +22,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 
 **Responsable** Nomena · **Avant** toute autre action
 
-- Chaque personne du [tableau des responsables](../ROADMAP-STABILISATION.md#5-qui-fait-quoi) confirme son temps disponible. Les PR non confirmées reviennent à Nomena.
+- ~~Chaque personne du [tableau des responsables](../ROADMAP-STABILISATION.md#5-qui-fait-quoi) confirme son temps disponible.~~ **Fait le 20 décembre 2026** : les quatre stagiaires sont disponibles, 1 à 2 heures par jour, bénévolement.
 - Ouvrir les issues N-01 à N-23 (R-9), les milestones J0 à J8, les libellés et le Project « Stabilisation » (R-6).
 
 ### PR-01 · Publier la feuille de route V3
@@ -103,7 +103,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 | R-5 | Sécurité | *Secret scanning*, *push protection*, alertes Dependabot, signalement privé de vulnérabilités. |
 | R-6 | Organisation du travail | Milestones J0–J8, libellés de l'annexe D, Project « Stabilisation » avec colonnes À faire / En cours / En relecture / Fusionné / Vérifié après fusion. |
 | R-7 | Photographie de référence | Exécuter sur `dev` à `54ac8a9f` tout ce qui est disponible : L0 et la génération Spring REST du 18 décembre. Archiver les rapports dans un artefact `reference-dev-54ac8a9f`. Tout écart futur se mesure par rapport à elle. |
-| R-8 | Rôles du dépôt | Décision Q-03. `admin` : `Nomena-1918`, `WesleyRS-creator`. `maintain` : `VanilleSoa`, `AlphaTech23`, `tookNyAina0907`. `write` : tous les autres contributeurs (12 administrateurs et 6 `maintain` actuels). `read` inchangé (`Dinamx`, `Pymkly`). **Attention** : `FanantenanaR` est propriétaire de l'organisation `superealabs`, donc administrateur de tous ses dépôts quel que soit son rôle ici. Pour n'avoir que deux administrateurs, il faut aussi lui retirer ce rôle dans l'organisation, avec son accord. Vérifier ensuite avec `gh api repos/superealabs/Genesis/collaborators`. |
+| R-8 | Rôles du dépôt | Décision Q-03. `admin` : `Nomena-1918`, `WesleyRS-creator`. `maintain` : `VanilleSoa`, `AlphaTech23`, `tookNyAina0907`. `write` : tous les autres contributeurs (11 administrateurs et 7 `maintain` actuels). `read` inchangé (`Dinamx`, `Pymkly`). `FanantenanaR` reste administrateur en tant que propriétaire de l'organisation `superealabs` (accepté par Nomena). Vérifier ensuite avec `gh api repos/superealabs/Genesis/collaborators`. |
 | R-9 | Issues N-01 à N-23 | Voir l'annexe A. Tout constat ultérieur suit la règle D-09 ([annexe A, section 5](annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09)). |
 
 **J0 est terminé** quand R-1 est actif, `CI / gate` est vert et obligatoire sur `dev`, PR-01 à PR-07 sont fusionnées et R-7 est archivé.

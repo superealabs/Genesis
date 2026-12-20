@@ -2,7 +2,9 @@
 
 Consignes pour les agents de code et les contributeurs humains. Mis à jour le
 20 décembre 2026 sur `dev` (`54ac8a9f`). En cas de conflit, l'ordre est :
-consigne explicite de Nomena, puis ce fichier, puis le reste de `docs/`.
+consigne explicite de Nomena, puis ce fichier, puis le reste de `docs/`. Pour
+décrire ce que fait Genesis, **le code fait foi** : un document qui le
+contredit est faux (décision D-11).
 
 ## 1. Le projet
 

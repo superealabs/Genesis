@@ -22,4 +22,4 @@ Cette V3 s'appuie sur trois documents : la V2 de cette roadmap (18 décembre), l
 | 14 | V2 | Dependabot. | `dependabot.yml` vise `dev`, mais #275 et #278 ont été fusionnées dans `main`. | Réintégration de `main` dans `dev` dès J0 (PR-07). | `gh pr view 278 --json baseRefName` |
 | 15 | V2 | Chiffres d'écart `dev`/`main` : 88 et 53. | 92 et 53 au 20 décembre (fusions de #311). | Chiffres recalculés le jour de chaque PR. | `git rev-list --left-right --count origin/dev...origin/main` |
 
-**Pour le bilan des stagiaires** : les écarts 2, 4, 8, 10, 11 et 12 sont à corriger avant toute diffusion, en particulier aux jurys ou aux stagiaires eux-mêmes.
+**Pour le bilan des stagiaires** : il reste un document indicatif et n'est pas corrigé. Pour tous les écarts ci-dessus, la colonne « Réalité vérifiée » l'emporte, car le code fait foi (décision D-11).
