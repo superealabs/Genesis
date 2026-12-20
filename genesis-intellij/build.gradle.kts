@@ -42,6 +42,14 @@ intellijPlatform {
     publishing {
         token.set(System.getenv("PUBLISH_TOKEN"))
     }
+
+    // Vérifie le plugin contre l'IDE de compilation, déjà téléchargé.
+    // Les bornes sinceBuild / untilBuild seront couvertes par PR-40b.
+    pluginVerification {
+        ides {
+            current()
+        }
+    }
 }
 
 tasks {
