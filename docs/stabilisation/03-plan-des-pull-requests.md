@@ -96,14 +96,14 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 
 | N° | Réglage | Détail |
 |---|---|---|
-| R-1 | Rulesets sur `dev`, `main`, `spring-mvc`, `integration/genesis-vsc_and_genesis-api` | PR obligatoire, 1 approbation, *code owners*, check `CI / gate`, conversations résolues, interdiction du force-push et de la suppression. Contournement réservé à Nomena. Configuration dans l'[annexe D](annexes/D-modeles-github.md#3-rulesets). |
-| R-2 | Branche par défaut `dev` | Si Q-01 est validée. |
+| R-1 | Rulesets sur `dev`, `main`, `spring-mvc`, `integration/genesis-vsc_and_genesis-api` | PR obligatoire, 1 approbation, *code owners*, check `CI / gate`, conversations résolues, interdiction du force-push et de la suppression. Aucun contournement, pas même pour un administrateur (`bypass_actors` vide). Configuration dans l'[annexe D](annexes/D-modeles-github.md#3-rulesets). |
+| R-2 | Branche par défaut `dev` | Décision Q-01. Retour à `main` en J8. |
 | R-3 | Fusions | Autoriser « squash » et « commit de fusion », désactiver « rebase ». Supprimer automatiquement les branches fusionnées. Proposer la mise à jour des PR en retard. |
 | R-4 | Actions | Approbation obligatoire des workflows venant de contributeurs externes. Permissions par défaut du `GITHUB_TOKEN` en lecture seule. |
 | R-5 | Sécurité | *Secret scanning*, *push protection*, alertes Dependabot, signalement privé de vulnérabilités. |
 | R-6 | Organisation du travail | Milestones J0–J8, libellés de l'annexe D, Project « Stabilisation » avec colonnes À faire / En cours / En relecture / Fusionné / Vérifié après fusion. |
 | R-7 | Photographie de référence | Exécuter sur `dev` à `54ac8a9f` tout ce qui est disponible : L0 et la génération Spring REST du 18 décembre. Archiver les rapports dans un artefact `reference-dev-54ac8a9f`. Tout écart futur se mesure par rapport à elle. |
-| R-8 | Administrateurs | Si Q-03 est validée : passer les comptes administrateurs non nécessaires en `maintain` ou `write`. |
+| R-8 | Rôles du dépôt | Décision Q-03. `admin` : `Nomena-1918`, `WesleyRS-creator`. `maintain` : `VanilleSoa`, `AlphaTech23`, `tookNyAina0907`. `write` : tous les autres contributeurs (12 administrateurs et 6 `maintain` actuels). `read` inchangé (`Dinamx`, `Pymkly`). **Attention** : `FanantenanaR` est propriétaire de l'organisation `superealabs`, donc administrateur de tous ses dépôts quel que soit son rôle ici. Pour n'avoir que deux administrateurs, il faut aussi lui retirer ce rôle dans l'organisation, avec son accord. Vérifier ensuite avec `gh api repos/superealabs/Genesis/collaborators`. |
 | R-9 | Issues N-01 à N-23 | Voir l'annexe A. Tout constat ultérieur suit la règle D-09 ([annexe A, section 5](annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09)). |
 
 **J0 est terminé** quand R-1 est actif, `CI / gate` est vert et obligatoire sur `dev`, PR-01 à PR-07 sont fusionnées et R-7 est archivé.

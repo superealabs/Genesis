@@ -2,7 +2,7 @@
 
 [Retour à la feuille de route](../../ROADMAP-STABILISATION.md)
 
-Contenus prêts à copier pour le jalon J0 : les sections 1, 2 et 5 dans PR-05, les sections 3, 4 et 6 dans les réglages R-1 et R-6. Les comptes GitHub cités ont été vérifiés le 20 décembre 2026 : `Nomena-1918`, `VanilleSoa` et `WesleyRS-creator` ont le rôle administrateur, `AlphaTech23` et `tookNyAina0907` le rôle d'écriture. Le rôle d'écriture suffit pour être *code owner*.
+Contenus prêts à copier pour le jalon J0 : les sections 1, 2 et 5 dans PR-05, les sections 3, 4 et 6 dans les réglages R-1 et R-6. Les comptes GitHub cités ont été vérifiés le 20 décembre 2026. Rôles cibles après R-8 (décision Q-03) : `Nomena-1918` et `WesleyRS-creator` administrateurs ; `VanilleSoa`, `AlphaTech23` et `tookNyAina0907` en `maintain`. Le rôle d'écriture suffit pour être *code owner*.
 
 ---
 
@@ -108,7 +108,7 @@ Fichier `ruleset-branches-partagees.json`, appliqué par `gh api -X POST repos/s
 }
 ```
 
-- **`"bypass_actors": []`** : personne ne contourne, pas même un administrateur. Les règles par rôle viseraient les douze administrateurs actuels. En cas d'urgence réelle, Nomena passe le ruleset en `disabled`, agit, le réactive, puis consigne l'événement dans une issue.
+- **`"bypass_actors": []`** : personne ne contourne, pas même un administrateur. Une exception par rôle viserait tous les administrateurs, y compris le propriétaire de l'organisation. En cas d'urgence réelle, Nomena passe le ruleset en `disabled`, agit, le réactive, puis consigne l'événement dans une issue.
 - **Suppression de `spring-mvc` et de la branche API** après leur fusion : désactiver la règle `deletion` pour elles, ou les retirer de `include` juste avant.
 - **Merge queue (Q-04)** : ajouter à `dev` la règle `{ "type": "merge_queue", … }` et le déclencheur `merge_group` (déjà présent dans `ci.yml`). Dans ce cas, `strict_required_status_checks_policy` peut repasser à `false`.
 - **Nom du check** : le contexte est le nom de la tâche (`gate`). L'interface l'affiche « CI / gate ».

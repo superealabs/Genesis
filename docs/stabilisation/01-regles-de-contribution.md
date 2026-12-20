@@ -100,7 +100,7 @@ Le modèle `.github/pull_request_template.md` (annexe D) s'affiche à la créati
 - PR vers la branche par défaut : `Closes #280` ferme l'issue à la fusion.
 - PR vers une autre branche : écrire `Refs #280`. GitHub ne ferme pas les issues dans ce cas. Les numéros sont ensuite repris en `Closes` dans la PR qui fusionne la branche d'intégration dans `dev` (PR-55, PR-67).
 
-Si la décision Q-01 est retenue (branche par défaut = `dev`), `Closes` fonctionne pour toutes les PR vers `dev`.
+La branche par défaut étant `dev` pendant la stabilisation (décision Q-01), `Closes` fonctionne pour toutes les PR vers `dev`.
 
 ### 4.5. Taille
 

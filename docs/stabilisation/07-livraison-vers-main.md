@@ -54,7 +54,7 @@ Tout est exécuté **sur le SHA du tag candidat**, depuis un clone neuf.
    - `livraison.yml` reconstruit les paquets, puis on vérifie que leurs empreintes de contenu correspondent à celles du candidat ;
    - publier sur le JetBrains Marketplace et le Visual Studio Marketplace via l'environnement `publication` (approbation manuelle) ;
    - réinstaller depuis les Marketplaces dans des profils vierges et générer un projet.
-4. Repasser la branche par défaut sur `main` si Q-01 avait été appliquée. Fermer les milestones J0 à J8.
+4. Repasser la branche par défaut sur `main` (décision Q-01). Fermer les milestones J0 à J8.
 
 ## 5. Retour arrière
 

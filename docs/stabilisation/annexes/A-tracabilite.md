@@ -114,3 +114,4 @@ Un problème remarqué pendant une autre PR ne se corrige pas en passant : il es
 | Corriger les écarts 2, 4, 8, 10, 11 et 12 du bilan des stagiaires ([annexe B](B-ecarts-entre-documents.md)) avant toute diffusion | Nomena | Avant diffusion du bilan |
 | Construire l'image Oracle 19c ARM64 sur le Mac et charger Bibliothèque ([CI, section 1.1](../05-integration-continue.md#11-oracle-19c-sur-le-mac-de-nomena)) | Nomena | Avec PR-13, en J1 |
 | Faire confirmer la disponibilité de chaque stagiaire (R-0) | Nomena | J0 |
+| Appliquer les rôles de la décision Q-03 (R-8), et obtenir que `FanantenanaR` quitte le rôle de propriétaire de l'organisation `superealabs`, qui le laisse administrateur de tous ses dépôts | Nomena | J0 |
