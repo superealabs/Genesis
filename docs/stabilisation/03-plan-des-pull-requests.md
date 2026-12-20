@@ -23,7 +23,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 **Responsable** Nomena · **Avant** toute autre action
 
 - ~~Chaque personne du [tableau des responsables](../ROADMAP-STABILISATION.md#5-qui-fait-quoi) confirme son temps disponible.~~ **Fait le 20 décembre 2026** : les quatre stagiaires sont disponibles, 1 à 2 heures par jour, bénévolement.
-- Ouvrir les issues N-01 à N-23 (R-9), les milestones J0 à J8, les libellés et le Project « Stabilisation » (R-6).
+- Ouvrir les issues N-01 à N-25 (R-9), les milestones J0 à J8, les libellés et le Project « Stabilisation » (R-6).
 
 ### PR-01 · Publier la feuille de route V3
 
@@ -80,6 +80,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 - **Pourquoi** : #279 et la génération de CRUD sur des clés primaires composées doivent être testés sur des données réalistes. Le fichier `cles-composees.dump` est indexé localement mais pas encore committé.
 - **À faire** : ajouter le dump, son empreinte dans `SHA256SUMS`, les contrôles adaptés et une section du README qui décrit les tables à clé composée (`ouvrage_auteur`, `indexation`, `participation`).
 - **Tests exigés** : restauration dans une base PostgreSQL 16 vide, 0 anomalie sur les contrôles, totaux identiques à la variante simple.
+- **État** : vérifié le 20 décembre (contrôles à zéro, 35 effectifs identiques), puis **arrivé dans `dev` sans PR** (`38656642`) : la branche avait été créée depuis `origin/dev`, qui était donc sa branche distante par défaut, et un push l'y a envoyée. Contenu conforme ; la règle `--no-track` de la [section 2 des règles de contribution](01-regles-de-contribution.md#2-créer-sa-branche-de-travail) évite que cela se reproduise.
 
 ### PR-07 · Réintégrer `main` dans `dev`
 
@@ -89,6 +90,14 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 - **À faire** : `git merge --no-ff origin/main` sur une branche issue de `dev`. Résoudre `FrameworkFrontendMetadataProvider.java` (identifier ce qui est applicatif) et `angular-skeletoon/package.json` (versions les plus récentes, fichier de verrouillage cohérent). Lister dans la PR chaque commit de `main` qui n'est pas une montée de dépendance.
 - **Tests exigés** : L0. Dans chaque squelette Angular et React, `npm ci && npm run build`. Génération d'un projet Vue, React et Angular avec les tests du palier L4 disponibles à ce moment.
 - **Terminé quand** : `git merge-base --is-ancestor origin/main origin/dev` répond 0.
+
+### PR-08 · Construire tous les modules dans une seule exécution Gradle
+
+> `build/n24-plugin-kotlin` → `dev` · squash · Nomena / Myah · Taille S · Issue Closes N-24 · Après PR-03
+
+- **Pourquoi** : `./gradlew build` échoue dès que Core et le plugin IntelliJ sont dans la même exécution. Le plugin Kotlin 1.9.24, appliqué à tous les modules par le `build.gradle.kts` racine, est incompatible avec Gradle 9.5.1. Aucun module ne contient de fichier Kotlin. PR-03 contourne le problème avec trois exécutions séparées.
+- **À faire** : retirer le plugin Kotlin des modules qui n'en ont pas besoin, ou le monter dans une version compatible avec Gradle 9 si le plugin IntelliJ l'exige. Garder `kotlin-test` seulement s'il est utilisé.
+- **Tests exigés** : `./gradlew build` passe. Les tests portables, `shadowJar`, `buildPlugin` et `verifyPlugin` donnent les mêmes résultats qu'avant. La CI repasse à une seule exécution Gradle.
 
 ### Réglages du dépôt (R-1 à R-9)
 
@@ -102,11 +111,11 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 | R-4 | Actions | Approbation obligatoire des workflows venant de contributeurs externes. Permissions par défaut du `GITHUB_TOKEN` en lecture seule. |
 | R-5 | Sécurité | *Secret scanning*, *push protection*, alertes Dependabot, signalement privé de vulnérabilités. |
 | R-6 | Organisation du travail | Milestones J0–J8, libellés de l'annexe D, Project « Stabilisation » avec colonnes À faire / En cours / En relecture / Fusionné / Vérifié après fusion. |
-| R-7 | Photographie de référence | Exécuter sur `dev` à `54ac8a9f` tout ce qui est disponible : L0 et la génération Spring REST du 18 décembre. Archiver les rapports dans un artefact `reference-dev-54ac8a9f`. Tout écart futur se mesure par rapport à elle. |
+| R-7 | Photographie de référence | **Fait le 21 décembre 2026.** L0 de Core (78 tests, 19 échecs dus à l'environnement, 7 classes portables vertes) et génération Spring REST de Bibliothèque (311 fichiers, compilation Maven, 41/41 listes conformes). Rapports dans la release brouillon `reference-dev-54ac8a9f`, visible des membres ayant le droit d'écriture. Tout écart futur se mesure par rapport à elle. |
 | R-8 | Rôles du dépôt | Décision Q-03. `admin` : `Nomena-1918`, `WesleyRS-creator`. `maintain` : `VanilleSoa`, `AlphaTech23`, `tookNyAina0907`. `write` : tous les autres contributeurs (11 administrateurs et 7 `maintain` actuels). `read` inchangé (`Dinamx`, `Pymkly`). `FanantenanaR` reste administrateur en tant que propriétaire de l'organisation `superealabs` (accepté par Nomena). Vérifier ensuite avec `gh api repos/superealabs/Genesis/collaborators`. |
-| R-9 | Issues N-01 à N-23 | Voir l'annexe A. Tout constat ultérieur suit la règle D-09 ([annexe A, section 5](annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09)). |
+| R-9 | Issues N-01 à N-25 | Voir l'annexe A. Tout constat ultérieur suit la règle D-09 ([annexe A, section 5](annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09)). |
 
-**J0 est terminé** quand R-1 est actif, `CI / gate` est vert et obligatoire sur `dev`, PR-01 à PR-07 sont fusionnées et R-7 est archivé.
+**J0 est terminé** quand R-1 est actif, `CI / gate` est vert et obligatoire sur `dev`, PR-01 à PR-08 sont fusionnées et R-7 est archivé.
 
 ---
 
@@ -168,11 +177,11 @@ Objectif : corriger ce qui fausse déjà la génération sur `dev`, avec l'ancie
 
 ### PR-15 · Générer un backend seul sans port frontend
 
-> `fix/n02-backend-sans-frontend` → `dev` · squash · Vanille / Myah · Taille S · Issue Closes N-02
+> `fix/n02-backend-sans-frontend` → `dev` · squash · Vanille / Myah · Taille S · Issues Closes N-02, Closes N-25
 
-- **Pourquoi** : `FrontendGenerationModel.java:27` applique `Integer.parseInt` à un port nul. La génération échoue en laissant 328 fichiers partiels.
+- **Pourquoi** : `FrontendGenerationModel.java:27` applique `Integer.parseInt` à un port nul. La génération échoue en laissant 328 fichiers partiels. De même, `ProjectGenerator.initGit` lève une `NullPointerException` sans `GitConfiguration` (N-25).
 - **À faire** : ne construire la configuration frontend que si un frontend est demandé. En cas d'échec, ne rien publier : passer par le répertoire temporaire, comme dans l'API.
-- **Tests exigés** : port absent, vide, invalide et valide, croisés avec frontend activé et désactivé. Après un échec provoqué, le dernier projet publié reste intact.
+- **Tests exigés** : port absent, vide, invalide et valide, croisés avec frontend activé et désactivé. Contexte sans configuration Git ni Docker : génération réussie, Git et Docker considérés comme désactivés. Après un échec provoqué, le dernier projet publié reste intact.
 
 ### PR-16 · Supprimer le mot de passe administrateur universel (REST)
 

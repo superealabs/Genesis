@@ -99,7 +99,15 @@ Pourquoi un seul check : si l'on rendait obligatoires dix tâches dont certaines
 
 ### 4.1. Squelette de `ci.yml`
 
-À compléter dans PR-03, puis au fil des jalons. Les versions d'actions sont à **épingler par SHA complet**. Dependabot (`github-actions`, déjà configuré) les tiendra à jour.
+Cible à atteindre au fil des jalons. Les versions d'actions sont à **épingler par SHA complet**. Dependabot (`github-actions`, déjà configuré) les tiendra à jour.
+
+La version réellement en place est `.github/workflows/ci.yml` (PR-03). Elle diffère de ce squelette sur trois points :
+
+- **trois exécutions Gradle séparées** (tests de Core, CLI, plugin IntelliJ) tant que N-24 n'est pas corrigé par PR-08 ;
+- **tests de Core en liste explicite** (7 classes portables) jusqu'à PR-04 ;
+- **gitleaks lancé en ligne de commande**, binaire officiel à l'empreinte vérifiée : `gitleaks-action` exige une licence pour les dépôts d'organisation.
+
+`verifyPlugin` vérifie le plugin contre l'IDE de compilation (`ides { current() }`). Les bornes 251 à 262 arrivent avec PR-40b.
 
 ```yaml
 name: CI

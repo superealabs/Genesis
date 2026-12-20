@@ -52,8 +52,10 @@ Sans issue, on omet le numéro. Une PR sans issue est acceptable pour `docs`, `c
 
 ```sh
 git fetch origin --prune
-git switch -c fix/280-noms-sql-physiques origin/dev
+git switch --no-track -c fix/280-noms-sql-physiques origin/dev
 ```
+
+`--no-track` est obligatoire : sans lui, la branche distante par défaut de ta branche devient `dev`, et un simple `git push` (ou le bouton « Push » d'un IDE) enverrait ton travail directement sur `dev`. C'est arrivé le 20 décembre 2026. Au premier envoi, publie ta branche sous son propre nom : `git push -u origin fix/280-noms-sql-physiques`.
 
 Ne crée jamais une branche à partir d'une autre branche de travail, sauf pour une PR empilée volontairement (section 6.3).
 
@@ -169,7 +171,7 @@ git merge-tree --write-tree --name-only "$cible" "$source" | awk 'NR==1{next} /^
 
 ```sh
 git config rerere.enabled true          # Git mémorise tes résolutions et les réapplique
-git switch -c sync/dev-vers-spring-mvc-j2 origin/spring-mvc
+git switch --no-track -c sync/dev-vers-spring-mvc-j2 origin/spring-mvc
 git merge --no-ff origin/dev            # s'arrête sur les conflits
 git diff --name-only --diff-filter=U    # liste des fichiers à résoudre
 ```
@@ -247,7 +249,7 @@ Une campagne d'après-fusion rouge sur `dev` est un **incident** : on arrête la
 3. **Corriger ou annuler sous un jour ouvré.** Au-delà, on annule :
 
    ```sh
-   git switch -c fix/revert-pr-17 origin/dev
+   git switch --no-track -c fix/revert-pr-17 origin/dev
    git revert <sha-du-squash>               # PR fusionnée par squash
    git revert -m 1 <sha-du-merge>           # PR fusionnée par commit de fusion
    ```

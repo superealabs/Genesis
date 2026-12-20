@@ -40,14 +40,14 @@ Closes #   <!-- ou Refs # si la cible n'est pas la branche par défaut -->
 
 ## 2. `.github/CODEOWNERS`
 
-La dernière règle qui correspond l'emporte. L'approbation d'un seul des propriétaires listés suffit.
+La dernière règle qui correspond l'emporte. L'approbation d'un seul des propriétaires listés suffit. **Chaque règle nomme au moins deux personnes** : l'auteur d'une PR ne peut pas l'approuver, et une règle à un seul propriétaire bloquerait ses propres PR. Version en place : PR-05.
 
 ```text
-*                                                       @Nomena-1918
-/.github/                                               @Nomena-1918
+*                                                       @Nomena-1918 @WesleyRS-creator @VanilleSoa
+/.github/                                               @Nomena-1918 @WesleyRS-creator
 /docs/                                                  @Nomena-1918 @VanilleSoa
 /sample-db/                                             @Nomena-1918 @VanilleSoa
-/genesis-core/                                          @Nomena-1918
+/genesis-core/                                          @Nomena-1918 @VanilleSoa
 /genesis-core/src/main/java/org/labs/genesis/dashboard/ @AlphaTech23 @VanilleSoa
 /genesis-core/src/test/java/dashboard/                  @AlphaTech23 @VanilleSoa
 /genesis-core/src/main/java/org/labs/genesis/connexion/ScriptDatabaseChecker.java @tookNyAina0907 @Nomena-1918

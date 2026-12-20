@@ -85,6 +85,8 @@ Constats vérifiés pendant la préparation de cette V3, qui n'ont pas encore d'
 | N-21 | Sortir l'interface graphique de Core | `FolderSelectorCombo` (Swing) et `FrontendLayout` (`java.awt`) dans `genesis-core`, dépendance FlatLaf | Milestone 1.2 | après J8 |
 | N-22 | Découper les trois classes de plus de 800 lignes | `FrameworkMetadataProvider` (1 089), `ProjectGenerator` (1 074), `Database` (801). Découpage sous tests d'approbation (PR-30) | Milestone 1.2, compléments de #293 et #294 | après J8 |
 | N-23 | Corriger les noms de classes mal orthographiés | `FontendGenerator`, `InvalipRelationParameter`. Renommer en gardant l'ancien nom déprécié pendant une version | Milestone 1.2 | après J8 |
+| N-24 | Construire Core et le plugin IntelliJ dans la même exécution Gradle | `./gradlew build` échoue : `checkKotlinGradlePluginConfigurationErrors` ne peut pas être créé. Plugin Kotlin 1.9.24 appliqué à tous les modules, incompatible avec Gradle 9.5.1, alors que le dépôt ne contient aucun fichier Kotlin (vérifié le 21 décembre) | PR-08 | J0 |
+| N-25 | Générer sans configuration Git ni Docker | `ProjectGenerator.initGit` lève une `NullPointerException` si le contexte n'a pas de `GitConfiguration`, après avoir écrit les fichiers (photographie R-7) | PR-15 | J1 |
 
 ## 4. Branches sans PR
 
