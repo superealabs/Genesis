@@ -16,10 +16,10 @@
     "@types/react": "^18.2.66",
     "@types/react-dom": "^18.2.22",
     "axios": "^1.6.8",
-    "ckeditor5": "^44.3.0",
+    "ckeditor5": "^49.3.1",
     "date-fns": "^4.1.0",
     "dayjs": "^1.11.13",
-    "i18next": "^23.14.0",
+    "i18next": "^27.2.16",
     "i18next-browser-languagedetector": "^8.2.0",
     "leaflet": "^1.9.4",
     "notistack": "^3.0.2",
@@ -66,6 +66,6 @@
     "@vitejs/plugin-react": "^4.7.0",
     "postcss": "^8.5.6",
     "postcss-cli": "^11.0.1",
-    "vite": "^7.0.6"
+    "vite": "^8.4.4"
   }
 }
