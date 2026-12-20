@@ -254,6 +254,7 @@ Hors CI, sur le Mac de Nomena : voir la [section 1.2](#12-quand-lancer-oracle-19
 | JaCoCo (Core, API) | Couverture des lignes modifiées, publiée en commentaire de PR | J1 | Non au départ. Bloquant si la couverture des lignes modifiées baisse après J4 |
 | `vue-tsc --noEmit`, ESLint (`genesis-sdk-web`) | Types et règles TypeScript/Vue, sans désactiver les contrôles | PR-61 | Oui |
 | Plugin Verifier | Compatibilité du plugin avec les versions IntelliJ annoncées | PR-03 | Oui |
+| Cliquet des affichages console | Le nombre de `System.out`, `System.err` et `printStackTrace` dans `genesis-core/src/main` ne peut que baisser (D-10) | PR-25 | Oui |
 
 **Pas de formateur automatique (Spotless, Prettier) avant J8** (D-06). Reformater le dépôt maintenant créerait des conflits dans toutes les branches encore ouvertes. Après J8, on l'introduit en un seul commit de reformatage, référencé dans `.git-blame-ignore-revs`.
 
@@ -264,7 +265,7 @@ Hors CI, sur le Mac de Nomena : voir la [section 1.2](#12-quand-lancer-oracle-19
 | Jalon | Ce que la CI sait faire à la fin du jalon | PR |
 |---|---|---|
 | J0 | L0 (build, tests A, `verifyPlugin`), secrets, dépendances, CodeQL, `gate` obligatoire | PR-02 à PR-05 |
-| J1 | L1 sur 4 SGBD avec parité JDBC/script. Premier cas L4/L5. `apres-fusion.yml` et `nuit.yml` en place. Image Oracle 19c construite sur le Mac de Nomena et premier contrôle publié. Images Bibliothèque publiées. | PR-10 à PR-13, PR-23 |
+| J1 | L1 sur 4 SGBD avec parité JDBC/script. Premier cas L4/L5. `apres-fusion.yml` et `nuit.yml` en place. Image Oracle 19c construite sur le Mac de Nomena et premier contrôle publié. Images Bibliothèque publiées. | PR-10 à PR-13, PR-23, PR-25 |
 | J2 | Tests d'approbation, contrôle des directives résiduelles, protocole de mesure du moteur | PR-30, PR-31 |
 | J3 | Comparaison dashboard du SQL au navigateur, tests de plateforme IntelliJ, matrice MVC et dashboard | PR-53, PR-55 |
 | J4 | L2 (`genesis-api`, contrat REST), L3 VS Code, VSIX construit et installé | PR-60, PR-61, PR-63, PR-64 |

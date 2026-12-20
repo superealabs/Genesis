@@ -274,6 +274,21 @@ Objectif : corriger ce qui fausse déjà la génération sur `dev`, avec l'ancie
 - **Tests exigés** : les deux classes passent en CI sans base ni chemin local, avec au moins un cas sans conflit et un cas avec conflit.
 - **Terminé quand** : aucun test de `genesis-core` ne référence un chemin absolu.
 
+### PR-25 · Adopter SLF4J comme unique interface de journalisation
+
+> `chore/n19-slf4j` → `dev` · squash · Nomena / Myah · Taille S · Issue Refs N-19 · Après PR-03
+
+- **Pourquoi** : Core n'a aucun outil de journalisation. Ses diagnostics passent par 83 `System.out`, `System.err` ou `printStackTrace`, qu'on ne peut ni filtrer, ni rediriger, ni couper. Décision D-10.
+- **À faire** :
+  - ajouter `org.slf4j:slf4j-api` (2.x) à `genesis-core`. Core est une bibliothèque : il ne déclare **aucune implémentation** ;
+  - `genesis-cli` : ajouter `slf4j-simple` en `runtimeOnly`, réglé par `simplelogger.properties` (niveau `info`, sortie d'erreur). Les messages destinés à l'utilisateur de la CLI (questions, résultats) restent des affichages, pas des journaux ;
+  - `genesis-intellij` : la plateforme IntelliJ fournit déjà SLF4J et l'écrit dans `idea.log`. Le plugin n'embarque ni `slf4j-api` ni implémentation ; le vérifier dans le ZIP construit et avec `verifyPlugin` ;
+  - `genesis-api` (lors de PR-67) : rien à ajouter, Spring Boot fournit Logback ;
+  - tests : `slf4j-simple`, déjà déclaré en `testImplementation` ;
+  - ajouter un contrôle « cliquet » à la tâche L0 de la CI : le nombre de `System.out`, `System.err` et `printStackTrace` dans `genesis-core/src/main` ne peut que baisser (83 au départ).
+- **Tests exigés** : la CLI affiche un message de journal de Core au niveau `info` et masque le niveau `debug` ; le ZIP du plugin ne contient aucun JAR `slf4j-*` ; le cliquet échoue sur une PR d'essai qui ajoute un `System.out`.
+- **Terminé quand** : le cliquet est actif dans `CI / gate`.
+
 **J1 est terminé** quand L1 est vert sur les quatre SGBD (Oracle 19c compris, contrôlé sur le Mac de Nomena), que `parite-ecarts-connus.yaml` ne contient plus que l'écart documenté et accepté de #298 côté API, et que PR-23 est vert.
 
 ---
@@ -556,6 +571,15 @@ Séparer `DashboardVisualComponent`, `DataProvider` et `DataPanelTree`. Exécute
 > `refactor/294-generateurs-dashboard` → `dev` · squash · Myah / Vanille · Taille L · Issue Closes [#294](https://github.com/superealabs/Genesis/issues/294) · Après PR-81
 
 Compléter `DashboardGenerator` et ses trois implémentations (Spring MVC, Spring REST, .NET REST), choisies par capacité. Déplacer jOOQ dans `genesis-intellij` seul. Tests : tests d'approbation identiques avant et après, graphe de dépendances de Core et de la CLI sans jOOQ, aperçu jOOQ fonctionnel dans le plugin empaqueté.
+
+### PR-83 · Remplacer les affichages console de Core et des clients par SLF4J
+
+> `chore/n19-slf4j-migration` → `dev` · squash · Tokiniaina / Nomena · Taille M · Issue Closes N-19 · Après PR-25, PR-55 et PR-67
+
+- **Pourquoi** : terminer N-19 une fois `spring-mvc` et la branche API fusionnées. Le faire plus tôt créerait des conflits, en particulier dans `ProjectGenerator` (46 des 83 appels), déjà en conflit avec `spring-mvc`.
+- **À faire** : remplacer chaque `System.out`, `System.err` et `printStackTrace` de diagnostic dans Core, IntelliJ et la CLI par un journal SLF4J au bon niveau, avec l'exception en dernier argument. Ne pas toucher aux affichages destinés à l'utilisateur de la CLI. Ramener le cliquet de PR-25 à 0 pour Core.
+- **Tests exigés** : tests d'approbation identiques ; aucune valeur secrète dans les journaux d'un parcours L4 complet (contrôle `gitleaks` sur les journaux).
+- **Terminé quand** : le cliquet de Core est à 0.
 
 ---
 

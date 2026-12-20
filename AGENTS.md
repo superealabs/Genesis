@@ -101,6 +101,7 @@ Oracle 19c réel ne tourne que sur le Mac de Nomena : voir
 | Système, Git, Docker | `EnvironmentUtils`, `GitUtils`, `DockerUtils` |
 | Afficher une progression sans dépendre de l'IDE | `ProgressReporter`, avec `NoOpProgressReporter` (tests, CLI) et `IntelliJProgressAdapter` |
 | Construire un contexte de test | `utils.TestUtils.createBaseContext` |
+| Journaliser | SLF4J (`org.slf4j.Logger`), à partir de PR-25 |
 
 Les configurations (`data_genesis/json`, `data_genesis/yaml`, templates) se
 trouvent dans `genesis-core/src/main/resources/data_genesis/`.
@@ -161,9 +162,19 @@ trouvent dans `genesis-core/src/main/resources/data_genesis/`.
   - jamais de `catch` vide, d'exception avalée ou de `printStackTrace` ;
   - une erreur de l'utilisateur (connexion refusée, YAML invalide) doit produire
     un message qu'il comprend.
-- **Journaux** : Core n'a pas de framework de journalisation. Ne pas en
-  introduire sans décision. N'afficher ni mot de passe, ni clé, ni chaîne de
-  connexion complète.
+- **Journaux : SLF4J uniquement** (décision D-10).
+  - Dans le code nouveau ou modifié :
+    `private static final Logger log = LoggerFactory.getLogger(MaClasse.class);`
+  - Messages paramétrés (`log.info("Table {} lue", table)`), pas de
+    concaténation. L'exception va en dernier argument.
+  - Niveaux : `error` pour une opération qui échoue, `warn` pour une
+    opération dégradée qui continue, `info` pour une étape de génération,
+    `debug` pour le détail.
+  - Jamais de nouveau `System.out`, `System.err` ni `printStackTrace` dans
+    Core : un contrôle de CI le refuse dès PR-25. Les questions et résultats
+    affichés à l'utilisateur de la CLI ne sont pas des journaux.
+  - Core ne déclare que `slf4j-api`, jamais une implémentation.
+  - Ne journaliser ni mot de passe, ni clé, ni chaîne de connexion complète.
 
 ## 7. Tester
 

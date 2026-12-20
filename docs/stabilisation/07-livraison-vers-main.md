@@ -14,7 +14,7 @@ La livraison suit trois temps :
 
 - J0 à J7 sont terminés : leurs critères de sortie sont atteints et vérifiés.
 - Les 18 branches de l'[inventaire](02-inventaire-des-branches.md) sont soit fusionnées, soit archivées par tag. Il ne reste que `main` et `dev`.
-- Les 29 issues #279 à #307 et les issues N-01 à N-23 sont fermées, sauf celles du milestone `1.2` (N-11, N-19 à N-23), chacune avec un lien vers la PR et le run vert qui la prouvent. Une issue n'est jamais fermée sur la seule base d'un numéro de commit. Les rares issues reportées à 1.2 sont explicitement déplacées dans le milestone `1.2`, avec l'accord de Nomena.
+- Les 29 issues #279 à #307 et les issues N-01 à N-23 sont fermées, sauf celles du milestone `1.2` (N-11, N-20 à N-23), chacune avec un lien vers la PR et le run vert qui la prouvent. Une issue n'est jamais fermée sur la seule base d'un numéro de commit. Les rares issues reportées à 1.2 sont explicitement déplacées dans le milestone `1.2`, avec l'accord de Nomena.
 - `dev` est vert sur la dernière campagne d'après-fusion et sur la dernière campagne de nuit.
 
 ## 2. Geler le candidat
@@ -68,5 +68,5 @@ Tout est exécuté **sur le SHA du tag candidat**, depuis un clone neuf.
 
 - Supprimer les branches dont la fusion ou l'archivage est confirmé.
 - Introduire le formateur de code (D-06) dans un commit isolé, référencé dans `.git-blame-ignore-revs`.
-- Ouvrir le milestone `1.2` avec les limites connues : dashboard dans VS Code (Q-02), générateurs expérimentaux à faire passer en production, dette technique de Core (N-19 à N-23).
+- Ouvrir le milestone `1.2` avec les limites connues : dashboard dans VS Code (Q-02), générateurs expérimentaux à faire passer en production, dette technique de Core (N-20 à N-23).
 - Faire le bilan de la CI : durées réelles, tests instables, charge du contrôle Oracle 19c manuel. Ajuster les campagnes.
