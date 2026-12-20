@@ -23,7 +23,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 **Responsable** Nomena · **Avant** toute autre action
 
 - ~~Chaque personne du [tableau des responsables](../ROADMAP-STABILISATION.md#5-qui-fait-quoi) confirme son temps disponible.~~ **Fait le 20 décembre 2026** : les quatre stagiaires sont disponibles, 1 à 2 heures par jour, bénévolement.
-- Ouvrir les issues N-01 à N-25 (R-9), les milestones J0 à J8, les libellés et le Project « Stabilisation » (R-6).
+- Ouvrir les issues N-01 à N-26 (R-9), les milestones J0 à J8, les libellés et le Project « Stabilisation » (R-6).
 
 ### PR-01 · Publier la feuille de route V3
 
@@ -93,7 +93,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 
 ### PR-08 · Construire tous les modules dans une seule exécution Gradle
 
-> `build/n24-plugin-kotlin` → `dev` · squash · Nomena / Myah · Taille S · Issue Closes N-24 · Après PR-03
+> `build/n24-plugin-kotlin` → `dev` · squash · Nomena / Myah · Taille S · Issue Closes N-24 · Après PR-03 · **Ouverte : #321**
 
 - **Pourquoi** : `./gradlew build` échoue dès que Core et le plugin IntelliJ sont dans la même exécution. Le plugin Kotlin 1.9.24, appliqué à tous les modules par le `build.gradle.kts` racine, est incompatible avec Gradle 9.5.1. Aucun module ne contient de fichier Kotlin. PR-03 contourne le problème avec trois exécutions séparées.
 - **À faire** : retirer le plugin Kotlin des modules qui n'en ont pas besoin, ou le monter dans une version compatible avec Gradle 9 si le plugin IntelliJ l'exige. Garder `kotlin-test` seulement s'il est utilisé.
@@ -113,7 +113,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 | R-6 | Organisation du travail | Milestones J0–J8, libellés de l'annexe D, Project « Stabilisation » avec colonnes À faire / En cours / En relecture / Fusionné / Vérifié après fusion. |
 | R-7 | Photographie de référence | **Fait le 21 décembre 2026.** L0 de Core (78 tests, 19 échecs dus à l'environnement, 7 classes portables vertes) et génération Spring REST de Bibliothèque (311 fichiers, compilation Maven, 41/41 listes conformes). Rapports dans la release brouillon `reference-dev-54ac8a9f`, visible des membres ayant le droit d'écriture. Tout écart futur se mesure par rapport à elle. |
 | R-8 | Rôles du dépôt | Décision Q-03. `admin` : `Nomena-1918`, `WesleyRS-creator`. `maintain` : `VanilleSoa`, `AlphaTech23`, `tookNyAina0907`. `write` : tous les autres contributeurs (11 administrateurs et 7 `maintain` actuels). `read` inchangé (`Dinamx`, `Pymkly`). `FanantenanaR` reste administrateur en tant que propriétaire de l'organisation `superealabs` (accepté par Nomena). Vérifier ensuite avec `gh api repos/superealabs/Genesis/collaborators`. |
-| R-9 | Issues N-01 à N-25 | Voir l'annexe A. Tout constat ultérieur suit la règle D-09 ([annexe A, section 5](annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09)). |
+| R-9 | Issues N-01 à N-26 | Voir l'annexe A. Tout constat ultérieur suit la règle D-09 ([annexe A, section 5](annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09)). |
 
 **J0 est terminé** quand R-1 est actif, `CI / gate` est vert et obligatoire sur `dev`, PR-01 à PR-08 sont fusionnées et R-7 est archivé.
 
