@@ -193,7 +193,9 @@ public class SyncGenerator extends ProjectGenerator {
     }
 
     public void removeBackendComponents(ProjectGenerationContext context, IAPIRemover apiRemover, TableMetadata tableMetadata, boolean generateComponentOnly) throws Exception {
-        String renderedDestinationFolder = engine.simpleRender(context.getDestinationFolder(), Map.of("projectName", context.getProjectName()));
+        String renderedDestinationFolder = generateComponentOnly
+                ? context.getProjectRootFolder()
+                : context.getDestinationParentFolder();
         List<String> generationOptions = context.getGenerationOptions();
         Framework framework = context.getFramework();
         Language language = context.getLanguage();

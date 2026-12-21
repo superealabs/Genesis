@@ -200,7 +200,9 @@ public class ProjectGenerator {
             System.out.println("Rendered file name: " + fileName);
             System.out.println("Extension: " + extension);
 
-            FileUtils.createOrMergeFile((String)initializeHashMap.get("destinationFolder"),destinationFilePath, fileName, extension, content);
+            String projectRootFolder = (String) initializeHashMap.getOrDefault(
+                    "projectRootFolder", initializeHashMap.get("destinationFolder"));
+            FileUtils.createOrMergeFile(projectRootFolder, destinationFilePath, fileName, extension, content);
             System.out.println("File edited and created successfully: " + fileName + "\n");
         }
     }
@@ -293,7 +295,7 @@ public class ProjectGenerator {
             return;
         }
         HashMap<String, Object> initializeHashMap = getInitialHashMap(
-                context.getDestinationFolder(),
+                context.getDestinationParentFolder(),
                 context.getProjectName(),
                 context.getGroupLink()
         );
@@ -316,14 +318,14 @@ public class ProjectGenerator {
             return;
         }
         HashMap<String, Object> initializeHashMap = getInitialHashMap(
-                context.getDestinationFolder(),
+                context.getDestinationParentFolder(),
                 context.getProjectName(),
                 context.getGroupLink()
         );
         System.out.println("Generating PROJECT FILESSS 1");
 
         HashMap<String, Object> projectFilesEditsHashMap = getProjectFilesEditsHashMap(
-                context.getDestinationFolder(),
+                context.getDestinationParentFolder(),
                 context.getProjectName(),
                 context.getGroupLink(),
                 context.getProjectPort(),
@@ -608,7 +610,7 @@ public class ProjectGenerator {
                                          TableMetadata tableMetadata,
                                          boolean generateComponentOnly) throws Exception {
 
-        String renderedDestinationFolder = engine.simpleRender(context.getDestinationFolder(), Map.of("projectName", context.getProjectName()));
+        String renderedDestinationFolder = context.getProjectRootFolder();
         System.out.println("Generating views components for project: " + context.getProjectName() + " at rendered destination: " + renderedDestinationFolder);
         System.out.println("The entity: " + tableMetadata.getTableName() + "\n");
 
@@ -642,7 +644,7 @@ public class ProjectGenerator {
                 language,
                 viewsTemplate,
                 tableMetadata,
-                context.getDestinationFolder(),
+                context.getDestinationParentFolder(),
                 projectName,
                 groupLink
         );
@@ -671,12 +673,14 @@ public class ProjectGenerator {
             return;
         }
 
-        String renderedDestinationFolder = engine.simpleRender(context.getDestinationFolder(), Map.of("projectName", context.getProjectName()));
+        String renderedDestinationFolder = generateComponentOnly
+                ? context.getProjectRootFolder()
+                : context.getDestinationParentFolder();
         System.out.println("Generating backend components for project: " + context.getProjectName() + " at rendered destination: " + renderedDestinationFolder);
         System.out.println("The entity: " + tableMetadata.getTableName() + "\n");
 
         // S'assurer que le répertoire de destination existe
-        FileUtils.createDirectory(renderedDestinationFolder);
+        FileUtils.createDirectory(context.getProjectRootFolder());
 
         List<String> generationOptions = context.getGenerationOptions();
         Framework framework = context.getFramework();
@@ -747,13 +751,13 @@ public class ProjectGenerator {
             return;
         }
 
-        String projectPath = engine.simpleRender(context.getDestinationFolder(), Map.of("projectName", context.getProjectName()));
+        String projectPath = context.getProjectRootFolder();
         String frontendPath = FrameworkFrontendMetadataProvider.getWebappFolder(context);
 
         FilesEdit backendGitIgnoreFile = GitUtils.getGitIgnore(framework.getConditionalFiles());
         String backendPath = backendGitIgnoreFile != null ? engine.simpleRender(backendGitIgnoreFile.getDestinationPath(),
-                Map.of("projectName", context.getProjectName(), "destinationFolder", context.getDestinationFolder()))
-            : projectPath + "/" + StringUtils.majStart(context.getProjectName());
+                Map.of("projectName", context.getProjectName(), "destinationFolder", context.getDestinationParentFolder()))
+            : projectPath;
 
         GitUtils.generateGitIgnoreIfNeeded(backendGitIgnoreFile, backendPath);
 
@@ -836,13 +840,7 @@ public class ProjectGenerator {
                         && DashboardGenerationCapability.shouldGenerate(context);
         frameworkOptions.put("dashboardEnabled", dashboardEnabled);
         if (dashboardEnabled) {
-            frameworkOptions.put(
-                    "pageScripts",
-                    """
-                    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-                    <script th:src="@{/js/dashboard.js}"></script>
-                    """
-            );
+            frameworkOptions.put("pageScripts", dashboardPageScripts());
         } else {
             frameworkOptions.put("pageScripts", "");
         }
@@ -850,9 +848,9 @@ public class ProjectGenerator {
         String groupLink = context.getGroupLink();
 
 
-        viewsGenerator.generateMainLayout(framework, frameworkOptions, language, viewsTemplate, allEntities.toArray(new TableMetadata[0]), context.getDestinationFolder(), context.getProjectName(), groupLink);
-        viewsGenerator.generateErrorPage(framework, frameworkOptions, language, viewsTemplate, allEntities.toArray(new TableMetadata[0]), context.getDestinationFolder(), context.getProjectName(), groupLink);
-        viewsGenerator.generateResources(framework, frameworkOptions, language, viewsTemplate, allEntities.toArray(new TableMetadata[0]), context.getDestinationFolder(), context.getProjectName(), groupLink);
+        viewsGenerator.generateMainLayout(framework, frameworkOptions, language, viewsTemplate, allEntities.toArray(new TableMetadata[0]), context.getDestinationParentFolder(), context.getProjectName(), groupLink);
+        viewsGenerator.generateErrorPage(framework, frameworkOptions, language, viewsTemplate, allEntities.toArray(new TableMetadata[0]), context.getDestinationParentFolder(), context.getProjectName(), groupLink);
+        viewsGenerator.generateResources(framework, frameworkOptions, language, viewsTemplate, allEntities.toArray(new TableMetadata[0]), context.getDestinationParentFolder(), context.getProjectName(), groupLink);
         if (dashboardEnabled) {
             generateDashboardView(context, viewsGenerator, allEntities);
         }
@@ -866,6 +864,17 @@ public class ProjectGenerator {
             );
         }
     }
+
+    static String dashboardPageScripts() {
+        return """
+                <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+                <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
+                <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+                <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                <script th:src="@{/js/dashboard.js}"></script>
+                """;
+    }
+
     protected void generateFullProject(ProjectGenerationContext context, ProgressReporter indicator) throws Exception {
         indicator.setProgress(0.1,"Checking generation settings...");
         Database database = context.getDatabase();
@@ -1062,6 +1071,6 @@ public class ProjectGenerator {
 
         HashMap<String, Object> dashboardMetadata = SpringMvcDashboardMetadataProvider.getDashboardHashMap(dashboardModel);
 
-        viewsGenerator.generateDashboardView(framework, context.getFrameworkConfiguration(), context.getLanguage(), viewsTemplate, dashboardMetadata, entities.toArray(new TableMetadata[0]), context.getDestinationFolder(), context.getProjectName(), context.getGroupLink());
+        viewsGenerator.generateDashboardView(framework, context.getFrameworkConfiguration(), context.getLanguage(), viewsTemplate, dashboardMetadata, entities.toArray(new TableMetadata[0]), context.getDestinationParentFolder(), context.getProjectName(), context.getGroupLink());
     }
 }

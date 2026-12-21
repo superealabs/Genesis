@@ -29,12 +29,15 @@ public class GenesisModuleGenerator {
         }
 
         String rawProjectName = context.getProjectName() != null ? context.getProjectName() : "Project";
-        String backendFolderName = StringUtils.toPascalCase(rawProjectName);
+        String backendFolderName = StringUtils.majStart(rawProjectName);
         String frontendFolderName = backendFolderName + StringUtils.toPascalCase(
                 context.getWebappFolder() != null ? context.getWebappFolder() : "webapp"
         );
 
-        Path backendFolder = rootProjectFolder.resolve(backendFolderName);
+        Path backendFolder = rootProjectFolder.getFileName() != null
+                && rootProjectFolder.getFileName().toString().equals(backendFolderName)
+                ? rootProjectFolder
+                : rootProjectFolder.resolve(backendFolderName);
         if (!Files.exists(backendFolder) && Files.exists(rootProjectFolder.resolve(rawProjectName))) {
             backendFolder = rootProjectFolder.resolve(rawProjectName);
             backendFolderName = rawProjectName;

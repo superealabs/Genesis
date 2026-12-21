@@ -398,8 +398,6 @@ public class VisualizationPanel extends JPanel {
             @Override
             public void mouseClicked(java.awt.event.MouseEvent e) {
                 if (!SwingUtilities.isLeftMouseButton(e)) return;
-                // MODIFICATION: Passer le targetComponent s'il existe
-                showConfiguration(item, targetComponent);
                 if (selectionListener != null) {
                     selectionListener.onVisualizationSelected(item);
                 }

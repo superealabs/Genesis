@@ -5124,7 +5124,8 @@
       fileName: "dashboard"
       extension: "js"
       content: |
-        if (window.Chart && window.ChartDataLabels) {
+        if (window.Chart && window.ChartDataLabels
+                && !Chart.registry.plugins.get("datalabels")) {
             Chart.register(ChartDataLabels);
         }
 
@@ -5290,6 +5291,10 @@
             const rows = result.rows;
 
             try {
+                const canvas = widget.querySelector("canvas[data-dashboard-target]");
+                if (canvas && window.Chart) {
+                    Chart.getChart(canvas)?.destroy();
+                }
                 const fields = readDashboardFields(widget);
                 const options = readDashboardOptions(widget);
 
@@ -5335,6 +5340,10 @@
                         break;
                 }
             } catch (error) {
+                console.error("Dashboard visualization rendering failed", {
+                    visualizationId: visualizationId,
+                    error: error
+                });
                 showDashboardError(widget);
             }
         }
@@ -5374,7 +5383,7 @@
             const matchingFields = fields.filter(function (field) {
                 return field.role === role;
             });
-            return matchingFields[index || 0];
+            return matchingFields[index ?? 0];
         }
 
         function renderKpi(widget, rows, fields, options) {
@@ -5447,14 +5456,11 @@
                     pending = false;
                     document.querySelectorAll(".dashboard-widget canvas").forEach(canvas => {
                         if (!window.Chart) return;
-                        const chart = Chart.getChart(canvas);
-                        if (!chart) return;
-                        chart.destroy();
                         const widget = canvas.closest(".dashboard-widget");
+                        if (!widget || !Chart.getChart(canvas)) return;
                         widget.dataset.dashboardRendered = "false";
                         if (!widget.closest("[hidden]")) {
                             renderDashboardWidget(widget);
-                            Chart.getChart(canvas)?.update("none");
                             widget.dataset.dashboardRendered = "true";
                         }
                     });
@@ -5589,13 +5595,22 @@
         function renderCategoryChart(widget, rows, fields, chartType, horizontal, visualOptions) {
             const dimension = findField(fields, "DIMENSION");
             const measure = findField(fields, "MEASURE");
-            if (!dimension || !measure) {
+            if (!dimension?.key || !measure?.key) {
                 showDashboardEmpty(widget);
                 return;
             }
-            const labels = rows.map(row => row[dimension.key]);
-            const values = rows.map(row => toDashboardNumber(row[measure.key]));
+            const chartRows = rows.filter(row => row[dimension.key] != null);
+            if (chartRows.length === 0) {
+                showDashboardEmpty(widget);
+                return;
+            }
+            const labels = chartRows.map(row => String(row[dimension.key]));
+            const values = chartRows.map(row => toDashboardNumber(row[measure.key]));
             const circular = chartType === "pie" || chartType === "doughnut";
+            if (circular && values.reduce((total, value) => total + Math.abs(value), 0) === 0) {
+                showDashboardEmpty(widget);
+                return;
+            }
             const theme = getDashboardChartTheme();
             const dataset = { label: visualOptions.legendY || measure.column || measure.key, data: values };
             if (circular) {
@@ -5646,17 +5661,20 @@
                     display: "auto",
                     clamp: true,
                     formatter: function (value, context) {
-                        const total = context.dataset.data.reduce((sum, current) => sum + Math.abs(Number(current) || 0), 0);
-                        const percentage = total ? (Math.abs(Number(value) || 0) / total) * 100 : 0;
-
-                        const area = context.chart.chartArea;
-                        return percentage >= 5 && area && Math.min(area.width, area.height) >= 140
+                        const values = context?.dataset?.data;
+                        const area = context?.chart?.chartArea;
+                        if (!Array.isArray(values) || !area) {
+                            return "";
+                        }
+                        const total = values.reduce((sum, current) => sum + Math.abs(current), 0);
+                        const percentage = total > 0 ? (Math.abs(value) / total) * 100 : 0;
+                        return percentage >= 5 && Math.min(area.width, area.height) >= 140
                             ? Math.round(percentage) + "%"
                             : "";
                     }
                 };
             }
-            new Chart(widget.querySelector("canvas[data-dashboard-target]"), {
+            renderDashboardChart(widget, {
                 type: chartType,
                 data: { labels: labels, datasets: [dataset] },
                 options: options
@@ -5704,7 +5722,7 @@
                 return (label ? label + " — " : "") + "X: " + x + " | Y: " + y;
             });
             options.scales = getDashboardScales(visualOptions, false, true, theme);
-            new Chart(widget.querySelector("canvas[data-dashboard-target]"), {
+            renderDashboardChart(widget, {
                 type: "scatter",
                 data: {
                     datasets: [
@@ -5727,6 +5745,15 @@
                 },
                 options: options
             });
+        }
+
+        function renderDashboardChart(widget, configuration) {
+            const canvas = widget.querySelector("canvas[data-dashboard-target]");
+            if (!canvas || !window.Chart) {
+                throw new Error("Dashboard chart canvas or Chart.js is unavailable");
+            }
+            Chart.getChart(canvas)?.destroy();
+            return new Chart(canvas, configuration);
         }
 
         function renderMap(widget, rows, fields, visualOptions) {
@@ -5966,8 +5993,14 @@
             if (value == null) {
                 return 0;
             }
+            if (typeof value === "string" && value.trim() === "") {
+                throw new TypeError("Dashboard chart value must be numeric");
+            }
             const number = Number(value);
-            return Number.isFinite(number) ? number : 0;
+            if (!Number.isFinite(number)) {
+                throw new TypeError("Dashboard chart value must be a finite number");
+            }
+            return number;
         }
 
         function formatDashboardValue(value, options) {

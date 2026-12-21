@@ -8,6 +8,7 @@ import org.labs.genesis.config.ProjectGenerationContext;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import org.labs.utils.StringUtils;
 
 public class GenesisProjectOpener {
 
@@ -47,30 +48,25 @@ public class GenesisProjectOpener {
     }
 
     public static Path resolveTargetFolder(ProjectGenerationContext context) {
-        String destinationFolder = context.getDestinationFolder();
+        String destinationFolder = context.getDestinationParentFolder();
         String projectName = context.getProjectName();
 
         if (destinationFolder == null || destinationFolder.isEmpty()) {
             return null;
         }
 
-        Path destPath = Paths.get(destinationFolder);
-
-        // If both frontend and backend exist, open the parent container folder
-        if (context.isGenerateFrontendApp()) {
-            if (Files.exists(destPath)) {
-                return destPath;
+        Path destinationParent = Paths.get(destinationFolder);
+        Path projectRoot = context.getProjectRootFolder() == null
+                ? destinationParent
+                : Paths.get(context.getProjectRootFolder());
+        if (projectName != null && !projectName.isEmpty() && context.isGenerateFrontendApp()) {
+            Path frontendRoot = destinationParent.resolve(
+                    StringUtils.majStart(projectName) +
+                            StringUtils.majStart(context.getWebappFolder() == null ? "webapp" : context.getWebappFolder()));
+            if (Files.exists(frontendRoot)) {
+                return destinationParent;
             }
         }
-
-        // If backend only, check for destinationFolder/projectName
-        if (projectName != null && !projectName.isEmpty()) {
-            Path backendSubfolder = destPath.resolve(projectName);
-            if (Files.exists(backendSubfolder)) {
-                return backendSubfolder;
-            }
-        }
-
-        return destPath;
+        return Files.exists(projectRoot) ? projectRoot : destinationParent;
     }
 }
