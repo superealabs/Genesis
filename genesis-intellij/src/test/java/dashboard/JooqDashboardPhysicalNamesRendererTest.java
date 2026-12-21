@@ -89,9 +89,12 @@ class JooqDashboardPhysicalNamesRendererTest {
         territory.getConditions().add(new DashboardJoinCondition("client_final", "region_id", "region_finale", "id"));
         plan.getJoins().add(territory);
 
-        plan.getOptions().getFilters().add(new DashboardFilter("vente.active", "is", "true", DashboardLogicalOperator.AND));
-        plan.getOptions().getFilters().add(new DashboardFilter("vente.montant", ">=", "25", DashboardLogicalOperator.AND));
-        plan.getOptions().getFilters().add(new DashboardFilter("total", ">", "100", DashboardLogicalOperator.AND));
+        plan.getOptions().getFilters().add(typedFilter(
+                "vente.active", "is", true, DashboardFilterValueType.BOOLEAN));
+        plan.getOptions().getFilters().add(typedFilter(
+                "vente.montant", ">=", new java.math.BigDecimal("25"), DashboardFilterValueType.DECIMAL));
+        plan.getOptions().getFilters().add(typedFilter(
+                "total", ">", new java.math.BigDecimal("100"), DashboardFilterValueType.DECIMAL));
         plan.getOptions().getSorts().add(new DashboardSort("region", DashboardSortDirection.DESC));
         plan.getOptions().getSorts().add(new DashboardSort("total", DashboardSortDirection.DESC));
         return plan;
@@ -113,7 +116,7 @@ class JooqDashboardPhysicalNamesRendererTest {
         assertTrue(sql.contains("\"vente\".\"active\" = ?"), sql);
         assertTrue(sql.contains("sum(\"vente\".\"montant\") >= ?"), sql);
         assertTrue(sql.contains("group by \"region_finale\".\"nom_region\""), sql);
-        assertTrue(sql.contains("having (sum(\"vente\".\"montant\") >= ? and sum(\"vente\".\"montant\") > ?)"), sql);
+        assertTrue(sql.contains("having ((sum(\"vente\".\"montant\") >= ?) and (sum(\"vente\".\"montant\") > ?))"), sql);
         assertTrue(sql.contains("order by"), sql);
         assertFalse(sql.contains("cast("), sql);
     }
@@ -136,8 +139,10 @@ class JooqDashboardPhysicalNamesRendererTest {
 
         DashboardFilter sumFilter = new DashboardFilter("vente.montant", ">", 100, DashboardLogicalOperator.AND);
         sumFilter.setSelectionAlias("sumMetric");
+        sumFilter.setNormalizedType(DashboardFilterValueType.DECIMAL);
         DashboardFilter averageFilter = new DashboardFilter("vente.montant", "<", 50, DashboardLogicalOperator.AND);
         averageFilter.setSelectionAlias("averageMetric");
+        averageFilter.setNormalizedType(DashboardFilterValueType.DECIMAL);
         plan.getOptions().getFilters().addAll(List.of(sumFilter, averageFilter));
         DashboardSort sumSort = new DashboardSort("vente.montant", DashboardSortDirection.DESC);
         sumSort.setSelectionAlias("sumMetric");
@@ -148,7 +153,7 @@ class JooqDashboardPhysicalNamesRendererTest {
         String sql = new JooqDashboardQueryRenderer(connectionWithJdbcTypes(), DSL.using(SQLDialect.POSTGRES))
                 .render(plan).getSQL().toLowerCase(java.util.Locale.ROOT);
 
-        assertTrue(sql.contains("having (sum(\"vente\".\"montant\") > ? and avg(\"vente\".\"montant\") < ?)"), sql);
+        assertTrue(sql.contains("having ((sum(\"vente\".\"montant\") > ?) and (avg(\"vente\".\"montant\") < ?))"), sql);
         assertTrue(sql.contains("order by sum(\"vente\".\"montant\") desc, avg(\"vente\".\"montant\") asc"), sql);
         assertFalse(sql.contains("having \"sumMetric\""), sql);
         assertFalse(sql.contains("having \"averageMetric\""), sql);
@@ -197,7 +202,8 @@ class JooqDashboardPhysicalNamesRendererTest {
         selection.setAlias("metric");
         selection.setStatisticExpression(new DashboardStatisticExpression(statistic, "vente.montant", "metric", false));
         plan.getSelections().add(selection);
-        plan.getOptions().getFilters().add(new DashboardFilter("metric", ">", "25", DashboardLogicalOperator.AND));
+        plan.getOptions().getFilters().add(typedFilter(
+                "metric", ">", new java.math.BigDecimal("25"), DashboardFilterValueType.DECIMAL));
         plan.getOptions().getSorts().add(new DashboardSort("metric", DashboardSortDirection.DESC));
 
         String sql = new JooqDashboardQueryRenderer(connection, DSL.using(SQLDialect.POSTGRES))
@@ -213,7 +219,7 @@ class JooqDashboardPhysicalNamesRendererTest {
         };
 
         assertTrue(sql.contains(aggregate + " as \"metric\""), sql);
-        assertTrue(sql.contains("having " + aggregate + " > ?"), sql);
+        assertTrue(sql.contains("having (" + aggregate + " > ?)"), sql);
         assertTrue(sql.contains("order by " + aggregate + " desc"), sql);
         assertFalse(sql.contains("having \"metric\""), sql);
         assertFalse(sql.contains("cast("), sql);
@@ -269,6 +275,62 @@ class JooqDashboardPhysicalNamesRendererTest {
         assertEquals(aliases, plan.getSelections().stream()
                 .map(DashboardQuerySelection::getAlias)
                 .toList());
+    }
+
+    @Test
+    void typedDashboardLikeFiltersEscapeLiteralWildcardsWithExclamation() throws Exception {
+        DashboardQueryPlan plan = new DashboardQueryPlan();
+        plan.setSource(new DashboardDataSource("client", DashboardSourceType.TABLE));
+        plan.getOptions().getFilters().addAll(List.of(
+                typedFilter("client.nom", "contains", "%_!", DashboardFilterValueType.TEXT),
+                typedFilter("client.nom", "starts with", "%_!", DashboardFilterValueType.TEXT),
+                typedFilter("client.nom", "ends with", "%_!", DashboardFilterValueType.TEXT)
+        ));
+
+        var rendered = new JooqDashboardQueryRenderer(
+                connectionWithJdbcTypes(), DSL.using(SQLDialect.POSTGRES)
+        ).render(plan);
+        String sql = rendered.getSQL().toLowerCase(java.util.Locale.ROOT);
+
+        assertEquals(3, occurrences(sql, "escape '!'"), sql);
+        assertEquals(List.of("%!%!_!!%", "!%!_!!%", "%!%!_!!"), rendered.getBindValues());
+    }
+
+    @Test
+    void dashboardRendererRejectsFiltersWithoutNormalizedJdbcType() throws Exception {
+        DashboardQueryPlan plan = new DashboardQueryPlan();
+        plan.setSource(new DashboardDataSource("client", DashboardSourceType.TABLE));
+        plan.getOptions().getFilters().add(
+                new DashboardFilter("client.nom", "contains", "x%_", DashboardLogicalOperator.AND));
+
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> new JooqDashboardQueryRenderer(
+                        connectionWithJdbcTypes(), DSL.using(SQLDialect.POSTGRES)
+                ).render(plan)
+        );
+        assertTrue(error.getMessage().contains("not been normalized"));
+    }
+
+    private static DashboardFilter typedFilter(
+            String column,
+            String operator,
+            Object value,
+            DashboardFilterValueType type
+    ) {
+        DashboardFilter filter = new DashboardFilter(column, operator, value, DashboardLogicalOperator.AND);
+        filter.setNormalizedType(type);
+        return filter;
+    }
+
+    private static int occurrences(String text, String needle) {
+        int count = 0;
+        int position = 0;
+        while ((position = text.indexOf(needle, position)) >= 0) {
+            count++;
+            position += needle.length();
+        }
+        return count;
     }
 
     private static String quoteAlias(SQLDialect dialect, String alias) {

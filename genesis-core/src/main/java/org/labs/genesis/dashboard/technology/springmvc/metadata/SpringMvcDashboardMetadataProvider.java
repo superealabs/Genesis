@@ -12,10 +12,7 @@ import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcRenderedQu
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
+import java.time.*;
 import java.util.*;
 
 public final class SpringMvcDashboardMetadataProvider {
@@ -287,9 +284,19 @@ public final class SpringMvcDashboardMetadataProvider {
             return "java.time.Instant.parse(" + javaString(instant.toString()) + ")";
         }
 
-        return javaString(
-                value.toString()
-        );
+        if (value instanceof LocalTime time) {
+            return "java.time.LocalTime.parse(" + javaString(time.toString()) + ")";
+        }
+
+        if (value instanceof OffsetTime time) {
+            return "java.time.OffsetTime.parse(" + javaString(time.toString()) + ")";
+        }
+
+        if (value instanceof UUID uuid) {
+            return "java.util.UUID.fromString(" + javaString(uuid.toString()) + ")";
+        }
+
+        throw new IllegalArgumentException("Unsupported dashboard SQL parameter type: " + value.getClass().getName());
     }
 
     private static String javaString(String value) {

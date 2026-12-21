@@ -27,6 +27,7 @@ import org.labs.genesis.dashboard.query.DashboardQueryPlan;
 import org.labs.genesis.dashboard.query.DashboardQuerySelection;
 import org.labs.genesis.dashboard.query.DashboardSelectionAliases;
 import org.labs.genesis.dashboard.query.DashboardStatisticExpression;
+import org.labs.genesis.dashboard.query.DashboardFilterValueType;
 import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcDashboardQueryRenderer;
 import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcRenderedQuery;
 import org.labs.genesis.forms.renderer.provider.JooqDashboardQueryRenderer;
@@ -54,10 +55,10 @@ class PostgreSqlSelectionAliasesIntegrationTest {
     @BeforeEach
     void createIsolatedFixture() throws Exception {
         String url = System.getenv("GENESIS_TEST_POSTGRES_URL");
-        assertTrue(url.contains("/issue_3"), "Selection alias integration tests may only connect to issue_3");
+        assertTrue(url.endsWith("/issue_4"), "Selection alias integration tests may only connect to issue_4");
         connection = DriverManager.getConnection(url, System.getenv("GENESIS_TEST_POSTGRES_USER"),
                 System.getenv("GENESIS_TEST_POSTGRES_PASSWORD"));
-        assertEquals("issue_3", connection.getCatalog());
+        assertEquals("issue_4", connection.getCatalog());
         connection.setAutoCommit(false);
         schema = "genesis_issue282_" + UUID.randomUUID().toString().replace("-", "");
         execute("CREATE SCHEMA \"" + schema + "\"");
@@ -175,6 +176,7 @@ class PostgreSqlSelectionAliasesIntegrationTest {
 
         DashboardFilter filter = new DashboardFilter("vente.montant", ">", 140, DashboardLogicalOperator.AND);
         filter.setSelectionAlias(average.getAlias());
+        filter.setNormalizedType(DashboardFilterValueType.DECIMAL);
         plan.getOptions().getFilters().add(filter);
         DashboardSort sort = new DashboardSort("vente.montant", DashboardSortDirection.DESC);
         sort.setSelectionAlias(average.getAlias());
@@ -187,7 +189,7 @@ class PostgreSqlSelectionAliasesIntegrationTest {
         if (engine.equals("spring")) {
             assertTrue(sql.contains("HAVING AVG(\"vente\".\"montant\") > ?1"), sql);
         } else {
-            assertTrue(sql.toLowerCase().contains("having avg(\"vente\".\"montant\") > ?"), sql);
+            assertTrue(sql.toLowerCase().contains("having (avg(\"vente\".\"montant\") > ?)"), sql);
         }
         assertEquals(1, result.rows().size());
         assertEquals(0, new java.math.BigDecimal("300").compareTo((java.math.BigDecimal) result.rows().getFirst().get(0)));

@@ -2,6 +2,7 @@ package org.labs.genesis.dashboard.query;
 
 import org.labs.genesis.connexion.model.ColumnMetadata;
 import org.labs.genesis.dashboard.model.*;
+import org.labs.genesis.dashboard.model.DashboardEnums.StatisticType;
 import org.labs.genesis.dashboard.model.DashboardEnums.DashboardSourceType;
 import org.labs.genesis.dashboard.rules.DashboardVisualizationRules;
 import org.labs.genesis.dashboard.rules.DashboardMetadataValidator;
@@ -16,7 +17,26 @@ public final class DashboardQueryBuilder {
 
     public static DashboardQueryPlan build(DashboardVisualization visualization) {
         validate(visualization);
+        if (hasFilters(visualization)) {
+            throw new IllegalArgumentException("JDBC metadata is required to normalize dashboard filters");
+        }
         return createPlan(visualization);
+    }
+
+    private static boolean hasFilters(DashboardVisualization visualization) {
+        return visualization.getQueryOptions() != null
+                && visualization.getQueryOptions().getFilters() != null
+                && visualization.getQueryOptions().getFilters().stream().anyMatch(DashboardQueryBuilder::hasFilter);
+    }
+
+    private static boolean hasFilter(DashboardFilterNode node) {
+        if (node instanceof DashboardFilter) {
+            return true;
+        }
+        return node instanceof DashboardFilterGroup group
+                && group.getChildren() != null
+                ? group.getChildren().stream().anyMatch(DashboardQueryBuilder::hasFilter)
+                : node != null;
     }
 
     public static DashboardQueryPlan buildSelectionPlan(
@@ -238,7 +258,7 @@ public final class DashboardQueryBuilder {
     }
 
     private static void normalizeFilterValue(DashboardFilter filter, DashboardQueryPlan plan, TableMetadata sourceTable, List<TableMetadata> availableTables) {
-        if (filter == null || filter.getColumnName() == null || filter.getValue() == null) {
+        if (filter == null) {
             return;
         }
         DashboardQuerySelection selection = DashboardSelectionResolver.resolve(
@@ -251,55 +271,43 @@ public final class DashboardQueryBuilder {
                 ? filter.getColumnName()
                 : DashboardSelectionResolver.physicalColumn(selection);
         ColumnMetadata column = DashboardPhysicalNames.findColumn(physicalColumn, sourceTable, availableTables).column();
-        if (isBooleanColumn(column)) {
-            Boolean booleanValue = parseBooleanValue(filter.getValue());
-            if (booleanValue != null) {
-                filter.setValue(booleanValue);
-            }
-        }
+        normalizeTypedFilter(filter, column, selection);
     }
 
-    private static ColumnMetadata findColumn(TableMetadata table, String columnName) {
-        if (table == null || table.getColumns() == null) {
-            return null;
+    private static void normalizeTypedFilter(
+            DashboardFilter filter,
+            ColumnMetadata column,
+            DashboardQuerySelection selection
+    ) {
+        StatisticType statistic = null;
+
+        if (selection != null
+                && selection.getStatisticExpression() != null) {
+
+            statistic = selection.getStatisticExpression()
+                    .getStatistic();
         }
 
-        for (ColumnMetadata column : table.getColumns()) {
-            if (column != null && column.getName() != null && column.getName().equalsIgnoreCase(columnName)) {
-                return column;
-            }
-        }
+        DashboardFilterValueType type =
+                DashboardFilterValueNormalizer.resolveType(
+                        column,
+                        statistic
+                );
 
-        return null;
-    }
+        DashboardFilterOperator operator =
+                DashboardFilterOperator.parse(
+                        filter.getOperator()
+                );
 
-    private static boolean isBooleanColumn(ColumnMetadata column) {
-        if (column == null) {
-            return false;
-        }
-        if (column.getType() != null && column.getType().equalsIgnoreCase("Boolean")) {
-            return true;
-        }
-        String columnType = column.getColumnType();
-        if (columnType == null) {
-            return false;
-        }
-        String type = columnType.trim().toLowerCase();
-        return type.equals("boolean")
-                || type.equals("bool")
-                || type.equals("bit");
-    }
+        Object normalizedValue =
+                DashboardFilterValueNormalizer.normalize(
+                        type,
+                        operator,
+                        filter.getValue()
+                );
 
-    private static Boolean parseBooleanValue(Object value) {
-        if (value instanceof Boolean booleanValue) {
-            return booleanValue;
-        }
-        String text = value.toString().trim().toLowerCase();
-        return switch (text) {
-            case "true", "1", "yes", "y", "on" -> Boolean.TRUE;
-            case "false", "0", "no", "n", "off" -> Boolean.FALSE;
-            default -> null;
-        };
+        filter.setNormalizedType(type);
+        filter.setValue(normalizedValue);
     }
 
     private static void validate(DashboardVisualization visualization) {
@@ -391,7 +399,8 @@ public final class DashboardQueryBuilder {
                     filter.getValue(),
                     filter.getRelationToPrevious(),
                     filter.getSelectionAlias(),
-                    filter.getSelectionSignature()
+                    filter.getSelectionSignature(),
+                    null
             );
         }
 

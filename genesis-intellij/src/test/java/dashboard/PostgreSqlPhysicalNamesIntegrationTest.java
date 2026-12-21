@@ -42,10 +42,10 @@ class PostgreSqlPhysicalNamesIntegrationTest {
     @BeforeEach
     void createIsolatedFixture() throws Exception {
         String url = System.getenv("GENESIS_TEST_POSTGRES_URL");
-        assertTrue(url.contains("/issue_3"), "The integration suite may only connect to issue_3");
+        assertTrue(url.endsWith("/issue_4"), "The integration suite may only connect to issue_4");
         connection = DriverManager.getConnection(url, System.getenv("GENESIS_TEST_POSTGRES_USER"),
                 System.getenv("GENESIS_TEST_POSTGRES_PASSWORD"));
-        assertEquals("issue_3", connection.getCatalog());
+        assertEquals("issue_4", connection.getCatalog());
         connection.setAutoCommit(false);
         String suffix = UUID.randomUUID().toString().replace("-", "");
         schema = "genesis_issue280_" + suffix;
@@ -124,9 +124,12 @@ class PostgreSqlPhysicalNamesIntegrationTest {
         regionJoin.getConditions().add(new DashboardJoinCondition("client_final", "region_id", "region_finale", "id"));
         plan.getJoins().add(regionJoin);
 
-        plan.getOptions().getFilters().add(new DashboardFilter("vente.active", "is", true, DashboardLogicalOperator.AND));
-        plan.getOptions().getFilters().add(new DashboardFilter("region", "is", "Nord", DashboardLogicalOperator.AND));
-        plan.getOptions().getFilters().add(new DashboardFilter("total", ">", 100, DashboardLogicalOperator.AND));
+        plan.getOptions().getFilters().add(typedFilter(
+                "vente.active", "is", true, DashboardLogicalOperator.AND, DashboardFilterValueType.BOOLEAN));
+        plan.getOptions().getFilters().add(typedFilter(
+                "region", "is", "Nord", DashboardLogicalOperator.AND, DashboardFilterValueType.TEXT));
+        plan.getOptions().getFilters().add(typedFilter(
+                "total", ">", 100, DashboardLogicalOperator.AND, DashboardFilterValueType.DECIMAL));
         plan.getOptions().getSorts().add(new DashboardSort("region", DashboardSortDirection.ASC));
         return plan;
     }
@@ -140,9 +143,22 @@ class PostgreSqlPhysicalNamesIntegrationTest {
         selection.setColumnName("\"MixedCase\".\"MixedAmount\"");
         selection.setAlias("amount");
         plan.getSelections().add(selection);
-        plan.getOptions().getFilters().add(new DashboardFilter("\"MixedCase\".\"MixedId\"", "is", 7, DashboardLogicalOperator.AND));
+        plan.getOptions().getFilters().add(typedFilter(
+                "\"MixedCase\".\"MixedId\"", "is", 7, DashboardLogicalOperator.AND, DashboardFilterValueType.INTEGER));
         plan.getOptions().getSorts().add(new DashboardSort("amount", DashboardSortDirection.DESC));
         return plan;
+    }
+
+    private static DashboardFilter typedFilter(
+            String column,
+            String operator,
+            Object value,
+            DashboardLogicalOperator relation,
+            DashboardFilterValueType type
+    ) {
+        DashboardFilter filter = new DashboardFilter(column, operator, value, relation);
+        filter.setNormalizedType(type);
+        return filter;
     }
 
     private List<ResultRow> executeSpring(DashboardQueryPlan plan) throws Exception {

@@ -2,8 +2,12 @@ package org.labs.genesis.forms.renderer.provider;
 
 import org.jooq.Condition;
 import org.jooq.Field;
+import org.jooq.QueryPart;
 import org.jooq.impl.DSL;
 import org.labs.genesis.connexion.model.ForeignKeyMetadata.TableReference;
+import org.labs.genesis.dashboard.query.DashboardFilterOperator;
+import org.labs.genesis.dashboard.query.DashboardFilterValueType;
+
 import java.sql.SQLException;
 
 import java.math.BigDecimal;
@@ -330,6 +334,137 @@ public final class FilterConditionBuilder {
             try { return LocalDateTime.parse(iso, f); } catch (Exception ignored) {}
         }
         throw new IllegalArgumentException("Bad datetime: " + v);
+    }
+
+    public Condition buildTyped(Field<?> field, DashboardFilterOperator operator, DashboardFilterValueType type, Object value) {
+        if (field == null || type == null) {
+            throw new IllegalArgumentException("Missing normalized dashboard filter field or type");
+        }
+
+        return switch (operator) {
+            case EQ -> value == null
+                    ? field.isNull()
+                    : DSL.condition(
+                    "{0} = {1}",
+                    field,
+                    DSL.val(value)
+            );
+
+            case NE -> value == null
+                    ? field.isNotNull()
+                    : DSL.condition(
+                    "{0} <> {1}",
+                    field,
+                    DSL.val(value)
+            );
+
+            case GT -> DSL.condition(
+                    "{0} > {1}",
+                    field,
+                    DSL.val(value)
+            );
+
+            case GTE -> DSL.condition(
+                    "{0} >= {1}",
+                    field,
+                    DSL.val(value)
+            );
+
+            case LT -> DSL.condition(
+                    "{0} < {1}",
+                    field,
+                    DSL.val(value)
+            );
+
+            case LTE -> DSL.condition(
+                    "{0} <= {1}",
+                    field,
+                    DSL.val(value)
+            );
+
+            case BETWEEN -> {
+
+                List<?> bounds = (List<?>) value;
+
+                yield DSL.condition(
+                        "{0} BETWEEN {1} AND {2}",
+                        field,
+                        DSL.val(bounds.get(0)),
+                        DSL.val(bounds.get(1))
+                );
+            }
+
+            case IN -> typedIn(field, (List<?>) value, false);
+
+            case NOT_IN -> typedIn(field, (List<?>) value, true);
+
+            case IS_EMPTY -> typedEmpty(field, type);
+
+            case IS_NOT_EMPTY -> typedEmpty(field, type).not();
+
+            case CONTAINS, NOT_CONTAINS, STARTS_WITH, ENDS_WITH -> typedLike(field, operator, (String) value);
+        };
+    }
+
+    private Condition typedIn(Field<?> field, List<?> values, boolean negate) {
+
+        if (values.isEmpty() || values.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("Invalid normalized IN values");
+        }
+
+        QueryPart[] arguments = new QueryPart[values.size() + 1];
+
+        arguments[0] = field;
+
+        List<String> placeholders = new ArrayList<>();
+
+        for (int i = 0; i < values.size(); i++) {
+            arguments[i + 1] = DSL.val(values.get(i));
+            placeholders.add("{" + (i + 1) + "}");
+        }
+
+        return DSL.condition(
+                "{0}"
+                        + (negate ? " NOT IN (" : " IN (")
+                        + String.join(", ", placeholders)
+                        + ")",
+                arguments
+        );
+    }
+
+    private Condition typedEmpty(Field<?> field, DashboardFilterValueType type) {
+        if (type == DashboardFilterValueType.TEXT) {
+            return field.isNull().or(
+                    DSL.condition("{0} = {1}", field, DSL.val(""))
+            );
+        }
+
+        return field.isNull();
+    }
+
+    private Condition typedLike(Field<?> field, DashboardFilterOperator operator, String value) {
+
+        String escaped = value
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+
+        String pattern = switch (operator) {
+
+            case CONTAINS, NOT_CONTAINS -> "%" + escaped + "%";
+
+            case STARTS_WITH -> escaped + "%";
+
+            case ENDS_WITH -> "%" + escaped;
+
+            default -> throw new IllegalArgumentException("Invalid text filter operator");
+        };
+
+        Condition condition = field.like(pattern, '!');
+
+        return operator == DashboardFilterOperator.NOT_CONTAINS
+                ? condition.not()
+                : condition;
     }
 
     private record ColumnKey(

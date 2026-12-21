@@ -39,8 +39,11 @@ class PostgreSqlCompositeJoinIntegrationTest {
 
     @BeforeEach
     void connectAndCreateIsolatedFixture() throws Exception {
-        connection = DriverManager.getConnection(System.getenv("GENESIS_TEST_POSTGRES_URL"),
+        String url = System.getenv("GENESIS_TEST_POSTGRES_URL");
+        assertTrue(url.endsWith("/issue_4"), "Composite join integration tests may only connect to issue_4");
+        connection = DriverManager.getConnection(url,
                 System.getenv("GENESIS_TEST_POSTGRES_USER"), System.getenv("GENESIS_TEST_POSTGRES_PASSWORD"));
+        assertEquals("issue_4", connection.getCatalog());
         connection.setAutoCommit(false);
         schema = "genesis_issue1_" + UUID.randomUUID().toString().replace("-", "");
         execute("CREATE SCHEMA " + schema);
@@ -139,6 +142,13 @@ class PostgreSqlCompositeJoinIntegrationTest {
     void executesCompositeJoinWithoutDuplicatesAndPreservesNullableReferences(String engine) throws Exception {
         TableMetadata sale = load("vente");
         TableMetadata client = load("client");
+        ColumnMetadata clientIdColumn = Arrays.stream(sale.getColumns())
+                .filter(column -> "client_id".equals(column.getReferencedColumn()))
+                .findFirst()
+                .orElseThrow();
+        String clientIdJavaType = clientIdColumn.getType();
+        assertEquals(Types.INTEGER, clientIdColumn.getJdbcDataType());
+        assertEquals("int4", clientIdColumn.getJdbcTypeName());
         assertEquals(1, sale.getForeignKeys().size());
         var key = sale.getForeignKeys().getFirst();
         assertEquals("fk_vente_client", key.name());
@@ -152,6 +162,8 @@ class PostgreSqlCompositeJoinIntegrationTest {
         assertEquals(List.of(new ForeignKeyMetadata.ColumnPair(1, "client_id", "id"),
                 new ForeignKeyMetadata.ColumnPair(2, "site", "site")), key.columns());
         DashboardQueryPlan plan = plan(sale, client);
+        assertEquals(clientIdJavaType, clientIdColumn.getType(),
+                "Dashboard type resolution must not alter the Java CRUD type");
         assertEquals(1, plan.getJoins().size());
         assertEquals(2, plan.getJoins().getFirst().getConditions().size());
         assertRowsAndSum(engine, plan, 1, "100", 0);

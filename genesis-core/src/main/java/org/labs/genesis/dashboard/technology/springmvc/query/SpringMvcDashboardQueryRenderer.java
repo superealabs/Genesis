@@ -1,5 +1,6 @@
 package org.labs.genesis.dashboard.technology.springmvc.query;
 
+import org.labs.genesis.config.Constantes;
 import org.labs.genesis.dashboard.model.DashboardFilter;
 import org.labs.genesis.dashboard.model.DashboardFilterGroup;
 import org.labs.genesis.dashboard.model.DashboardFilterNode;
@@ -8,23 +9,20 @@ import org.labs.genesis.dashboard.model.DashboardEnums.DashboardJoinType;
 import org.labs.genesis.dashboard.model.DashboardEnums.DashboardLogicalOperator;
 import org.labs.genesis.dashboard.model.DashboardEnums.DashboardSortDirection;
 import org.labs.genesis.dashboard.model.DashboardEnums.StatisticType;
-import org.labs.genesis.dashboard.query.DashboardJoin;
-import org.labs.genesis.dashboard.query.DashboardJoinCondition;
-import org.labs.genesis.dashboard.query.DashboardQueryPlan;
-import org.labs.genesis.dashboard.query.DashboardQuerySelection;
-import org.labs.genesis.dashboard.query.DashboardSelectionResolver;
-import org.labs.genesis.dashboard.query.DashboardStatisticExpression;
-import org.labs.genesis.dashboard.query.DashboardPhysicalNames;
-import org.labs.genesis.dashboard.query.DashboardSqlIdentifiers;
+import org.labs.genesis.dashboard.query.*;
 
+import java.time.LocalTime;
+import java.time.OffsetTime;
 import java.util.*;
 
 public final class SpringMvcDashboardQueryRenderer {
 
     private final DashboardSqlIdentifiers identifiers;
+    private final boolean postgreSql;
 
     private SpringMvcDashboardQueryRenderer(int databaseId) {
         this.identifiers = new DashboardSqlIdentifiers(databaseId);
+        this.postgreSql = databaseId == Constantes.PostgreSQL_ID;
     }
 
     public static SpringMvcRenderedQuery render(DashboardQueryPlan plan) {
@@ -249,12 +247,6 @@ public final class SpringMvcDashboardQueryRenderer {
         }
     }
 
-    private static final Map<String, String> COMPARATORS = Map.ofEntries(
-            Map.entry(">", ">"), Map.entry("greater than", ">"), Map.entry("gt", ">"), Map.entry("after", ">"),
-            Map.entry(">=", ">="), Map.entry("greater than or equal", ">="), Map.entry("gte", ">="), Map.entry("at least", ">="),
-            Map.entry("<", "<"), Map.entry("less than", "<"), Map.entry("lt", "<"), Map.entry("before", "<"),
-            Map.entry("<=", "<="), Map.entry("less than or equal", "<="), Map.entry("lte", "<="), Map.entry("at most", "<="));
-
     private FilterSql renderFilters(DashboardQueryPlan plan, String table, List<Object> params) {
         var options = plan.getOptions();
         if (options == null || options.getFilters() == null || options.getFilters().isEmpty()) return FilterSql.empty();
@@ -304,7 +296,7 @@ public final class SpringMvcDashboardQueryRenderer {
                 ? renderStatistic(sel.getStatisticExpression(), table)
                 : qualify(sel != null ? sel.getColumnName() : f.getColumnName(), table);
 
-        String condition = renderCondition(field, f.getOperator(), f.getValue(), params);
+        String condition = renderCondition(field, f.getOperator(), f.getNormalizedType(), f.getValue(), params, postgreSql);
         if (condition == null || condition.isBlank()) return FilterSql.empty();
 
         return sel != null && sel.isAggregated() ? new FilterSql("", condition) : new FilterSql(condition, "");
@@ -319,72 +311,149 @@ public final class SpringMvcDashboardQueryRenderer {
         return DashboardSelectionResolver.resolve(plan, target, selectionAlias, selectionSignature);
     }
 
-    private static String renderCondition(String field, String operatorRaw, Object value, List<Object> params) {
-        String op = operatorRaw == null ? "is" : operatorRaw.trim().toLowerCase(Locale.ROOT).replace('_', ' ').replaceAll("\\s+", " ");
-        Object v = value;
-        String textValue = value == null ? null : value.toString();
+    private static String renderCondition(
+            String field,
+            String operatorRaw,
+            DashboardFilterValueType type,
+            Object value,
+            List<Object> params,
+            boolean postgreSql
+    ) {
+        DashboardFilterOperator operator = DashboardFilterOperator.parse(operatorRaw);
 
-        String comparator = COMPARATORS.get(op);
-        if (comparator != null) {
-            return renderComparison(field, comparator, v, params);
-        }
-        return switch (op) {
-            case "is not", "!=", "<>", "not equals", "ne" -> renderEquals(field, v, true, params);
-            case "contains", "like" -> renderLike(field, textValue, "%", "%", false, params);
-            case "doesn't contain", "does not contain", "not contains", "not like" -> renderLike(field, textValue, "%", "%", true, params);
-            case "starts with", "startswith" -> renderLike(field, textValue, "", "%", false, params);
-            case "ends with", "endswith" -> renderLike(field, textValue, "%", "", false, params);
-            case "is empty" -> "(" + field + " IS NULL OR " + field + " = '')";
-            case "is not empty" -> "(" + field + " IS NOT NULL AND " + field + " <> '')";
-            case "between" -> renderBetween(field, textValue, params);
-            case "in", "is one of", "one of" -> renderIn(field, textValue, false, params);
-            case "not in", "is not one of" -> renderIn(field, textValue, true, params);
-            default -> renderEquals(field, v, false, params);
+        return switch (operator) {
+            case EQ -> renderEquals(field, value, false, params, postgreSql);
+            case NE -> renderEquals(field, value, true, params, postgreSql);
+            case GT -> renderComparison(field, ">", value, params, postgreSql);
+            case GTE -> renderComparison(field, ">=", value, params, postgreSql);
+            case LT -> renderComparison(field, "<", value, params, postgreSql);
+            case LTE -> renderComparison(field, "<=", value, params, postgreSql);
+            case CONTAINS -> renderLike(field, (String) value, "%", "%", false, params, postgreSql);
+            case NOT_CONTAINS -> renderLike(field, (String) value, "%", "%", true, params, postgreSql);
+            case STARTS_WITH -> renderLike(field, (String) value, "", "%", false, params, postgreSql);
+            case ENDS_WITH -> renderLike(field, (String) value, "%", "", false, params, postgreSql);
+            case IS_EMPTY -> type == DashboardFilterValueType.TEXT
+                            ? "(" + field + " IS NULL OR " + field + " = '')"
+                            : field + " IS NULL";
+            case IS_NOT_EMPTY -> type == DashboardFilterValueType.TEXT
+                            ? "(" + field + " IS NOT NULL AND " + field + " <> '')"
+                            : field + " IS NOT NULL";
+            case BETWEEN -> renderBetween(field, value, params, postgreSql);
+            case IN -> renderIn(field, value, false, params, postgreSql);
+            case NOT_IN -> renderIn(field, value, true, params, postgreSql);
         };
     }
 
-    private static String addParameter(Object value, List<Object> params) {
+    private static String addParameter(Object value, List<Object> params, boolean postgreSql) {
+        int position = params.size() + 1;
+        String placeholder = "?" + position;
+        if (postgreSql && value instanceof LocalTime time) {
+            params.add(time.toString());
+            return "CAST(" + placeholder + " AS TIME WITHOUT TIME ZONE)";
+        }
+
+        if (postgreSql && value instanceof OffsetTime time) {
+            params.add(time.toString());
+            return "CAST(" + placeholder + " AS TIME WITH TIME ZONE)";
+        }
         params.add(value);
-        return "?" + params.size();
+        return placeholder;
     }
 
-    private static String renderEquals(String field, Object value, boolean negate, List<Object> params) {
+    private static String renderEquals(
+            String field,
+            Object value,
+            boolean negate,
+            List<Object> params,
+            boolean postgreSql
+    ) {
         if (value == null) {
-            return field + (negate ? " IS NOT NULL" : " IS NULL");
+            return field
+                    + (negate
+                    ? " IS NOT NULL"
+                    : " IS NULL");
         }
-        if (value instanceof String text && text.isBlank()) {
-            return field + (negate ? " IS NOT NULL" : " IS NULL");
-        }
-        return field + (negate ? " <> " : " = ") + addParameter(value, params);
+        return field + (negate ? " <> " : " = ") + addParameter(value, params, postgreSql);
     }
 
-    private static String renderLike(String field, String value, String prefix, String suffix, boolean negate, List<Object> params) {
-        return value == null ? null : field + (negate ? " NOT LIKE " : " LIKE ") + addParameter(prefix + value + suffix, params);
-    }
-
-    private static String renderComparison(String field, String operator, Object value, List<Object> params) {
+    private static String renderLike(
+            String field,
+            String value,
+            String prefix,
+            String suffix,
+            boolean negated,
+            List<Object> params,
+            boolean postgreSql
+    ) {
         if (value == null) {
-            return null;
+            throw new IllegalArgumentException("Invalid normalized LIKE value");
         }
-        if (value instanceof String text && text.isBlank()) {
-            return null;
-        }
-        return field + " " + operator + " " + addParameter(value, params);
+
+        String escaped = value
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+
+        String pattern = prefix + escaped + suffix;
+
+        return field + (negated ? " NOT LIKE " : " LIKE ")
+                + addParameter(pattern, params, postgreSql) + " ESCAPE '!'";
     }
 
-    private static String renderBetween(String field, String value, List<Object> params) {
-        if (value == null || value.isBlank()) return null;
-        String[] p = value.contains("..") ? value.split("\\.\\.", 2) : value.split(",", 2);
-        if (p.length != 2) return null;
-        return field + " BETWEEN " + addParameter(p[0].trim(), params) + " AND " + addParameter(p[1].trim(), params);
+    private static String renderComparison(
+            String field,
+            String operator,
+            Object value,
+            List<Object> params,
+            boolean postgreSql
+    ) {
+        if (value == null) {
+            throw new IllegalArgumentException("Invalid normalized comparison value");
+        }
+        return field + " " + operator + " " + addParameter(value, params, postgreSql);
     }
 
-    private static String renderIn(String field, String value, boolean negate, List<Object> params) {
-        if (value == null || value.isBlank()) return null;
-        List<String> placeholders = Arrays.stream(value.split(","))
-                .map(String::trim).filter(s -> !s.isEmpty())
-                .map(s -> addParameter(s, params)).toList();
-        return placeholders.isEmpty() ? null : field + (negate ? " NOT IN (" : " IN (") + String.join(", ", placeholders) + ")";
+    private static String renderBetween(
+            String field,
+            Object value,
+            List<Object> params,
+            boolean postgreSql
+    ) {
+
+        if (!(value instanceof List<?> bounds)
+                || bounds.size() != 2
+                || bounds.get(0) == null
+                || bounds.get(1) == null) {
+            throw new IllegalArgumentException("Invalid normalized BETWEEN values");
+        }
+
+        return field + " BETWEEN " + addParameter(bounds.get(0), params, postgreSql)
+                + " AND " + addParameter(bounds.get(1), params, postgreSql);
+    }
+
+    private static String renderIn(
+            String field,
+            Object value,
+            boolean negate,
+            List<Object> params,
+            boolean postgreSql
+    ) {
+
+        if (!(value instanceof List<?> values)
+                || values.isEmpty()
+                || values.stream().anyMatch(Objects::isNull)) {
+
+            throw new IllegalArgumentException("Invalid normalized IN values");
+        }
+
+        List<String> placeholders = values.stream()
+                .map(item -> addParameter(item, params, postgreSql))
+                .toList();
+
+        return field
+                + (negate ? " NOT IN (" : " IN (")
+                + String.join(", ", placeholders)
+                + ")";
     }
 
     private static String combine(String current, String next, DashboardLogicalOperator op) {

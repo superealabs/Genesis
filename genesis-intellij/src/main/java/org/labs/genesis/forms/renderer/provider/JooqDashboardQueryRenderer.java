@@ -238,11 +238,15 @@ public final class JooqDashboardQueryRenderer implements DashboardQueryRenderer<
         if (filter == null || resolved == null) {
             return null;
         }
-        FieldReference reference = resolved.reference();
-        String tableName = reference != null ? reference.table() : defaultTable;
-        String columnName = reference != null ? reference.column() : filter.getColumnName();
-        return filterBuilder.build(resolved.field(), plan.findTableReference(tableName), columnName,
-                filter.getOperator(), filter.getValue() == null ? null : filter.getValue().toString());
+        if (filter.getNormalizedType() == null) {
+            throw new IllegalArgumentException("Dashboard filter value type has not been normalized");
+        }
+        return filterBuilder.buildTyped(
+                resolved.field(),
+                DashboardFilterOperator.parse(filter.getOperator()),
+                filter.getNormalizedType(),
+                filter.getValue()
+        );
     }
 
     private FieldReference resolveFilterReference(DashboardFilter filter, DashboardQueryPlan plan, String defaultTable) {
