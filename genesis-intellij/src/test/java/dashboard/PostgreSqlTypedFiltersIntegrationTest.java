@@ -7,6 +7,7 @@ import org.jooq.impl.DSL;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -22,8 +23,11 @@ import org.labs.genesis.dashboard.query.DashboardQueryPlan;
 import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcDashboardQueryRenderer;
 import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcRenderedQuery;
 import org.labs.genesis.forms.renderer.provider.JooqDashboardQueryRenderer;
+import org.labs.utils.FileUtils;
 
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.*;
 import java.time.*;
 import java.util.*;
@@ -37,6 +41,9 @@ class PostgreSqlTypedFiltersIntegrationTest {
     private Connection connection;
     private String schema;
     private TableMetadata sale;
+
+    @TempDir
+    Path temporaryDirectory;
 
     @BeforeEach
     void createIsolatedFixture() throws Exception {
@@ -153,6 +160,84 @@ class PostgreSqlTypedFiltersIntegrationTest {
             assertEquals(exact, query.getBindValues().stream()
                     .filter(BigDecimal.class::isInstance).findFirst().orElseThrow());
         }
+
+        assertEquals(List.of(42), execute(engine, plan).rows().stream()
+                .map(row -> ((Number) row.getFirst()).intValue())
+                .toList());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"spring", "jooq"})
+    void executesNestedHighPrecisionFiltersFromCompleteDashboardJson(String engine) throws Exception {
+        String json = """
+                {
+                  "type":"TABLE",
+                  "dataSource":{"name":"vente","type":"TABLE"},
+                  "fields":[
+                    {"key":"id","columnName":"vente.id","role":"COLUMN"}
+                  ],
+                  "queryOptions":{
+                    "filters":[
+                      {
+                        "operator":"OR",
+                        "relationToPrevious":"AND",
+                        "children":[
+                          {
+                            "columnName":"vente.id",
+                            "operator":"=",
+                            "value":42,
+                            "relationToPrevious":"AND"
+                          },
+                          {
+                            "operator":"AND",
+                            "relationToPrevious":"OR",
+                            "children":[
+                              {
+                                "columnName":"vente.id",
+                                "operator":"=",
+                                "value":10,
+                                "relationToPrevious":"AND"
+                              },
+                              {
+                                "columnName":"vente.active",
+                                "operator":"=",
+                                "value":false,
+                                "relationToPrevious":"AND"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "columnName":"vente.amount",
+                        "operator":"=",
+                        "value":0.123456789012345678901234567890,
+                        "relationToPrevious":"AND"
+                      }
+                    ]
+                  }
+                }
+                """;
+        Path configPath = temporaryDirectory.resolve("complete-dashboard.json");
+        Files.writeString(configPath, json);
+
+        DashboardVisualization dashboard =
+                FileUtils.fromJson(DashboardVisualization.class, configPath.toString());
+        DashboardFilterGroup outer = assertInstanceOf(
+                DashboardFilterGroup.class, dashboard.getQueryOptions().getFilters().getFirst());
+        DashboardFilterGroup nested = assertInstanceOf(DashboardFilterGroup.class, outer.getChildren().get(1));
+        assertEquals(DashboardLogicalOperator.OR, outer.getOperator());
+        assertEquals(DashboardLogicalOperator.AND, nested.getOperator());
+
+        DashboardQueryPlan plan = DashboardQueryBuilder.build(dashboard, sale, List.of(sale));
+        DashboardFilterGroup normalizedOuter = assertInstanceOf(
+                DashboardFilterGroup.class, plan.getOptions().getFilters().getFirst());
+        DashboardFilterGroup normalizedNested =
+                assertInstanceOf(DashboardFilterGroup.class, normalizedOuter.getChildren().get(1));
+        DashboardFilter decimal = (DashboardFilter) plan.getOptions().getFilters().get(1);
+        assertInstanceOf(BigDecimal.class, decimal.getValue());
+        assertEquals(new BigDecimal("0.123456789012345678901234567890"), decimal.getValue());
+        assertInstanceOf(Boolean.class, ((DashboardFilter) normalizedNested.getChildren().get(1)).getValue());
 
         assertEquals(List.of(42), execute(engine, plan).rows().stream()
                 .map(row -> ((Number) row.getFirst()).intValue())

@@ -2,7 +2,6 @@ package dashboard;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -202,17 +201,18 @@ class DashboardFilterValueNormalizerTest {
                   }
                 }
                 """;
-        ObjectMapper mapper = new ObjectMapper();
-        mapper.addMixIn(org.labs.genesis.dashboard.model.DashboardFilterNode.class,
-                DashboardFilterNodeMixin.class);
+        Path configPath = temporaryDirectory.resolve("round-trip-dashboard.json");
+        Files.writeString(configPath, json);
 
-        DashboardVisualization configuration = mapper.readValue(json, DashboardVisualization.class);
+        DashboardVisualization configuration =
+                FileUtils.fromJson(DashboardVisualization.class, configPath.toString());
         DashboardFilter filter = (DashboardFilter) configuration.getQueryOptions().getFilters().getFirst();
         assertEquals(List.of(
                         new BigDecimal("0.123456789012345678901234567890"),
                         new BigDecimal("0.987654321098765432109876543210")),
                 filter.getValue());
 
+        ObjectMapper mapper = new ObjectMapper();
         DashboardVisualization roundTripped = mapper.readValue(
                 mapper.writeValueAsString(configuration), DashboardVisualization.class);
         DashboardFilter roundTrippedFilter =
@@ -222,7 +222,7 @@ class DashboardFilterValueNormalizerTest {
     }
 
     @Test
-    void fileUtilsDoesNotPolymorphicallyLoadDashboardFilterNodesWithoutTypeMetadata() throws Exception {
+    void fileUtilsLoadsDashboardFilterNodesWithoutTypeMetadata() throws Exception {
         Path configPath = temporaryDirectory.resolve("complete-dashboard.json");
         Files.writeString(configPath, """
                 {
@@ -242,8 +242,13 @@ class DashboardFilterValueNormalizerTest {
                 }
                 """);
 
-        assertThrows(IOException.class,
-                () -> FileUtils.fromJson(DashboardVisualization.class, configPath.toString()));
+        DashboardVisualization configuration =
+                FileUtils.fromJson(DashboardVisualization.class, configPath.toString());
+        DashboardFilter filter = (DashboardFilter) configuration.getQueryOptions().getFilters().getFirst();
+        assertEquals(List.of(
+                        new BigDecimal("0.123456789012345678901234567890"),
+                        new BigDecimal("0.987654321098765432109876543210")),
+                filter.getValue());
     }
 
     @Test
@@ -254,10 +259,6 @@ class DashboardFilterValueNormalizerTest {
         Map<?, ?> value = FileUtils.fromJson(Map.class, config.toString());
 
         assertInstanceOf(Double.class, value.get("value"));
-    }
-
-    @JsonDeserialize(as = DashboardFilter.class)
-    private abstract static class DashboardFilterNodeMixin {
     }
 
     @Test
