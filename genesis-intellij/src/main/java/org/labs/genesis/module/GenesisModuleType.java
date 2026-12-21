@@ -44,8 +44,8 @@ final class GenesisModuleType extends ModuleType<GenesisModuleBuilder> {
         SyncProjectLoaderWizardStep syncProjectLoaderWizardStep = new SyncProjectLoaderWizardStep(generationContextManager, relationshipConfigurationWizardStep, syncGenerationWizardStep);
 
         FrontendConfigurationWizardStep frontendConfigurationWizardStep = new FrontendConfigurationWizardStep(generationContextManager, listProjectGenerationContexts);
-        InitializationWizardStep initializationWizardStep = new InitializationWizardStep(generationContextManager, listProjectGenerationContexts, specificConfigurationWizardStep, frontendConfigurationWizardStep);
         DashboardConfigurationWizardStep dashboardConfigurationWizardStep = new DashboardConfigurationWizardStep(generationContextManager);
+        InitializationWizardStep initializationWizardStep = new InitializationWizardStep(generationContextManager, listProjectGenerationContexts, specificConfigurationWizardStep, frontendConfigurationWizardStep, dashboardConfigurationWizardStep);
         return new ModuleWizardStep[]{
                 firstWizardStep,
                 ruleToCodeWizardStep,

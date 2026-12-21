@@ -29,6 +29,7 @@ public class FrontendConfigurationWizardStep extends ModuleWizardStep {
     private final GenerationContextManager generationContextManager;
     private final FrontendLayout frontendLayout;
     private final ProjectBranding branding;
+    private boolean frontendGenerationChoiceMade;
 
     public FrontendConfigurationWizardStep(GenerationContextManager generationContextManager,List<ProjectGenerationContext> listProjectGenerationContexts){
         this.frontendConfigurationForm = new FrontendConfigurationForm(listProjectGenerationContexts);
@@ -36,22 +37,13 @@ public class FrontendConfigurationWizardStep extends ModuleWizardStep {
         this.listProjectGenerationContexts = listProjectGenerationContexts ;
         this.frontendLayout = new FrontendLayout();
         this.branding = new ProjectBranding();
+        frontendConfigurationForm.getFrontendGeneration().addActionListener(e -> frontendGenerationChoiceMade = true);
+        frontendConfigurationForm.getContextList().addActionListener(e -> frontendGenerationChoiceMade = false);
         listenerAddFrontendFramework();
     }
     private boolean checkFrontendConfigurationInMultiProject() {
-        if(!frontendConfigurationForm.getFrontendGeneration().isSelected()) {
-            for (ProjectGenerationContext projectGenerationContext : listProjectGenerationContexts) {
-                if (projectGenerationContext.getFrontendFramework() == null) {
-                    return false;
-                }
-            }
-        }
-        if(frontendConfigurationForm.getFrontendGeneration().isSelected()){
-            for (ProjectGenerationContext projectGenerationContext : listProjectGenerationContexts) {
-                projectGenerationContext.setFrontendFramework(null);
-            }
-        }
-        return true;
+        return frontendConfigurationForm.getFrontendGeneration().isSelected()
+                || frontendConfigurationForm.getFrontendFrameworkOptions().getSelectedItem() != null;
     }
     private void listenerAddFrontendFramework() {
         frontendConfigurationForm.getAddFrontendButton().addActionListener(e -> updateDataModelMulti());
@@ -78,28 +70,45 @@ public class FrontendConfigurationWizardStep extends ModuleWizardStep {
             );
             throw new IllegalArgumentException("Error, one or more projects don't have a framework frontend.");
         }
-        generationContextManager.getContext().setFrontendLanguage((FrontendLanguage)frontendConfigurationForm.getFrontendLanguageOptions().getSelectedItem());
-        generationContextManager.getContext().setFrontendFramework((FrontendFramework) frontendConfigurationForm.getFrontendFrameworkOptions().getSelectedItem());
-        generationContextManager.getContext().setFrontendPort(frontendConfigurationForm.getPortInput().getText().trim());
+        ProjectGenerationContext context = getTargetContext();
+        synchronizeFrontendGeneration(context);
+        if (frontendConfigurationForm.getFrontendGeneration().isSelected()) {
+            frontendGenerationChoiceMade = false;
+            return;
+        }
+        context.setFrontendLanguage((FrontendLanguage)frontendConfigurationForm.getFrontendLanguageOptions().getSelectedItem());
+        context.setFrontendFramework((FrontendFramework) frontendConfigurationForm.getFrontendFrameworkOptions().getSelectedItem());
+        context.setFrontendPort(frontendConfigurationForm.getPortInput().getText().trim());
         updateLayout();
         updateBranding();
-        generationContextManager.getContext().getFrontendFramework().setFrontendLayout(this.frontendLayout);
-        generationContextManager.getContext().getFrontendFramework().setProjectBranding(this.branding);
-        if (generationContextManager.getContext().getFramework() instanceof FrameworkMVC) {
-            ((FrameworkMVC) generationContextManager.getContext().getFramework()).setFrontendLayout(this.frontendLayout);
-            ((FrameworkMVC) generationContextManager.getContext().getFramework()).setProjectBranding(this.branding);
+        context.getFrontendFramework().setFrontendLayout(this.frontendLayout);
+        context.getFrontendFramework().setProjectBranding(this.branding);
+        if (context.getFramework() instanceof FrameworkMVC) {
+            ((FrameworkMVC) context.getFramework()).setFrontendLayout(this.frontendLayout);
+            ((FrameworkMVC) context.getFramework()).setProjectBranding(this.branding);
 
-            if ( generationContextManager.getContext().getFramework().getId() == Constantes.Django_ID) {
-                generationContextManager.getContext().setViewsTemplate(((FrameworkMVC) generationContextManager.getContext().getFramework()).findViewsTemplateById(2));
+            if (context.getFramework().getId() == Constantes.Django_ID) {
+                context.setViewsTemplate(((FrameworkMVC) context.getFramework()).findViewsTemplateById(2));
             } else {
-                generationContextManager.getContext().setViewsTemplate(((FrameworkMVC) generationContextManager.getContext().getFramework()).findViewsTemplateById(1));
+                context.setViewsTemplate(((FrameworkMVC) context.getFramework()).findViewsTemplateById(1));
             }
         }
+        frontendGenerationChoiceMade = false;
     }
     public void updateDataModelMulti(){
         try {
             if (multivalidate()) {
-                ProjectGenerationContext newProjectGenerationContext = (ProjectGenerationContext) frontendConfigurationForm.getContextList().getSelectedItem();
+                ProjectGenerationContext newProjectGenerationContext = getTargetContext();
+                synchronizeFrontendGeneration(newProjectGenerationContext, true);
+                if (frontendConfigurationForm.getFrontendGeneration().isSelected()) {
+                    frontendGenerationChoiceMade = false;
+                    Messages.showInfoMessage(
+                            frontendConfigurationForm.getMainPanel(),
+                            "Add frontend framework successful!",
+                            "Success"
+                    );
+                    return;
+                }
                 newProjectGenerationContext.setFrontendLanguage((FrontendLanguage) frontendConfigurationForm.getFrontendLanguageOptions().getSelectedItem());
                 newProjectGenerationContext.setFrontendFramework((FrontendFramework) frontendConfigurationForm.getFrontendFrameworkOptions().getSelectedItem());
                 updateLayout();
@@ -116,6 +125,7 @@ public class FrontendConfigurationWizardStep extends ModuleWizardStep {
                         newProjectGenerationContext.setViewsTemplate(((FrameworkMVC) newProjectGenerationContext.getFramework()).findViewsTemplateById(1));
                     }
                 }
+                frontendGenerationChoiceMade = false;
                 Messages.showInfoMessage(
                         frontendConfigurationForm.getMainPanel(),
                         "Add frontend framework successful!",
@@ -179,7 +189,7 @@ public class FrontendConfigurationWizardStep extends ModuleWizardStep {
     public boolean validate() throws ConfigurationException {
         try {
             if (frontendConfigurationForm.getFrontendGeneration().isSelected()) {
-                generationContextManager.getContext().setGenerateFrontendApp(false);
+                synchronizeFrontendGeneration(getTargetContext());
                 return  true;
             }
             if(frontendConfigurationForm.getFrontendLanguageOptions().getSelectedItem() == null){
@@ -191,11 +201,12 @@ public class FrontendConfigurationWizardStep extends ModuleWizardStep {
             frontendLayout.isValid();
 
             // Validations for FrameworkMVC
-            Framework framework = generationContextManager.getContext().getFramework();
+            Framework framework = getTargetContext().getFramework();
             if (framework instanceof FrameworkMVC) {
                 validateFrameworkMVCConfiguration((FrameworkMVC) framework);
             }
 
+            synchronizeFrontendGeneration(getTargetContext());
             return true;
         }
         catch (Exception e) {
@@ -204,22 +215,23 @@ public class FrontendConfigurationWizardStep extends ModuleWizardStep {
     }
     public boolean multivalidate() throws ConfigurationException {
         try {
-            generationContextManager.getContext().setGenerateFrontendApp(!frontendConfigurationForm.getFrontendGeneration().isSelected());
-            if (!generationContextManager.getContext().isGenerateFrontendApp()) {
-                return  true;
+            ProjectGenerationContext context = getTargetContext();
+            if (frontendConfigurationForm.getFrontendGeneration().isSelected()) {
+                synchronizeFrontendGeneration(context);
+                return true;
             }
-            generationContextManager.getContext().setGenerateFrontendApp(true);
             if(frontendConfigurationForm.getFrontendLanguageOptions().getSelectedItem() == null){
                 throw new ConfigurationException("Please select an appropriate frontend language");
             }
             else if(frontendConfigurationForm.getFrontendFrameworkOptions().getSelectedItem() == null){
                 throw new ConfigurationException("Please select a frontend framework to use for generation");
             }
-            Framework framework = generationContextManager.getContext().getFramework();
+            Framework framework = context.getFramework();
             if (framework instanceof FrameworkMVC) {
                 validateFrameworkMVCConfiguration((FrameworkMVC) framework);
             }
 
+            synchronizeFrontendGeneration(context);
             return true;
         }
         catch (Exception e) {
@@ -246,7 +258,34 @@ public class FrontendConfigurationWizardStep extends ModuleWizardStep {
 
     @Override
     public boolean isStepVisible() {
-        return this.generationContextManager.getContext().getGenerationProcess().isGenerateProjectProcess()
-                && this.generationContextManager.getContext().isGenerateFrontendApp();
+        return this.generationContextManager.getContext().getGenerationProcess().isGenerateProjectProcess();
+    }
+
+    private ProjectGenerationContext getTargetContext() {
+        if (!listProjectGenerationContexts.isEmpty()) {
+            Object selectedContext = frontendConfigurationForm.getContextList().getSelectedItem();
+            if (selectedContext instanceof ProjectGenerationContext context) {
+                return context;
+            }
+            return listProjectGenerationContexts.getFirst();
+        }
+        return generationContextManager.getContext();
+    }
+
+    private void synchronizeFrontendGeneration(ProjectGenerationContext context) {
+        synchronizeFrontendGeneration(context, false);
+    }
+
+    private void synchronizeFrontendGeneration(ProjectGenerationContext context, boolean explicitChoice) {
+        if (context == null) {
+            return;
+        }
+        boolean generateFrontend = !frontendConfigurationForm.getFrontendGeneration().isSelected();
+        if (!generateFrontend || frontendGenerationChoiceMade || explicitChoice) {
+            context.setGenerateFrontendApp(generateFrontend);
+            if (context.getFramework() instanceof FrameworkMVC) {
+                context.setGenerateViewsTemplates(generateFrontend);
+            }
+        }
     }
 }

@@ -106,6 +106,7 @@ public class ProjectGenerationContext {
         copy.setConnection(this.connection);
         copy.setViewsTemplate(this.viewsTemplate);
         copy.setDashboardConfiguration(this.dashboardConfiguration);
+        copy.setGenerateViewsTemplates(this.generateViewsTemplates);
         return copy;
     }
 

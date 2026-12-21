@@ -12,6 +12,7 @@ import org.labs.genesis.config.langage.generator.indicator.ProgressReporter;
 import org.labs.genesis.config.langage.generator.sync.builder.GenesisContextBuilder;
 import org.labs.genesis.config.langage.generator.sync.models.GenesisContextModel;
 import org.labs.genesis.connexion.model.RelationParameter;
+import org.labs.genesis.dashboard.generation.DashboardGenerationCapability;
 import org.labs.genesis.frontend.generator.ViewsGenerator;
 import org.labs.genesis.connexion.Credentials;
 import org.labs.genesis.connexion.Database;
@@ -471,6 +472,9 @@ public class ProjectGenerator {
     }
 
     private void generateDashboardFiles(ProjectGenerationContext context, FrameworkMVC mvcFramework, List<TableMetadata> entities, HashMap<String, Object> projectFilesEditsHashMap, ProgressReporter indicator) throws Exception {
+        if (!DashboardGenerationCapability.shouldGenerate(context)) {
+            return;
+        }
         if (!isDashboardEnabled(context)) {
             return;
         }
@@ -494,7 +498,7 @@ public class ProjectGenerator {
     }
 
     private boolean isDashboardEnabled(ProjectGenerationContext context) {
-        return context.getDashboardConfiguration() != null && context.getDashboardConfiguration().isEnabled();
+        return DashboardGenerationCapability.shouldGenerate(context);
     }
 
     private List<TableMetadata> resolveDashboardTables(ProjectGenerationContext context, List<TableMetadata> entities) {
@@ -821,14 +825,17 @@ public class ProjectGenerator {
             i++;
         }
     }
-    private void generateFullViewsComponents(ProjectGenerationContext context, List<TableMetadata> allEntities) throws Exception {
+    private void generateFullViewsComponents(ProjectGenerationContext context, List<TableMetadata> allEntities, boolean generateComponentOnly) throws Exception {
         IViewsGenerator viewsGenerator = new ViewsGenerator(ProjectGenerator.engine);
         FrameworkMVC framework = (FrameworkMVC) context.getFramework();
         Language language = context.getLanguage();
 
         Map<String, Object> frameworkOptions = new HashMap<>(context.getFrameworkConfiguration());
-        frameworkOptions.put("dashboardEnabled", framework.getId() == Constantes.Spring_MVC_ID && isDashboardEnabled(context));
-        if (framework.getId() == Constantes.Spring_MVC_ID && isDashboardEnabled(context)) {
+        boolean dashboardEnabled =
+                !generateComponentOnly
+                        && DashboardGenerationCapability.shouldGenerate(context);
+        frameworkOptions.put("dashboardEnabled", dashboardEnabled);
+        if (dashboardEnabled) {
             frameworkOptions.put(
                     "pageScripts",
                     """
@@ -846,7 +853,7 @@ public class ProjectGenerator {
         viewsGenerator.generateMainLayout(framework, frameworkOptions, language, viewsTemplate, allEntities.toArray(new TableMetadata[0]), context.getDestinationFolder(), context.getProjectName(), groupLink);
         viewsGenerator.generateErrorPage(framework, frameworkOptions, language, viewsTemplate, allEntities.toArray(new TableMetadata[0]), context.getDestinationFolder(), context.getProjectName(), groupLink);
         viewsGenerator.generateResources(framework, frameworkOptions, language, viewsTemplate, allEntities.toArray(new TableMetadata[0]), context.getDestinationFolder(), context.getProjectName(), groupLink);
-        if (framework.getId() == Constantes.Spring_MVC_ID) {
+        if (dashboardEnabled) {
             generateDashboardView(context, viewsGenerator, allEntities);
         }
 
@@ -902,7 +909,7 @@ public class ProjectGenerator {
         indicator.setFraction(0.35);
         generateFullBackendProject(context, allEntities, generateComponentOnly, indicator);
         if (context.getFramework() instanceof FrameworkMVC) {
-            generateFullViewsComponents(context, allEntities);
+            generateFullViewsComponents(context, allEntities, generateComponentOnly);
         } else {
             generateFullFrontendProject(context, allEntities, indicator);
         }
@@ -1017,6 +1024,10 @@ public class ProjectGenerator {
     }
 
     private void generateDashboardView(ProjectGenerationContext context, IViewsGenerator viewsGenerator, List<TableMetadata> entities) throws Exception {
+        if (!DashboardGenerationCapability.shouldGenerate(context)) {
+            return;
+        }
+
         if (!(context.getFramework() instanceof FrameworkMVC framework)) {
             return;
         }

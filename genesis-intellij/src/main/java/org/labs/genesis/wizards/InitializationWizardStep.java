@@ -17,6 +17,7 @@ import java.util.*;
 public class InitializationWizardStep extends ModuleWizardStep {
     public final SpecificConfigurationWizardStep specificConfigurationWizardStep;
     public final FrontendConfigurationWizardStep frontendConfigurationWizardStep;
+    private final DashboardConfigurationWizardStep dashboardConfigurationWizardStep;
     private final InitializationForm newProjectPanel;
     private final List<ProjectGenerationContext> listProjectGenerationContext ;
     private final GenerationContextManager generationContextManager;
@@ -31,12 +32,13 @@ public class InitializationWizardStep extends ModuleWizardStep {
     private Project buildTool;
     private Framework projectType;
 
-    public InitializationWizardStep(GenerationContextManager generationContextManager, List<ProjectGenerationContext> listProjectGenerationContext, SpecificConfigurationWizardStep specificConfigurationWizardStep, FrontendConfigurationWizardStep frontendConfigurationWizardStep) {
+    public InitializationWizardStep(GenerationContextManager generationContextManager, List<ProjectGenerationContext> listProjectGenerationContext, SpecificConfigurationWizardStep specificConfigurationWizardStep, FrontendConfigurationWizardStep frontendConfigurationWizardStep, DashboardConfigurationWizardStep dashboardConfigurationWizardStep) {
         newProjectPanel = new InitializationForm();
         this.generationContextManager = generationContextManager;
         this.listProjectGenerationContext = listProjectGenerationContext;
         this.specificConfigurationWizardStep = specificConfigurationWizardStep;
         this.frontendConfigurationWizardStep = frontendConfigurationWizardStep;
+        this.dashboardConfigurationWizardStep = dashboardConfigurationWizardStep;
 
        initFormActions();
     }
@@ -59,6 +61,8 @@ public class InitializationWizardStep extends ModuleWizardStep {
 
     @Override
     public void updateDataModel() {
+        ProjectGenerationContext context = generationContextManager.getContext();
+        Framework previousFramework = context.getFramework();
         initializeAttributes(
                 newProjectPanel.getProjectNameField().getText().trim(),
                 newProjectPanel.getGroupIdField().getText().trim(),
@@ -69,6 +73,15 @@ public class InitializationWizardStep extends ModuleWizardStep {
                 (Framework) newProjectPanel.getFrameworkOptions().getSelectedItem(),
                 (Project) newProjectPanel.getBuildToolOptions().getSelectedItem()
         );
+        Framework selectedFramework = framework;
+        boolean frameworkChanged = previousFramework != null
+                && !Objects.equals(previousFramework.getId(), selectedFramework.getId());
+
+        if (frameworkChanged) {
+            context.setDashboardConfiguration(null);
+            context.setViewsTemplate(null);
+            dashboardConfigurationWizardStep.invalidateForm();
+        }
         assert languageVersion != null;
         assert frameworkVersion != null;
         Map<String, Object> languageConfiguration = Map.of(
@@ -77,18 +90,18 @@ public class InitializationWizardStep extends ModuleWizardStep {
         );
         generationContextManager.getContext().setLanguageConfiguration(languageConfiguration);
 
-        generationContextManager.getContext()
+        context
                 .setProjectName(projectName)
                 .setDestinationFolder(location)
                 .setLanguage(language)
-                .setFramework(framework)
+                .setFramework(selectedFramework)
                 .setProject(buildTool)
                 .setGroupLink(groupId);
 
-        specificConfigurationWizardStep.onFrameworkSelected(framework);
-        generationContextManager.getContext().setGenerateFrontendApp(framework.getUseFrontendApp());
-        if (framework instanceof FrameworkMVC) {
-            frontendConfigurationWizardStep.onFrameworkMVCSelected((FrameworkMVC) framework);
+        specificConfigurationWizardStep.onFrameworkSelected(selectedFramework);
+        context.setGenerateFrontendApp(selectedFramework.getUseFrontendApp());
+        if (selectedFramework instanceof FrameworkMVC) {
+            frontendConfigurationWizardStep.onFrameworkMVCSelected((FrameworkMVC) selectedFramework);
         } else {
             frontendConfigurationWizardStep.onFrameworkSelected();
         }
