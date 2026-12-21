@@ -41,5 +41,10 @@
     "save": "Enregistrer",
     "update": "Mettre à jour",
     "export_format": "Format d’exportation :",
-    "generate": "Générer"
+    "generate": "Générer",
+    "dashboard_no_data": "Aucune donnée disponible",
+    "dashboard_query_error": "Impossible de charger les données.",
+    "dashboard_query_timeout": "Le délai de chargement a été dépassé.",
+    "dashboard_query_interrupted": "La requête a été interrompue.",
+    "dashboard_error_reference": "Référence"
 }

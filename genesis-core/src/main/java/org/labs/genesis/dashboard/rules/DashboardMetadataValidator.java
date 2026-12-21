@@ -3,9 +3,10 @@ package org.labs.genesis.dashboard.rules;
 import org.labs.genesis.connexion.model.ColumnMetadata;
 import org.labs.genesis.connexion.model.TableMetadata;
 import org.labs.genesis.dashboard.model.*;
+import org.labs.genesis.dashboard.query.*;
 
-import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 public final class DashboardMetadataValidator {
 
@@ -16,57 +17,106 @@ public final class DashboardMetadataValidator {
         return isValid(visualization, table, table == null ? List.of() : List.of(table));
     }
 
-    public static boolean isValid(DashboardVisualization visualization, TableMetadata sourceTable,
-                                  List<TableMetadata> availableTables) {
+    public static boolean isValid(
+            DashboardVisualization visualization,
+            TableMetadata sourceTable,
+            List<TableMetadata> availableTables
+    ) {
+        DashboardQueryPlan selections = selectionsFor(visualization);
+        return selections != null && isValid(visualization, sourceTable, availableTables, selections);
+    }
+
+    public static boolean isValid(
+            DashboardVisualization visualization,
+            TableMetadata sourceTable,
+            List<TableMetadata> availableTables,
+            DashboardQueryPlan selections
+    ) {
         if (visualization == null || sourceTable == null || sourceTable.getColumns() == null
-                || visualization.getFields() == null) {
+                || visualization.getFields() == null || availableTables == null || selections == null) {
             return false;
         }
 
-        for (DashboardField field : visualization.getFields()) {
-            if (field == null) return false;
-            ColumnMetadata column = findVisualizationColumn(sourceTable, visualization, field.getColumnName(), availableTables);
-
-            if (column == null) {
-                return false;
+        try {
+            for (DashboardField field : visualization.getFields()) {
+                if (field == null) {
+                    return false;
+                }
+                ColumnMetadata column = findPhysicalColumn(field.getColumnName(), sourceTable, availableTables);
+                if (column == null || field.getStatistic() != null
+                        && !DashboardStatisticRules.supports(column, field.getStatistic())) {
+                    return false;
+                }
             }
 
-            if (field.getStatistic() != null && !DashboardStatisticRules.supports(column, field.getStatistic())) {
-                return false;
+            if (visualization.getQueryOptions() == null) {
+                return true;
             }
-        }
-
-        if (visualization.getQueryOptions() != null) {
             List<DashboardSort> sorts = visualization.getQueryOptions().getSorts();
-            if (sorts != null) for (DashboardSort sort : sorts)
-                if (sort != null && findVisualizationColumn(sourceTable, visualization, sort.getColumnName(), availableTables) == null) return false;
-            List<DashboardFilterNode> filters = visualization.getQueryOptions().getFilters();
-            if (filters != null) {
-                for (DashboardFilterNode filter : filters) {
-                    if (isInvalidFilterNode(filter, sourceTable, visualization, availableTables)) {
+            if (sorts != null) {
+                for (DashboardSort sort : sorts) {
+                    if (sort != null && findTargetColumn(
+                            sort.getColumnName(), sort.getSelectionAlias(), sort.getSelectionSignature(),
+                            selections, sourceTable, availableTables
+                    ) == null) {
                         return false;
                     }
                 }
             }
+            List<DashboardFilterNode> filters = visualization.getQueryOptions().getFilters();
+            if (filters != null) {
+                for (DashboardFilterNode filter : filters) {
+                    if (isInvalidFilterNode(filter, selections, sourceTable, availableTables)) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
         }
-
-        return true;
     }
 
-    private static boolean isInvalidFilterNode(DashboardFilterNode node, TableMetadata sourceTable, DashboardVisualization visualization, List<TableMetadata> availableTables) {
-        if (node == null) {
-            return true;
+    private static DashboardQueryPlan selectionsFor(DashboardVisualization visualization) {
+        if (visualization == null || visualization.getFields() == null) {
+            return null;
         }
-        if (node instanceof DashboardFilter filter) {
-            return findVisualizationColumn(sourceTable, visualization, filter.getColumnName(), availableTables) == null;
-        }
-
-        if (node instanceof DashboardFilterGroup group) {
-            if (group.getChildren() == null) {
-                return true;
+        try {
+            DashboardQueryPlan plan = new DashboardQueryPlan();
+            for (DashboardField field : visualization.getFields()) {
+                if (field == null) {
+                    return null;
+                }
+                plan.getSelections().add(new DashboardQuerySelection(
+                        field.getKey(),
+                        field.getColumnName(),
+                        field.getKey(),
+                        field.getRole(),
+                        DashboardStatisticResolver.resolve(field)
+                ));
             }
+            DashboardSelectionAliases.assign(plan);
+            return plan;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    private static boolean isInvalidFilterNode(
+            DashboardFilterNode node,
+            DashboardQueryPlan selections,
+            TableMetadata sourceTable,
+            List<TableMetadata> availableTables
+    ) {
+        if (node instanceof DashboardFilter filter) {
+            return findTargetColumn(
+                    filter.getColumnName(), filter.getSelectionAlias(), filter.getSelectionSignature(),
+                    selections, sourceTable, availableTables
+            ) == null;
+        }
+        if (node instanceof DashboardFilterGroup group && group.getChildren() != null) {
             for (DashboardFilterNode child : group.getChildren()) {
-                if (isInvalidFilterNode(child, sourceTable, visualization, availableTables)) {
+                if (isInvalidFilterNode(child, selections, sourceTable, availableTables)) {
                     return true;
                 }
             }
@@ -75,41 +125,82 @@ public final class DashboardMetadataValidator {
         return true;
     }
 
-    private static ColumnMetadata findVisualizationColumn(TableMetadata sourceTable, DashboardVisualization visualization,
-                                                            String columnName, List<TableMetadata> availableTables) {
-        if (columnName == null) return null;
-        DashboardField selected = visualization.getFields().stream()
-                .filter(field -> field != null && columnName.equalsIgnoreCase(field.getKey())).findFirst().orElse(null);
-        String name = selected == null ? columnName : selected.getColumnName();
-        if (name == null || name.isBlank()) return null;
-        String trimmed = name.trim();
-        int open = trimmed.indexOf('(');
-        if (open >= 0 && trimmed.endsWith(")")) trimmed = trimmed.substring(open + 1, trimmed.length() - 1).trim();
-        trimmed = trimmed.replace("COLUMN:", "").replace("`", "").replace("\"", "").replace("[", "").replace("]", "");
-        int dot = trimmed.lastIndexOf('.');
-        TableMetadata table = sourceTable;
-        if (dot >= 0) {
-            String tableName = trimmed.substring(0, dot).trim();
-            trimmed = trimmed.substring(dot + 1).trim();
-            List<TableMetadata> tables = availableTables == null ? List.of() : availableTables;
-            table = tables.stream().filter(candidate -> candidate != null && candidate.getTableName() != null)
-                    .filter(candidate -> tableName.equalsIgnoreCase(candidate.getTableName())
-                            || tableName.toLowerCase(java.util.Locale.ROOT).endsWith("." + candidate.getTableName().toLowerCase(java.util.Locale.ROOT)))
-                    .findFirst().orElse(null);
+    private static ColumnMetadata findTargetColumn(
+            String columnName,
+            String selectionAlias,
+            String selectionSignature,
+            DashboardQueryPlan selections,
+            TableMetadata sourceTable,
+            List<TableMetadata> availableTables
+    ) {
+        if (selectionAlias != null && !selectionAlias.isBlank()) {
+            DashboardQuerySelection selection = DashboardSelectionResolver.resolveAlias(selections, selectionAlias);
+            if (selectionSignature != null && !selectionSignature.isBlank()
+                    && !selectionSignature.equals(DashboardSelectionResolver.signature(selection))) {
+                throw new IllegalArgumentException("Dashboard selection identity has changed");
+            }
+            DashboardPhysicalNames.ResolvedColumn requested =
+                    DashboardPhysicalNames.findColumn(columnName, sourceTable, availableTables);
+            DashboardPhysicalNames.ResolvedColumn selected =
+                    DashboardPhysicalNames.findColumn(
+                            DashboardSelectionResolver.physicalColumn(selection),
+                            sourceTable,
+                            availableTables
+                    );
+            if (requested.table() != selected.table()
+                    || !requested.column().getReferencedColumn().equals(selected.column().getReferencedColumn())) {
+                throw new IllegalArgumentException("Dashboard selection alias does not match physical column: " + selectionAlias);
+            }
+            return requested.column();
         }
-        return table == null ? null : findColumn(table, trimmed);
+        DashboardQuerySelection selection = DashboardSelectionResolver.resolve(
+                selections, columnName, selectionAlias, selectionSignature
+        );
+        DashboardPhysicalNames.ResolvedColumn requested = DashboardPhysicalNames.findColumn(
+                selection == null ? columnName : DashboardSelectionResolver.physicalColumn(selection),
+                sourceTable,
+                availableTables
+        );
+        if (selection == null) {
+            long matchingSelections = selections.getSelections().stream()
+                    .filter(candidate -> candidate != null)
+                    .filter(candidate -> sameColumn(
+                            requested,
+                            DashboardSelectionResolver.physicalColumn(candidate),
+                            sourceTable,
+                            availableTables
+                    ))
+                    .count();
+            if (matchingSelections > 1) {
+                throw new IllegalArgumentException("Ambiguous dashboard selection: " + columnName);
+            }
+        }
+        return requested.column();
     }
 
-    private static ColumnMetadata findColumn(TableMetadata table, String columnName) {
-        if (columnName == null) {
+    private static boolean sameColumn(
+            DashboardPhysicalNames.ResolvedColumn requested,
+            String columnName,
+            TableMetadata sourceTable,
+            List<TableMetadata> availableTables
+    ) {
+        if (columnName == null || columnName.isBlank()) {
+            return false;
+        }
+        DashboardPhysicalNames.ResolvedColumn candidate =
+                DashboardPhysicalNames.findColumn(columnName, sourceTable, availableTables);
+        return requested.table() == candidate.table()
+                && Objects.equals(requested.column().getReferencedColumn(), candidate.column().getReferencedColumn());
+    }
+
+    private static ColumnMetadata findPhysicalColumn(
+            String columnName,
+            TableMetadata sourceTable,
+            List<TableMetadata> availableTables
+    ) {
+        if (columnName == null || columnName.isBlank()) {
             return null;
         }
-
-        return Arrays.stream(table.getColumns())
-                .filter(column -> column != null)
-                .filter(column ->
-                        columnName.equalsIgnoreCase(column.getReferencedColumn()) || columnName.equalsIgnoreCase(column.getName()))
-                .findFirst()
-                .orElse(null);
+        return DashboardPhysicalNames.findColumn(columnName, sourceTable, availableTables).column();
     }
 }

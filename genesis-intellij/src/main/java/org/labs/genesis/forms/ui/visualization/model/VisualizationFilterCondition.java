@@ -8,6 +8,8 @@ import lombok.Setter;
 public class VisualizationFilterCondition implements VisualizationFilterNode {
 
     private String column;
+    private String selectionAlias;
+    private String selectionSignature;
     private String operator = "is";
     private String value;
     private FilterLogicalOperator relationToPrevious = FilterLogicalOperator.AND;

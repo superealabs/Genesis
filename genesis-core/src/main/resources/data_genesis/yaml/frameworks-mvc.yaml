@@ -4862,63 +4862,217 @@
         import java.util.LinkedHashMap;
         import java.util.List;
         import java.util.Map;
+        import jakarta.persistence.QueryTimeoutException;
+        import java.sql.SQLException;
+        import java.sql.SQLTimeoutException;
+        import java.util.UUID;
+        
+        import org.springframework.transaction.PlatformTransactionManager;
+        import org.springframework.transaction.TransactionDefinition;
+        import org.springframework.transaction.TransactionTimedOutException;
+        import org.springframework.transaction.support.TransactionTemplate;
 
         @Service
         public class DashboardService {
             private static final Logger LOGGER = LoggerFactory.getLogger(DashboardService.class);
+            private static final int QUERY_TIMEOUT_MS = 10_000;
+  
+            private final TransactionTemplate queryTransaction;
 
             @PersistenceContext
             private EntityManager entityManager;
+        
+            public DashboardService(PlatformTransactionManager transactionManager) {
+              this.queryTransaction = new TransactionTemplate(transactionManager);
+              this.queryTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+              this.queryTransaction.setReadOnly(true);
+            }
+        
+            public enum DashboardStatus {
+                SUCCESS,
+                EMPTY,
+                ERROR
+            }
+        
+            public enum DashboardErrorCode {
+                QUERY_FAILED,
+                QUERY_TIMEOUT,
+                QUERY_INTERRUPTED
+            }
+        
+            public record DashboardResult(DashboardStatus status, List<Map<String, Object>> rows, DashboardErrorCode errorCode, String correlationId) {
+            
+              public static DashboardResult success(List<Map<String, Object>> rows) {
+                return new DashboardResult(
+                  rows.isEmpty()
+                    ? DashboardStatus.EMPTY
+                    : DashboardStatus.SUCCESS,
+                  rows,
+                  null,
+                  null
+                );
+              }
+            
+              public static DashboardResult error(DashboardErrorCode errorCode, String correlationId) {
+              
+                return new DashboardResult(
+                  DashboardStatus.ERROR,
+                  List.of(),
+                  errorCode,
+                  correlationId
+                );
+              }
+            }
 
-            public Map<String, List<Map<String, Object>>> loadDashboard() {
-                Map<String, List<Map<String, Object>>> data = new LinkedHashMap<>();
+            public Map<String, DashboardResult> loadDashboard() {
+                Map<String, DashboardResult> data = new LinkedHashMap<>();
 
                 {{#each dashboardQueries}}
-                data.put("${this.id}", executeQuery("${this.id}", ${this.sqlJava}, ${this.parametersJava}, ${this.aliasesJava}, ${this.limitJava}));
+                data.put(${this.idJava}, executeQuery(${this.idJava}, ${this.sqlJava}, ${this.parametersJava}, ${this.aliasesJava}, ${this.limitJava}));
                 {{/each}}
 
                 return data;
             }
 
-            private List<Map<String, Object>> executeQuery(String visualizationId, String sql, List<Object> parameters, List<String> aliases, Integer limit) {
-                try {
-                    Query query = entityManager.createNativeQuery(sql);
+            private DashboardResult executeQuery(String visualizationId, String sql, List<Object> parameters, List<String> aliases,Integer limit) {
+      
+              try {
+              
+                List<Map<String, Object>> rows =
+                  queryTransaction.execute(
+                    transaction -> executeRows(sql, parameters, aliases,limit)
+                  );
+              
+                if (rows == null) {
+                  throw new IllegalStateException("Dashboard query returned an invalid result");
+                }
+              
+                return DashboardResult.success(rows);
+            
+              } catch (Exception exception) {
+              
+                String correlationId = UUID.randomUUID().toString();
+      
+                DashboardErrorCode errorCode = classifyError(exception);
+          
+                LOGGER.error(
+                  "Dashboard query failed: visualizationId={}, " + "correlationId={}, errorCode={}",
+                  visualizationId,
+                  correlationId,
+                  errorCode,
+                  exception
+                );
+                
+                return DashboardResult.error(errorCode,correlationId);
+              }
+            }
+        
+            private List<Map<String, Object>> executeRows(
+                String sql,
+                List<Object> parameters,
+                List<String> aliases,
+                Integer limit
+            ) {
+
+                Query query =
+                    entityManager.createNativeQuery(sql);
+
+                query.setHint(
+                    "jakarta.persistence.query.timeout",
+                    QUERY_TIMEOUT_MS
+                );
+
+                for (int index = 0;
+                     index < parameters.size();
+                     index++) {
+
+                    query.setParameter(
+                        index + 1,
+                        parameters.get(index)
+                    );
+                }
+
+                if (limit != null && limit > 0) {
+                    query.setMaxResults(limit);
+                }
+
+                List<?> results = query.getResultList();
+
+                List<Map<String, Object>> rows =
+                    new ArrayList<>();
+
+                for (Object result : results) {
+
+                    Object[] values =
+                        result instanceof Object[]
+                            ? (Object[]) result
+                            : new Object[]{result};
+
+                    if (values.length != aliases.size()) {
+                        throw new IllegalStateException(
+                            "Dashboard selection count does not match alias count"
+                        );
+                    }
+
+                    Map<String, Object> row =
+                        new LinkedHashMap<>();
 
                     for (int index = 0;
-                         index < parameters.size();
+                         index < values.length;
                          index++) {
 
-                        query.setParameter(index + 1, parameters.get(index));
-                    }
+                        String alias = aliases.get(index);
 
-                    if (limit != null && limit > 0) {
-                        query.setMaxResults(limit);
-                    }
-
-                    List<?> results = query.getResultList();
-                    List<Map<String, Object>> rows = new ArrayList<>();
-                    for (Object result : results) {
-                        Object[] values = result instanceof Object[]
-                                        ? (Object[]) result
-                                        : new Object[]{result};
-                        Map<String, Object> row = new LinkedHashMap<>();
-
-                        for (int index = 0;
-                             index < values.length;
-                             index++) {
-                            String alias = index < aliases.size()
-                                            ? aliases.get(index)
-                                            : "value" + index;
-                            row.put(alias, values[index]);
+                        if (alias == null || alias.isBlank()) {
+                            throw new IllegalStateException(
+                                "Missing dashboard result alias"
+                            );
                         }
-                        rows.add(row);
-                    }
-                    return rows;
 
-                } catch (Exception exception) {
-                    LOGGER.error("Unable to load dashboard visualization: {}",visualizationId, exception);
-                    return new ArrayList<>();
+                        if (row.containsKey(alias)) {
+                            throw new IllegalStateException(
+                                "Duplicate dashboard result alias: " + alias
+                            );
+                        }
+
+                        row.put(alias, values[index]);
+                    }
+
+                    rows.add(row);
                 }
+
+                return rows;
+            }
+
+            private DashboardErrorCode classifyError(
+                Throwable exception
+            ) {
+
+                Throwable cause = exception;
+
+                for (int depth = 0;
+                     cause != null && depth < 30;
+                     depth++) {
+
+                    if (cause instanceof QueryTimeoutException
+                            || cause instanceof SQLTimeoutException
+                            || cause instanceof TransactionTimedOutException
+                            || cause instanceof org.hibernate.QueryTimeoutException
+                            || cause instanceof org.springframework.dao.QueryTimeoutException) {
+
+                        return DashboardErrorCode.QUERY_TIMEOUT;
+                    }
+
+                    if (cause instanceof SQLException sqlException
+                            && "57014".equals(sqlException.getSQLState())) {
+
+                        return DashboardErrorCode.QUERY_INTERRUPTED;
+                    }
+
+                    cause = cause.getCause();
+                }
+
+                return DashboardErrorCode.QUERY_FAILED;
             }
         }
       destinationPath: "${destinationFolder}/${majStart(projectName)}/src/main/java/${groupLinkPath}/${lowerCase(projectName)}/services"
@@ -4934,6 +5088,8 @@
         import org.springframework.ui.Model;
         import org.springframework.web.bind.annotation.GetMapping;
         import org.springframework.web.bind.annotation.RequestMapping;
+        import java.util.Map;
+        import java.util.List;
 
         @Controller
         @RequestMapping("/dashboard")
@@ -4948,7 +5104,15 @@
             @GetMapping
             public String index(Model model) {
                 model.addAttribute("pageTitle","Dashboard");
-                model.addAttribute("dashboardData", dashboardService.loadDashboard());
+                var dashboardResults = dashboardService.loadDashboard();
+  
+                List<String> visualizationIds = ${dashboardVisualizationIdsJava};
+                List<?> dashboardResultsByIndex = visualizationIds
+                      .stream()
+                      .map(dashboardResults::get)
+                      .toList();
+                model.addAttribute("dashboardResults", dashboardResults);
+                model.addAttribute("dashboardResultsByIndex", dashboardResultsByIndex);
                 model.addAttribute("dashboardPages", ${dashboardPagesJava});
 
                 return "dashboard/index";
@@ -4960,7 +5124,8 @@
       fileName: "dashboard"
       extension: "js"
       content: |
-        if (window.Chart && window.ChartDataLabels) {
+        if (window.Chart && window.ChartDataLabels
+                && !Chart.registry.plugins.get("datalabels")) {
             Chart.register(ChartDataLabels);
         }
 
@@ -4983,28 +5148,11 @@
 
             let currentPageIndex = 0;
 
-            const pageButtons =
-                pagination
-                ? Array.from(
-                    pagination.querySelectorAll(
-                        "[data-dashboard-page-button]"
-                    )
-                )
-                : [];
+            const pageButtons = pagination ? Array.from(pagination.querySelectorAll("[data-dashboard-page-button]")) : [];
 
-            const previousButton =
-                pagination
-                ? pagination.querySelector(
-                    "[data-dashboard-page-previous]"
-                )
-                : null;
+            const previousButton = pagination ? pagination.querySelector("[data-dashboard-page-previous]") : null;
 
-            const nextButton =
-                pagination
-                ? pagination.querySelector(
-                    "[data-dashboard-page-next]"
-                )
-                : null;
+            const nextButton = pagination ? pagination.querySelector("[data-dashboard-page-next]") : null;
 
             function selectPage(pageIndex) {
                 if (pageIndex < 0 || pageIndex >= pages.length) {
@@ -5013,18 +5161,14 @@
 
                 currentPageIndex = pageIndex;
 
-                pages.forEach(
-                    function (page, index) {
-                        page.hidden = index !== currentPageIndex;
-                    }
-                );
+                pages.forEach(function (page, index) {
+                    page.hidden = index !== currentPageIndex;
+                });
 
-                pageButtons.forEach(
-                    function (button) {
-                        const buttonIndex = Number.parseInt(button.dataset.dashboardPageIndex, 10);
-                        button.classList.toggle("active",buttonIndex === currentPageIndex);
-                    }
-                );
+                pageButtons.forEach(function (button) {
+                    const buttonIndex = Number.parseInt(button.dataset.dashboardPageIndex, 10);
+                    button.classList.toggle("active", buttonIndex === currentPageIndex);
+                });
 
                 if (previousButton) {
                     previousButton.disabled = currentPageIndex === 0;
@@ -5043,163 +5187,203 @@
                 window.dispatchEvent(new Event("resize"));
             }
 
-            pageButtons.forEach(
-                function (button) {
-                    button.addEventListener(
-                        "click",
-                        function () {
-                            const pageIndex = Number.parseInt(button.dataset.dashboardPageIndex, 10);
+            pageButtons.forEach(function (button) {
+                button.addEventListener("click", function () {
+                    const pageIndex = Number.parseInt(button.dataset.dashboardPageIndex, 10);
 
-                            if (Number.isFinite(pageIndex)) {
-                                selectPage(pageIndex);
-                            }
-                        }
-                    );
-                }
-            );
+                    if (Number.isFinite(pageIndex)) {
+                        selectPage(pageIndex);
+                    }
+                });
+            });
 
             if (previousButton) {
-                previousButton.addEventListener(
-                    "click",
-                    function () {
-                        selectPage(currentPageIndex - 1);
-                    }
-                );
+                previousButton.addEventListener("click", function () {
+                    selectPage(currentPageIndex - 1);
+                });
             }
 
             if (nextButton) {
-                nextButton.addEventListener(
-                    "click",
-                    function () {
-                        selectPage(currentPageIndex + 1);
-                    }
-                );
+                nextButton.addEventListener("click", function () {
+                    selectPage(currentPageIndex + 1);
+                });
             }
 
-            selectPage(
-                0
-            );
+            selectPage(0);
         }
 
         function refreshDashboardPage(page) {
-
             if (!page) {
                 return;
             }
 
             const widgets = page.querySelectorAll(".dashboard-widget");
 
-            widgets.forEach(
-                function (widget) {
-
-                    if (widget.dataset.dashboardRendered === "true") {
-                        return;
-                    }
-
-                    renderDashboardWidget(widget);
-
-                    widget.dataset.dashboardRendered = "true";
+            widgets.forEach(function (widget) {
+                if (widget.dataset.dashboardRendered === "true") {
+                    return;
                 }
-            );
+
+                renderDashboardWidget(widget);
+
+                widget.dataset.dashboardRendered = "true";
+            });
         }
 
         function renderDashboardWidget(widget) {
             const visualizationId = widget.dataset.dashboardId;
+
             const visualizationType = (widget.dataset.dashboardType || "").toUpperCase();
+
             const dataElement = document.getElementById("dashboard-data-" + visualizationId);
+
             if (!dataElement) {
-                showDashboardEmpty(widget);
+                showDashboardError(widget);
                 return;
             }
-            let rows;
+
+            let result;
+
             try {
-                rows = JSON.parse(dataElement.textContent.trim());
+                result = JSON.parse(dataElement.textContent.trim());
             } catch (error) {
-                console.error(
-                        "Unable to parse dashboard data:",
-                        visualizationId,
-                        error
-                );
-                showDashboardEmpty(widget);
-                return;
-            }
-            if (!Array.isArray(rows) || rows.length === 0) {
-                showDashboardEmpty(widget);
+                showDashboardError(widget);
                 return;
             }
 
-            const fields = readDashboardFields(widget);
-            const options = readDashboardOptions(widget);
-            switch (visualizationType) {
-                case "KPI":
-                    renderKpi(widget, rows, fields, options);
-                    break;
+            if (!result || typeof result !== "object") {
+                showDashboardError(widget);
+                return;
+            }
 
-                case "TABLE":
-                    renderTable(widget, rows,fields);
-                    break;
+            widget.dataset.dashboardStatus = result.status || "ERROR";
 
-                case "BAR_VERTICAL":
-                    renderCategoryChart(widget, rows, fields, "bar", false, options);
-                    break;
+            switch (result.status) {
+                case "ERROR":
+                    showDashboardError(widget, result.errorCode, result.correlationId);
 
-                case "BAR_HORIZONTAL":
-                    renderCategoryChart(widget, rows, fields, "bar", true, options);
-                    break;
+                    return;
 
-                case "LINE":
-                    renderCategoryChart(widget, rows, fields, "line", false, options);
-                    break;
+                case "EMPTY":
+                    if (!Array.isArray(result.rows) || result.rows.length !== 0) {
+                        showDashboardError(widget);
+                        return;
+                    }
 
-                case "PIE":
-                    renderCategoryChart(widget, rows, fields, "pie", false, options);
-                    break;
+                    showDashboardEmpty(widget);
+                    return;
 
-                case "DONUT":
-                    renderCategoryChart(widget, rows, fields, "doughnut", false, options);
-                    break;
+                case "SUCCESS":
+                    if (!Array.isArray(result.rows) || result.rows.length === 0) {
+                        showDashboardError(widget);
+                        return;
+                    }
 
-                case "SCATTER":
-                    renderScatter(widget, rows, fields, options);
-                    break;
-
-                case "MAP":
-                    renderMap(widget, rows, fields, options);
                     break;
 
                 default:
-                    console.warn(
-                            "Unsupported dashboard visualization:",
-                            visualizationType
-                    );
+                    showDashboardError(widget);
+                    return;
+            }
 
-                    showDashboardEmpty(widget);
-                    break;
+            showDashboardSuccess(widget);
+
+            const rows = result.rows;
+
+            try {
+                const canvas = widget.querySelector("canvas[data-dashboard-target]");
+                if (canvas && window.Chart) {
+                    Chart.getChart(canvas)?.destroy();
+                }
+                const fields = readDashboardFields(widget);
+                const options = readDashboardOptions(widget);
+
+                switch (visualizationType) {
+                    case "KPI":
+                        renderKpi(widget, rows, fields, options);
+                        break;
+
+                    case "TABLE":
+                        renderTable(widget, rows, fields, options);
+                        break;
+
+                    case "BAR_VERTICAL":
+                        renderCategoryChart(widget, rows, fields, "bar", false, options);
+                        break;
+
+                    case "BAR_HORIZONTAL":
+                        renderCategoryChart(widget, rows, fields, "bar", true, options);
+                        break;
+
+                    case "LINE":
+                        renderCategoryChart(widget, rows, fields, "line", false, options);
+                        break;
+
+                    case "PIE":
+                        renderCategoryChart(widget, rows, fields, "pie", false, options);
+                        break;
+
+                    case "DONUT":
+                        renderCategoryChart(widget, rows, fields, "doughnut", false, options);
+                        break;
+
+                    case "SCATTER":
+                        renderScatter(widget, rows, fields, options);
+                        break;
+
+                    case "MAP":
+                        renderMap(widget, rows, fields, options);
+                        break;
+
+                    default:
+                        showDashboardError(widget);
+                        break;
+                }
+            } catch (error) {
+                console.error("Dashboard visualization rendering failed", {
+                    visualizationId: visualizationId,
+                    error: error
+                });
+                showDashboardError(widget);
             }
         }
 
+        function showDashboardSuccess(widget) {
+            const visual = widget.querySelector("[data-dashboard-visual]");
+
+            const empty = widget.querySelector("[data-dashboard-empty]");
+
+            const error = widget.querySelector("[data-dashboard-error]");
+
+            if (visual) {
+                visual.hidden = false;
+            }
+
+            if (empty) {
+                empty.hidden = true;
+            }
+
+            if (error) {
+                error.hidden = true;
+            }
+        }
         function readDashboardFields(widget) {
-
-            return Array
-                    .from(widget.querySelectorAll(".dashboard-field"))
-                    .map(function (field) {
-
-                        return {
-                            key: field.dataset.key,
-                            column: field.dataset.column,
-                            role: field.dataset.role
-                        };
-                    });
+            return Array.from(widget.querySelectorAll(".dashboard-field")).map(function (field) {
+                return {
+                    key: field.dataset.key,
+                    logicalKey: field.dataset.logicalKey,
+                    column: field.dataset.column,
+                    label: field.dataset.label,
+                    role: field.dataset.role
+                };
+            });
         }
 
         function findField(fields, role, index) {
-            const matchingFields =
-                    fields.filter(
-                            function (field) {
-                                return field.role === role;
-                            }
-                    );
-            return matchingFields[index || 0];
+            const matchingFields = fields.filter(function (field) {
+                return field.role === role;
+            });
+            return matchingFields[index ?? 0];
         }
 
         function renderKpi(widget, rows, fields, options) {
@@ -5217,21 +5401,16 @@
         }
 
         function renderTable(widget, rows, fields) {
-
-            const columns = fields.filter(
-                                function (field) {
-                                    return field.role === "COLUMN";
-                                }
-                            );
+            const columns = fields.filter(function (field) {
+                return field.role === "COLUMN";
+            });
 
             if (columns.length === 0) {
                 showDashboardEmpty(widget);
                 return;
             }
 
-            const table = widget.querySelector(
-                              ".dashboard-table"
-                          );
+            const table = widget.querySelector(".dashboard-table");
 
             const head = table.querySelector("thead");
             const body = table.querySelector("tbody");
@@ -5241,7 +5420,7 @@
 
             columns.forEach(function (column) {
                 const th = document.createElement("th");
-                th.textContent = column.column || column.key;
+                th.textContent = column.label || column.column || column.key;
                 headerRow.appendChild(th);
             });
 
@@ -5259,8 +5438,13 @@
         }
 
         function getCssVariable(name, fallback) {
-            return getComputedStyle(document.body || document.documentElement).getPropertyValue(name).trim()
-                || getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+            return (
+                getComputedStyle(document.body || document.documentElement)
+                    .getPropertyValue(name)
+                    .trim() ||
+                getComputedStyle(document.documentElement).getPropertyValue(name).trim() ||
+                fallback
+            );
         }
 
         function observeDashboardChartTheme() {
@@ -5272,20 +5456,17 @@
                     pending = false;
                     document.querySelectorAll(".dashboard-widget canvas").forEach(canvas => {
                         if (!window.Chart) return;
-                        const chart = Chart.getChart(canvas);
-                        if (!chart) return;
-                        chart.destroy();
                         const widget = canvas.closest(".dashboard-widget");
+                        if (!widget || !Chart.getChart(canvas)) return;
                         widget.dataset.dashboardRendered = "false";
                         if (!widget.closest("[hidden]")) {
                             renderDashboardWidget(widget);
-                            Chart.getChart(canvas)?.update("none");
                             widget.dataset.dashboardRendered = "true";
                         }
                     });
                 });
             });
-            const options = {attributes: true, attributeFilter: ["data-theme", "class", "style"]};
+            const options = { attributes: true, attributeFilter: ["data-theme", "class", "style"] };
             observer.observe(document.documentElement, options);
             observer.observe(document.body, options);
         }
@@ -5301,7 +5482,7 @@
                         widget.dataset.dashboardRendered = "true";
                     }
                 });
-            }).observe(document.documentElement, {attributes: true, attributeFilter: ["lang"]});
+            }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
         }
 
         function getDashboardPrimaryColor() {
@@ -5331,14 +5512,17 @@
         function getDashboardPalette(count) {
             const primary = getDashboardPrimaryColor();
             const [r, g, b] = dashboardColorChannels(primary).map(value => value / 255);
-            const max = Math.max(r, g, b), min = Math.min(r, g, b), delta = max - min;
+            const max = Math.max(r, g, b),
+                min = Math.min(r, g, b),
+                delta = max - min;
             let hue = 0;
             if (delta) {
                 hue = max === r ? ((g - b) / delta) % 6 : max === g ? (b - r) / delta + 2 : (r - g) / delta + 4;
                 hue = (hue * 60 + 360) % 360;
             }
-            return Array.from({length: count}, (_, index) => index === 0 ? primary
-                : "hsl(" + ((hue + index * 137.508) % 360) + ", 55%, " + (index % 2 ? 57 : 44) + "%)");
+            return Array.from({ length: count }, (_, index) =>
+                index === 0 ? primary : "hsl(" + ((hue + index * 137.508) % 360) + ", 55%, " + (index % 2 ? 57 : 44) + "%)"
+            );
         }
 
         function getDashboardLegendOptions(options, circular, theme) {
@@ -5346,24 +5530,35 @@
                 display: circular || Boolean(options.legendTitle),
                 position: circular ? "bottom" : "top",
                 maxHeight: 64,
-                labels: {color: theme.text, usePointStyle: true, pointStyle: "circle", boxWidth: 8, boxHeight: 8, padding: 12},
-                title: {display: Boolean(options.legendTitle), text: options.legendTitle, color: theme.text}
+                labels: {
+                    color: theme.text,
+                    usePointStyle: true,
+                    pointStyle: "circle",
+                    boxWidth: 8,
+                    boxHeight: 8,
+                    padding: 12
+                },
+                title: { display: Boolean(options.legendTitle), text: options.legendTitle, color: theme.text }
             };
         }
 
         function getDashboardScales(options, horizontal, scatter, theme) {
             function axis(title, numeric, formatter) {
                 return {
-                    border: {display: false},
-                    grid: {display: numeric, color: theme.grid},
-                    title: {display: Boolean(title), text: title, color: theme.text},
-                    ticks: {color: theme.text, maxTicksLimit: 8, ...(numeric ? {callback: formatter} : {})}
+                    border: { display: false },
+                    grid: { display: numeric, color: theme.grid },
+                    title: { display: Boolean(title), text: title, color: theme.text },
+                    ticks: { color: theme.text, maxTicksLimit: 8, ...(numeric ? { callback: formatter } : {}) }
                 };
             }
             if (scatter) {
                 return {
-                    x: axis(options.legendX, true, value => formatScatterNumber(value, options.valuePrefixX, options.valueSuffixX, options.decimalsX)),
-                    y: axis(options.legendY, true, value => formatScatterNumber(value, options.valuePrefixY, options.valueSuffixY, options.decimalsY))
+                    x: axis(options.legendX, true, value =>
+                        formatScatterNumber(value, options.valuePrefixX, options.valueSuffixX, options.decimalsX)
+                    ),
+                    y: axis(options.legendY, true, value =>
+                        formatScatterNumber(value, options.valuePrefixY, options.valueSuffixY, options.decimalsY)
+                    )
                 };
             }
             const number = value => formatChartNumber(value, options);
@@ -5377,15 +5572,22 @@
             return {
                 responsive: true,
                 maintainAspectRatio: false,
-                animation: {duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450, easing: "easeOutQuart"},
+                animation: {
+                    duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450,
+                    easing: "easeOutQuart"
+                },
                 plugins: {
                     legend: getDashboardLegendOptions(options, circular, theme),
                     tooltip: {
-                        backgroundColor: "rgba(17, 24, 39, 0.92)", titleColor: "#f8fafc", bodyColor: "#f8fafc",
-                        padding: 12, cornerRadius: 8, displayColors: true,
-                        callbacks: {label: tooltipLabel}
+                        backgroundColor: "rgba(17, 24, 39, 0.92)",
+                        titleColor: "#f8fafc",
+                        bodyColor: "#f8fafc",
+                        padding: 12,
+                        cornerRadius: 8,
+                        displayColors: true,
+                        callbacks: { label: tooltipLabel }
                     },
-                    datalabels: {display: false}
+                    datalabels: { display: false }
                 }
             };
         }
@@ -5393,73 +5595,105 @@
         function renderCategoryChart(widget, rows, fields, chartType, horizontal, visualOptions) {
             const dimension = findField(fields, "DIMENSION");
             const measure = findField(fields, "MEASURE");
-            if (!dimension || !measure) {
+            if (!dimension?.key || !measure?.key) {
                 showDashboardEmpty(widget);
                 return;
             }
-            const labels = rows.map(row => row[dimension.key]);
-            const values = rows.map(row => toDashboardNumber(row[measure.key]));
+            const chartRows = rows.filter(row => row[dimension.key] != null);
+            if (chartRows.length === 0) {
+                showDashboardEmpty(widget);
+                return;
+            }
+            const labels = chartRows.map(row => String(row[dimension.key]));
+            const values = chartRows.map(row => toDashboardNumber(row[measure.key]));
             const circular = chartType === "pie" || chartType === "doughnut";
+            if (circular && values.reduce((total, value) => total + Math.abs(value), 0) === 0) {
+                showDashboardEmpty(widget);
+                return;
+            }
             const theme = getDashboardChartTheme();
-            const dataset = {label: visualOptions.legendY || measure.column || measure.key, data: values};
+            const dataset = { label: visualOptions.legendY || measure.column || measure.key, data: values };
             if (circular) {
                 Object.assign(dataset, {
-                    backgroundColor: getDashboardPalette(values.length), borderColor: theme.background,
-                    borderWidth: 2, hoverOffset: 6
+                    backgroundColor: getDashboardPalette(values.length),
+                    borderColor: theme.background,
+                    borderWidth: 2,
+                    hoverOffset: 6
                 });
             } else if (chartType === "line") {
                 Object.assign(dataset, {
-                    borderColor: theme.primary, backgroundColor: colorWithOpacity(theme.primary, 0.10),
-                    borderWidth: 2.5, tension: 0.35, fill: true,
-                    pointRadius: 3, pointHoverRadius: 5, pointBackgroundColor: theme.primary
+                    borderColor: theme.primary,
+                    backgroundColor: colorWithOpacity(theme.primary, 0.1),
+                    borderWidth: 2.5,
+                    tension: 0.35,
+                    fill: true,
+                    pointRadius: 3,
+                    pointHoverRadius: 5,
+                    pointBackgroundColor: theme.primary
                 });
             } else {
                 Object.assign(dataset, {
-                    backgroundColor: colorWithOpacity(theme.primary, 0.75), borderColor: theme.primary,
+                    backgroundColor: colorWithOpacity(theme.primary, 0.75),
+                    borderColor: theme.primary,
                     hoverBackgroundColor: colorWithOpacity(theme.primary, 0.95),
-                    borderWidth: 1, borderRadius: 6, borderSkipped: false,
-                    categoryPercentage: 0.85, barPercentage: 0.9,
-                    ...(values.length === 1 ? {maxBarThickness: 120} : {})
+                    borderWidth: 1,
+                    borderRadius: 6,
+                    borderSkipped: false,
+                    categoryPercentage: 0.85,
+                    barPercentage: 0.9,
+                    ...(values.length === 1 ? { maxBarThickness: 120 } : {})
                 });
             }
-            const options = getDashboardChartOptions(visualOptions, theme, circular,
-                context => formatChartNumber(circular ? context.parsed : horizontal ? context.parsed.x : context.parsed.y, visualOptions));
+            const options = getDashboardChartOptions(visualOptions, theme, circular, context =>
+                formatChartNumber(circular ? context.parsed : horizontal ? context.parsed.x : context.parsed.y, visualOptions)
+            );
             options.indexAxis = horizontal ? "y" : "x";
             options.scales = circular ? {} : getDashboardScales(visualOptions, horizontal, false, theme);
             if (chartType === "doughnut") options.cutout = "64%";
             if (circular) {
-                options.layout = {padding: 6};
+                options.layout = { padding: 6 };
                 options.plugins.datalabels = {
-                    color: theme.text, backgroundColor: colorWithOpacity(theme.background, 0.94),
-                    borderRadius: 4, padding: 3, font: {weight: "bold", size: 11},
-                    display: "auto", clamp: true,
+                    color: theme.text,
+                    backgroundColor: colorWithOpacity(theme.background, 0.94),
+                    borderRadius: 4,
+                    padding: 3,
+                    font: { weight: "bold", size: 11 },
+                    display: "auto",
+                    clamp: true,
                     formatter: function (value, context) {
-                        const total = context.dataset.data.reduce((sum, current) => sum + Math.abs(Number(current) || 0), 0);
-                        const percentage = total ? Math.abs(Number(value) || 0) / total * 100 : 0;
-                        
-                        const area = context.chart.chartArea;
-                        return percentage >= 5 && area && Math.min(area.width, area.height) >= 140
-                            ? Math.round(percentage) + "%" : "";
+                        const values = context?.dataset?.data;
+                        const area = context?.chart?.chartArea;
+                        if (!Array.isArray(values) || !area) {
+                            return "";
+                        }
+                        const total = values.reduce((sum, current) => sum + Math.abs(current), 0);
+                        const percentage = total > 0 ? (Math.abs(value) / total) * 100 : 0;
+                        return percentage >= 5 && Math.min(area.width, area.height) >= 140
+                            ? Math.round(percentage) + "%"
+                            : "";
                     }
                 };
             }
-            new Chart(widget.querySelector("canvas[data-dashboard-target]"), {
-                type: chartType, data: {labels: labels, datasets: [dataset]}, options: options
+            renderDashboardChart(widget, {
+                type: chartType,
+                data: { labels: labels, datasets: [dataset] },
+                options: options
             });
         }
 
-        function formatChartNumber(value,options) {
-            const numericValue =Number(value);
+        function formatChartNumber(value, options) {
+            const numericValue = Number(value);
 
             if (!Number.isFinite(numericValue)) {
-                return value == null? "-" : String(value);
+                return value == null ? "-" : String(value);
             }
 
             const decimals = Number.isFinite(options?.decimals) ? options.decimals : 0;
-            const formatted = new Intl.NumberFormat(document.documentElement.lang || localStorage.getItem("lang") || "en",{minimumFractionDigits:decimals,maximumFractionDigits:decimals}).format(numericValue);
-            return (options?.valuePrefix || "")
-                + formatted
-                + (options?.valueSuffix || "");
+            const formatted = new Intl.NumberFormat(document.documentElement.lang || localStorage.getItem("lang") || "en", {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            }).format(numericValue);
+            return (options?.valuePrefix || "") + formatted + (options?.valueSuffix || "");
         }
 
         function renderScatter(widget, rows, fields, visualOptions) {
@@ -5472,237 +5706,228 @@
             }
             const theme = getDashboardChartTheme();
             const options = getDashboardChartOptions(visualOptions, theme, false, context => {
-                const x = formatScatterNumber(context.parsed.x, visualOptions.valuePrefixX, visualOptions.valueSuffixX, visualOptions.decimalsX);
-                const y = formatScatterNumber(context.parsed.y, visualOptions.valuePrefixY, visualOptions.valueSuffixY, visualOptions.decimalsY);
+                const x = formatScatterNumber(
+                    context.parsed.x,
+                    visualOptions.valuePrefixX,
+                    visualOptions.valueSuffixX,
+                    visualOptions.decimalsX
+                );
+                const y = formatScatterNumber(
+                    context.parsed.y,
+                    visualOptions.valuePrefixY,
+                    visualOptions.valueSuffixY,
+                    visualOptions.decimalsY
+                );
                 const label = context.raw.label;
                 return (label ? label + " — " : "") + "X: " + x + " | Y: " + y;
             });
             options.scales = getDashboardScales(visualOptions, false, true, theme);
-            new Chart(widget.querySelector("canvas[data-dashboard-target]"), {
+            renderDashboardChart(widget, {
                 type: "scatter",
-                data: {datasets: [{
-                    label: visualOptions.legendY || yField.column || yField.key,
-                    data: rows.filter(row => row[xField.key] != null && row[yField.key] != null)
-                        .map(row => ({x: toDashboardNumber(row[xField.key]), y: toDashboardNumber(row[yField.key]),
-                            label: labelField && row[labelField.key] != null ? String(row[labelField.key]) : ""})),
-                    backgroundColor: colorWithOpacity(theme.primary, 0.65), borderColor: theme.primary,
-                    pointRadius: 5, pointHoverRadius: 7, pointBorderWidth: 1
-                }]},
+                data: {
+                    datasets: [
+                        {
+                            label: visualOptions.legendY || yField.column || yField.key,
+                            data: rows
+                                .filter(row => row[xField.key] != null && row[yField.key] != null)
+                                .map(row => ({
+                                    x: toDashboardNumber(row[xField.key]),
+                                    y: toDashboardNumber(row[yField.key]),
+                                    label: labelField && row[labelField.key] != null ? String(row[labelField.key]) : ""
+                                })),
+                            backgroundColor: colorWithOpacity(theme.primary, 0.65),
+                            borderColor: theme.primary,
+                            pointRadius: 5,
+                            pointHoverRadius: 7,
+                            pointBorderWidth: 1
+                        }
+                    ]
+                },
                 options: options
             });
         }
 
+        function renderDashboardChart(widget, configuration) {
+            const canvas = widget.querySelector("canvas[data-dashboard-target]");
+            if (!canvas || !window.Chart) {
+                throw new Error("Dashboard chart canvas or Chart.js is unavailable");
+            }
+            Chart.getChart(canvas)?.destroy();
+            return new Chart(canvas, configuration);
+        }
+
         function renderMap(widget, rows, fields, visualOptions) {
-          const latitudeField = findField(fields, "LATITUDE");
-          const longitudeField = findField(fields, "LONGITUDE");
-          const labelField = findField(fields, "COLUMN");
-          const valueField = findField(fields, "MEASURE");
+            const latitudeField = findField(fields, "LATITUDE");
+            const longitudeField = findField(fields, "LONGITUDE");
+            const labelField = findField(fields, "COLUMN");
+            const valueField = findField(fields, "MEASURE");
 
-          if (!latitudeField || !longitudeField) {
-            showDashboardEmpty(widget);
-            return;
-          }
-
-          const container = widget.querySelector(".dashboard-map-container");
-
-          if (!container) {
-            showDashboardEmpty(widget);
-            return;
-          }
-
-          const points = rows.map(function (row) {
-            const latitude = Number(row[latitudeField.key]);
-            const longitude = Number(row[longitudeField.key]);
-            if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-              return null;
+            if (!latitudeField || !longitudeField) {
+                showDashboardEmpty(widget);
+                return;
             }
 
-            if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
-              return null;
+            const container = widget.querySelector(".dashboard-map-container");
+
+            if (!container) {
+                showDashboardEmpty(widget);
+                return;
             }
 
-            const label = labelField ? row[labelField.key] : null;
-            const value = valueField ? Number(row[valueField.key]) : null;
-            return {
-              latitude: latitude,
-              longitude: longitude,
-              label:
-                  label == null ? "" : String(label),
+            const points = rows
+                .map(function (row) {
+                    const latitude = Number(row[latitudeField.key]);
+                    const longitude = Number(row[longitudeField.key]);
+                    if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+                        return null;
+                    }
 
-              value:
-                  Number.isFinite(value) ? value : null
-            };
-          }
-          )
-          .filter(
-              function (point) {
-              return point != null;
+                    if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+                        return null;
+                    }
+
+                    const label = labelField ? row[labelField.key] : null;
+                    const value = valueField ? Number(row[valueField.key]) : null;
+                    return {
+                        latitude: latitude,
+                        longitude: longitude,
+                        label: label == null ? "" : String(label),
+
+                        value: Number.isFinite(value) ? value : null
+                    };
+                })
+                .filter(function (point) {
+                    return point != null;
+                });
+
+            if (points.length === 0) {
+                showDashboardEmpty(widget);
+                return;
             }
-          );
 
-          if (points.length === 0) {
-            showDashboardEmpty(widget);
-            return;
-          }
+            if (widget.dashboardMap) widget.dashboardMap.remove();
+            const map = L.map(container);
+            widget.dashboardMap = map;
 
-          if (widget.dashboardMap) widget.dashboardMap.remove();
-          const map = L.map(container);
-          widget.dashboardMap = map;
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                maxZoom: 19,
+                attribution: "&copy; OpenStreetMap contributors"
+            }).addTo(map);
 
-          L.tileLayer(
-            "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-            {
-              maxZoom: 19,
-              attribution:
-                "&copy; OpenStreetMap contributors"
-            }
-          ).addTo(map);
+            const bounds = [];
 
-          const bounds = [];
-
-          points.forEach(
-              function (point) {
+            points.forEach(function (point) {
                 const latLng = [point.latitude, point.longitude];
                 bounds.push(latLng);
 
                 let marker;
 
                 if (visualOptions.markerType === "BUFFER") {
-                  marker = L.circleMarker(latLng, {
-                                                      radius:
-                                                        calculateMapRadius(
-                                                        point.value
-                                                        )
-                                                  }
-                            );
+                    marker = L.circleMarker(latLng, {
+                        radius: calculateMapRadius(point.value)
+                    });
                 } else {
-                  marker = L.marker(latLng);
+                    marker = L.marker(latLng);
                 }
                 marker.addTo(map);
                 if (point.label) {
-                    marker.bindTooltip(
-                        escapeDashboardHtml(
-                            point.label
-                        ),
-                        {
-                          permanent: true,
-                          direction: "top",
-                          offset: [0, -8]
-                        }
-                    );
+                    marker.bindTooltip(escapeDashboardHtml(point.label), {
+                        permanent: true,
+                        direction: "top",
+                        offset: [0, -8]
+                    });
                 }
                 const popupContent = buildMapPopup(point, visualOptions);
 
                 if (popupContent) {
-                  marker.bindPopup(popupContent);
+                    marker.bindPopup(popupContent);
                 }
-            }
-          );
+            });
 
-          if (bounds.length === 1) {
-            map.setView(bounds[0], 13);
-          } else {
-            map.fitBounds(bounds, {
-                                    padding:
-                                      [20, 20]
-                                  }
-                          );
+            if (bounds.length === 1) {
+                map.setView(bounds[0], 13);
+            } else {
+                map.fitBounds(bounds, {
+                    padding: [20, 20]
+                });
             }
 
-          setTimeout(
-            function () {
-              map.invalidateSize();
-            },
-            0
-          );
+            setTimeout(function () {
+                map.invalidateSize();
+            }, 0);
         }
 
         function calculateMapRadius(value) {
-          if (!Number.isFinite(value) || value <= 0) {
-            return 8;
-          }
+            if (!Number.isFinite(value) || value <= 0) {
+                return 8;
+            }
 
-          const radius = Math.sqrt(value) / 20;
-          return Math.max(6, Math.min(radius, 30));
+            const radius = Math.sqrt(value) / 20;
+            return Math.max(6, Math.min(radius, 30));
         }
 
         function buildMapPopup(point, visualOptions) {
-          const parts = [];
+            const parts = [];
 
-          if (point.label) {
+            if (point.label) {
+                parts.push("<strong>" + escapeDashboardHtml(point.label) + "</strong>");
+            }
 
-            parts.push(
-              "<strong>"
-              + escapeDashboardHtml(
-                point.label
-              )
-              + "</strong>"
-            );
-          }
+            if (point.value != null) {
+                parts.push(escapeDashboardHtml(formatChartNumber(point.value, visualOptions)));
+            }
 
-          if (point.value != null) {
+            if (parts.length === 0) {
+                return null;
+            }
 
-            parts.push(
-              escapeDashboardHtml(
-                formatChartNumber(
-                  point.value,
-                  visualOptions
-                )
-              )
-            );
-          }
-
-          if (parts.length === 0) {
-            return null;
-          }
-
-          return parts.join(
-            "<br>"
-          );
+            return parts.join("<br>");
         }
 
-        function escapeDashboardHtml(
-          value
-        ) {
+        function escapeDashboardHtml(value) {
+            if (value == null) {
+                return "";
+            }
 
-          if (value == null) {
-            return "";
-          }
+            const element = document.createElement("div");
 
-          const element =
-            document.createElement(
-              "div"
-            );
+            element.textContent = String(value);
 
-          element.textContent =
-            String(value);
-
-          return element.innerHTML;
+            return element.innerHTML;
         }
 
         function formatScatterNumber(value, prefix, suffix, decimals) {
-          const numericValue = Number(value);
+            const numericValue = Number(value);
 
-          if (!Number.isFinite(numericValue)) {
-            return "-";
-          }
+            if (!Number.isFinite(numericValue)) {
+                return "-";
+            }
 
-          const precision = Number.isFinite(decimals) ? decimals : 0;
+            const precision = Number.isFinite(decimals) ? decimals : 0;
 
-          return (prefix || "") + new Intl.NumberFormat(document.documentElement.lang || localStorage.getItem("lang") || "en",{minimumFractionDigits:precision,maximumFractionDigits:precision}).format(numericValue)+ (suffix || "");
+            return (
+                (prefix || "") +
+                new Intl.NumberFormat(document.documentElement.lang || localStorage.getItem("lang") || "en", {
+                    minimumFractionDigits: precision,
+                    maximumFractionDigits: precision
+                }).format(numericValue) +
+                (suffix || "")
+            );
         }
 
         function showDashboardEmpty(widget) {
-            const empty = widget.querySelector(
-                            "[data-dashboard-empty]"
-                          );
+            const visual = widget.querySelector("[data-dashboard-visual]");
 
-            const target = widget.querySelector(
-                            "[data-dashboard-target]"
-                          );
+            const empty = widget.querySelector("[data-dashboard-empty]");
 
-            if (target) {
-                target.hidden = true;
+            const error = widget.querySelector("[data-dashboard-error]");
+
+            if (visual) {
+                visual.hidden = true;
+            }
+
+            if (error) {
+                error.hidden = true;
             }
 
             if (empty) {
@@ -5710,12 +5935,72 @@
             }
         }
 
+        function showDashboardError(widget, errorCode = "QUERY_FAILED", correlationId = null) {
+            const visual = widget.querySelector("[data-dashboard-visual]");
+
+            const empty = widget.querySelector("[data-dashboard-empty]");
+
+            const error = widget.querySelector("[data-dashboard-error]");
+
+            const errorMessage = widget.querySelector("[data-dashboard-error-message]");
+
+            const timeoutMessage = widget.querySelector("[data-dashboard-timeout-message]");
+
+            const interruptedMessage = widget.querySelector("[data-dashboard-interrupted-message]");
+
+            const reference = widget.querySelector("[data-dashboard-error-reference]");
+
+            const correlationElement = widget.querySelector("[data-dashboard-correlation-id]");
+
+            if (visual) {
+                visual.hidden = true;
+            }
+
+            if (empty) {
+                empty.hidden = true;
+            }
+
+            if (errorMessage) {
+                errorMessage.hidden = errorCode === "QUERY_TIMEOUT" || errorCode === "QUERY_INTERRUPTED";
+            }
+
+            if (timeoutMessage) {
+                timeoutMessage.hidden = errorCode !== "QUERY_TIMEOUT";
+            }
+
+            if (interruptedMessage) {
+                interruptedMessage.hidden = errorCode !== "QUERY_INTERRUPTED";
+            }
+
+            const validCorrelationId =
+                typeof correlationId === "string" &&
+                /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(correlationId);
+
+            if (correlationElement) {
+                correlationElement.textContent = validCorrelationId ? correlationId : "";
+            }
+
+            if (reference) {
+                reference.hidden = !validCorrelationId;
+            }
+
+            if (error) {
+                error.hidden = false;
+            }
+        }
+
         function toDashboardNumber(value) {
             if (value == null) {
                 return 0;
             }
+            if (typeof value === "string" && value.trim() === "") {
+                throw new TypeError("Dashboard chart value must be numeric");
+            }
             const number = Number(value);
-            return Number.isFinite(number) ? number : 0;
+            if (!Number.isFinite(number)) {
+                throw new TypeError("Dashboard chart value must be a finite number");
+            }
+            return number;
         }
 
         function formatDashboardValue(value, options) {
@@ -5725,10 +6010,11 @@
             const prefix = options?.valuePrefix || "";
             const suffix = options?.valueSuffix || "";
             if (typeof value === "number") {
-                const decimals =Number.isFinite(options?.decimals)
-                        ? options.decimals
-                        : 0;
-                const formatted = new Intl.NumberFormat(document.documentElement.lang || localStorage.getItem("lang") || "en",{minimumFractionDigits:decimals, maximumFractionDigits:decimals}).format(value);
+                const decimals = Number.isFinite(options?.decimals) ? options.decimals : 0;
+                const formatted = new Intl.NumberFormat(document.documentElement.lang || localStorage.getItem("lang") || "en", {
+                    minimumFractionDigits: decimals,
+                    maximumFractionDigits: decimals
+                }).format(value);
                 return prefix + formatted + suffix;
             }
 
@@ -5736,50 +6022,37 @@
         }
 
         function readDashboardOptions(widget) {
-          const decimals = Number.parseInt(widget.dataset.decimals, 10);
-          const decimalsX = Number.parseInt(widget.dataset.decimalsX, 10);
-          const decimalsY = Number.parseInt(widget.dataset.decimalsY, 10);
+            const decimals = Number.parseInt(widget.dataset.decimals, 10);
+            const decimalsX = Number.parseInt(widget.dataset.decimalsX, 10);
+            const decimalsY = Number.parseInt(widget.dataset.decimalsY, 10);
 
-          return {
-            legendX:
-              widget.dataset.legendX || "",
+            return {
+                legendX: widget.dataset.legendX || "",
 
-            legendY:
-              widget.dataset.legendY || "",
+                legendY: widget.dataset.legendY || "",
 
-            legendTitle:
-              widget.dataset.legendTitle || "",
+                legendTitle: widget.dataset.legendTitle || "",
 
-            markerType:
-                (widget.dataset.markerType || "PIN").toUpperCase(),
+                markerType: (widget.dataset.markerType || "PIN").toUpperCase(),
 
-            valuePrefix:
-              widget.dataset.valuePrefix || "",
+                valuePrefix: widget.dataset.valuePrefix || "",
 
-            valueSuffix:
-              widget.dataset.valueSuffix || "",
+                valueSuffix: widget.dataset.valueSuffix || "",
 
-            decimals:
-                Number.isFinite(decimals) ? decimals : 0,
+                decimals: Number.isFinite(decimals) ? decimals : 0,
 
-            valuePrefixX:
-              widget.dataset.valuePrefixX || "",
+                valuePrefixX: widget.dataset.valuePrefixX || "",
 
-            valueSuffixX:
-              widget.dataset.valueSuffixX || "",
+                valueSuffixX: widget.dataset.valueSuffixX || "",
 
-            decimalsX:
-                Number.isFinite(decimalsX) ? decimalsX : 0,
+                decimalsX: Number.isFinite(decimalsX) ? decimalsX : 0,
 
-            valuePrefixY:
-              widget.dataset.valuePrefixY || "",
+                valuePrefixY: widget.dataset.valuePrefixY || "",
 
-            valueSuffixY:
-              widget.dataset.valueSuffixY || "",
+                valueSuffixY: widget.dataset.valueSuffixY || "",
 
-            decimalsY:
-                Number.isFinite(decimalsY) ? decimalsY : 0
-          };
+                decimalsY: Number.isFinite(decimalsY) ? decimalsY : 0
+            };
         }
 
         function updateDashboardGridLayout(grid) {
@@ -5789,7 +6062,10 @@
                 return;
             }
             const widgets = Array.from(grid.querySelectorAll(".dashboard-widget"));
-            const rows = Math.max(1, ...widgets.map(widget => Number(widget.dataset.layoutY || 0) + Number(widget.dataset.layoutHeight || 1)));
+            const rows = Math.max(
+                1,
+                ...widgets.map(widget => Number(widget.dataset.layoutY || 0) + Number(widget.dataset.layoutHeight || 1))
+            );
             const style = getComputedStyle(grid);
             const gap = Number.parseFloat(style.rowGap) || 0;
             const columnGap = Number.parseFloat(style.columnGap) || 0;
@@ -5798,19 +6074,28 @@
             const pagination = page.querySelector(".dashboard-pagination");
             const sheetStyle = getComputedStyle(sheet);
             const paginationStyle = pagination ? getComputedStyle(pagination) : null;
-            const paginationHeight = pagination && !pagination.hidden
-                ? pagination.getBoundingClientRect().height + (parseFloat(paginationStyle.marginTop) || 0) : 0;
-            
-            const availableHeight = window.innerHeight - grid.getBoundingClientRect().top
-                - (parseFloat(sheetStyle.paddingBottom) || 0) - paginationHeight - 24;
+            const paginationHeight =
+                pagination && !pagination.hidden
+                    ? pagination.getBoundingClientRect().height + (parseFloat(paginationStyle.marginTop) || 0)
+                    : 0;
+
+            const availableHeight =
+                window.innerHeight -
+                grid.getBoundingClientRect().top -
+                (parseFloat(sheetStyle.paddingBottom) || 0) -
+                paginationHeight -
+                24;
             const fromWidth = (grid.clientWidth - 23 * columnGap) / 24;
             const fromHeight = (availableHeight - (rows - 1) * gap) / rows;
-            
-            const minimum = Math.max(24, ...widgets.map(widget => {
-                const height = Math.max(1, Number(widget.dataset.layoutHeight || 1));
-                const readable = widget.dataset.dashboardType.toUpperCase() === "KPI" ? 110 : 210;
-                return (readable - (height - 1) * gap) / height;
-            }));
+
+            const minimum = Math.max(
+                24,
+                ...widgets.map(widget => {
+                    const height = Math.max(1, Number(widget.dataset.layoutHeight || 1));
+                    const readable = widget.dataset.dashboardType.toUpperCase() === "KPI" ? 110 : 210;
+                    return (readable - (height - 1) * gap) / height;
+                })
+            );
             const cellSize = Math.max(minimum, Math.min(fromWidth, fromHeight));
             grid.style.setProperty("--dashboard-cell-size", cellSize + "px");
         }
@@ -5825,7 +6110,9 @@
             if (document.fonts) document.fonts.ready.then(update);
             if (typeof ResizeObserver !== "undefined") {
                 const observer = new ResizeObserver(update);
-                document.querySelectorAll(".dashboard-grid, .dashboard-toolbar, .dashboard-header, .dashboard-pagination").forEach(element => observer.observe(element));
+                document
+                    .querySelectorAll(".dashboard-grid, .dashboard-toolbar, .dashboard-header, .dashboard-pagination")
+                    .forEach(element => observer.observe(element));
             }
         }
       destinationPath: "${destinationFolder}/${majStart(projectName)}/src/main/resources/static/js"

@@ -23,6 +23,7 @@ import org.labs.utils.StringUtils;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.nio.file.Path;
 import java.util.*;
 
 @Getter
@@ -106,6 +107,7 @@ public class ProjectGenerationContext {
         copy.setConnection(this.connection);
         copy.setViewsTemplate(this.viewsTemplate);
         copy.setDashboardConfiguration(this.dashboardConfiguration);
+        copy.setGenerateViewsTemplates(this.generateViewsTemplates);
         return copy;
     }
 
@@ -322,7 +324,24 @@ public class ProjectGenerationContext {
     }
 
     public String getDestinationFolder() {
-        return destinationFolder+"/"+ StringUtils.toPascalCase(projectName);
+        return getProjectRootFolder();
+    }
+
+    public String getDestinationParentFolder() {
+        return destinationFolder;
+    }
+
+    public String getProjectRootFolder() {
+        if (destinationFolder == null || destinationFolder.isBlank()) {
+            return destinationFolder;
+        }
+        if (projectName == null || projectName.isBlank()) {
+            return Path.of(destinationFolder).normalize().toString();
+        }
+        return Path.of(destinationFolder)
+                .resolve(StringUtils.majStart(projectName))
+                .normalize()
+                .toString();
     }
 
     public void applyTableRelations(){

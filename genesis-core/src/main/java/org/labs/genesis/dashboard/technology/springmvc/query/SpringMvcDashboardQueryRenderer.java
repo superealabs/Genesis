@@ -1,5 +1,6 @@
 package org.labs.genesis.dashboard.technology.springmvc.query;
 
+import org.labs.genesis.config.Constantes;
 import org.labs.genesis.dashboard.model.DashboardFilter;
 import org.labs.genesis.dashboard.model.DashboardFilterGroup;
 import org.labs.genesis.dashboard.model.DashboardFilterNode;
@@ -8,29 +9,37 @@ import org.labs.genesis.dashboard.model.DashboardEnums.DashboardJoinType;
 import org.labs.genesis.dashboard.model.DashboardEnums.DashboardLogicalOperator;
 import org.labs.genesis.dashboard.model.DashboardEnums.DashboardSortDirection;
 import org.labs.genesis.dashboard.model.DashboardEnums.StatisticType;
-import org.labs.genesis.dashboard.query.DashboardJoin;
-import org.labs.genesis.dashboard.query.DashboardJoinCondition;
-import org.labs.genesis.dashboard.query.DashboardQueryPlan;
-import org.labs.genesis.dashboard.query.DashboardQuerySelection;
-import org.labs.genesis.dashboard.query.DashboardStatisticExpression;
+import org.labs.genesis.dashboard.query.*;
 
+import java.time.LocalTime;
+import java.time.OffsetTime;
 import java.util.*;
 
 public final class SpringMvcDashboardQueryRenderer {
 
-    private SpringMvcDashboardQueryRenderer() {
+    private final DashboardSqlIdentifiers identifiers;
+    private final boolean postgreSql;
+
+    private SpringMvcDashboardQueryRenderer(int databaseId) {
+        this.identifiers = new DashboardSqlIdentifiers(databaseId);
+        this.postgreSql = databaseId == Constantes.PostgreSQL_ID;
     }
 
-    public static SpringMvcRenderedQuery render(DashboardQueryPlan plan
-    ) {
+    public static SpringMvcRenderedQuery render(DashboardQueryPlan plan) {
         validatePlan(plan);
+        return new SpringMvcDashboardQueryRenderer(plan.getDatabaseId()).renderPlan(plan);
+    }
+
+    private SpringMvcRenderedQuery renderPlan(
+            DashboardQueryPlan plan
+    ) {
         String defaultTable = plan.getSource().getName();
         List<Object> parameters = new ArrayList<>();
         List<String> aliases = new ArrayList<>();
         StringBuilder sql = new StringBuilder();
         sql.append("SELECT ");
         renderSelections(sql, plan, defaultTable, aliases);
-        sql.append(" FROM ").append(defaultTable);
+        sql.append(" FROM ").append(identifiers.table(plan.getSourceReference(), defaultTable));
         renderJoins(sql, plan);
         FilterSql filterSql = renderFilters(plan, defaultTable, parameters);
         if (!filterSql.where().isBlank()) {
@@ -57,14 +66,14 @@ public final class SpringMvcDashboardQueryRenderer {
         }
     }
 
-    private static void renderSelections(StringBuilder sql, DashboardQueryPlan plan, String defaultTable, List<String> aliases) {
+    private void renderSelections(StringBuilder sql, DashboardQueryPlan plan, String defaultTable, List<String> aliases) {
         List<String> selections = new ArrayList<>();
         if (plan.getRowStatistic() != null) {
             DashboardStatisticExpression statistic = plan.getRowStatistic();
             String alias = statistic.getAlias() == null || statistic.getAlias().isBlank()
                     ? "value"
                     : statistic.getAlias();
-            selections.add(renderStatistic(statistic, defaultTable) + " AS " + alias);
+            selections.add(renderStatistic(statistic, defaultTable) + " AS " + identifiers.quote(alias));
             aliases.add(alias);
         } else {
             for (DashboardQuerySelection selection : plan.getSelections()) {
@@ -77,10 +86,12 @@ public final class SpringMvcDashboardQueryRenderer {
                 }
                 selections.add(expression);
                 String alias = selection.getAlias();
-                if (alias == null || alias.isBlank()) {
-                    alias = simpleColumnName(selection.getColumnName());
+                if (alias != null && !alias.isBlank()) {
+                    if (aliases.stream().anyMatch(alias::equalsIgnoreCase)) {
+                        throw new IllegalArgumentException("Duplicate dashboard selection alias: " + alias);
+                    }
+                    aliases.add(alias);
                 }
-                aliases.add(alias);
             }
         }
 
@@ -90,7 +101,7 @@ public final class SpringMvcDashboardQueryRenderer {
         sql.append(String.join(", ", selections));
     }
 
-    private static String renderSelection(DashboardQuerySelection selection, String defaultTable) {
+    private String renderSelection(DashboardQuerySelection selection, String defaultTable) {
         String expression;
         if (selection.getStatisticExpression() != null) {
             expression = renderStatistic(selection.getStatisticExpression(), defaultTable);
@@ -101,12 +112,12 @@ public final class SpringMvcDashboardQueryRenderer {
             return null;
         }
         if (selection.getAlias() != null && !selection.getAlias().isBlank()) {
-            expression += " AS " + selection.getAlias();
+            expression += " AS " + identifiers.quote(selection.getAlias());
         }
         return expression;
     }
 
-    private static String renderStatistic(DashboardStatisticExpression expression, String defaultTable
+    private String renderStatistic(DashboardStatisticExpression expression, String defaultTable
     ) {
         if (expression == null) {
             return null;
@@ -132,7 +143,7 @@ public final class SpringMvcDashboardQueryRenderer {
         };
     }
 
-    private static void renderJoins(StringBuilder sql, DashboardQueryPlan plan) {
+    private void renderJoins(StringBuilder sql, DashboardQueryPlan plan) {
         if (plan.getJoins() == null) {
             return;
         }
@@ -145,15 +156,14 @@ public final class SpringMvcDashboardQueryRenderer {
             }
             sql.append(" ").append(joinKeyword(join.getType()))
                     .append(" ")
-                    .append(join.getTable())
+                    .append(identifiers.table(join.getTableReference(), join.getTable()))
                     .append(" ON ");
             List<String> conditions = new ArrayList<>();
             for (DashboardJoinCondition condition : join.getConditions()) {
                 if (condition == null) {
                     continue;
                 }
-                conditions.add(condition.getLeftTable() + "." + condition.getLeftColumn() + " = " + condition.getRightTable() + "." + condition.getRightColumn()
-                );
+                conditions.add(identifiers.column(condition.getLeftTable(), condition.getLeftColumn()) + " = " + identifiers.column(condition.getRightTable(), condition.getRightColumn()));
             }
             sql.append(String.join(" AND ", conditions));
         }
@@ -171,7 +181,7 @@ public final class SpringMvcDashboardQueryRenderer {
         };
     }
 
-    private static void renderGroupBy(StringBuilder sql, DashboardQueryPlan plan, String defaultTable) {
+    private void renderGroupBy(StringBuilder sql, DashboardQueryPlan plan, String defaultTable) {
         if (plan.getGroupBy() == null || plan.getGroupBy().isEmpty()) {
             return;
         }
@@ -187,7 +197,7 @@ public final class SpringMvcDashboardQueryRenderer {
         }
     }
 
-    private static void renderSorts(StringBuilder sql, DashboardQueryPlan plan, String defaultTable) {
+    private void renderSorts(StringBuilder sql, DashboardQueryPlan plan, String defaultTable) {
         if (plan.getOptions() == null
                 || plan.getOptions().getSorts() == null
                 || plan.getOptions().getSorts().isEmpty()) {
@@ -196,12 +206,12 @@ public final class SpringMvcDashboardQueryRenderer {
         List<String> sorts = new ArrayList<>();
         for (DashboardSort sort : plan.getOptions().getSorts()) {
             if (sort == null
-                    || sort.getColumnName() == null
-                    || sort.getColumnName().isBlank()) {
+                    || (sort.getColumnName() == null
+                    || sort.getColumnName().isBlank()) && (sort.getSelectionAlias() == null
+                    || sort.getSelectionAlias().isBlank())) {
                 continue;
             }
-            String expression = resolveSortExpression(sort.getColumnName(), plan, defaultTable
-            );
+            String expression = resolveSortExpression(sort, plan, defaultTable);
             if (expression == null) {
                 continue;
             }
@@ -215,21 +225,20 @@ public final class SpringMvcDashboardQueryRenderer {
         }
     }
 
-    private static String resolveSortExpression(String target, DashboardQueryPlan plan, String defaultTable) {
-        for (DashboardQuerySelection selection : plan.getSelections()) {
-            if (selection == null) {
-                continue;
-            }
-            boolean matches = target.equalsIgnoreCase(selection.getAlias()) || target.equalsIgnoreCase(selection.getColumnName());
-            if (!matches) {
-                continue;
-            }
+    private String resolveSortExpression(DashboardSort sort, DashboardQueryPlan plan, String defaultTable) {
+        DashboardQuerySelection selection = DashboardSelectionResolver.resolve(
+                plan,
+                sort.getColumnName(),
+                sort.getSelectionAlias(),
+                sort.getSelectionSignature()
+        );
+        if (selection != null) {
             if (selection.getStatisticExpression() != null) {
                 return renderStatistic(selection.getStatisticExpression(), defaultTable);
             }
             return qualify(selection.getColumnName(), defaultTable);
         }
-        return qualify(target, defaultTable);
+        return qualify(sort.getColumnName(), defaultTable);
     }
 
     private record FilterSql(String where, String having) {
@@ -238,20 +247,14 @@ public final class SpringMvcDashboardQueryRenderer {
         }
     }
 
-    private static final Map<String, String> COMPARATORS = Map.ofEntries(
-            Map.entry(">", ">"), Map.entry("greater than", ">"), Map.entry("gt", ">"), Map.entry("after", ">"),
-            Map.entry(">=", ">="), Map.entry("greater than or equal", ">="), Map.entry("gte", ">="), Map.entry("at least", ">="),
-            Map.entry("<", "<"), Map.entry("less than", "<"), Map.entry("lt", "<"), Map.entry("before", "<"),
-            Map.entry("<=", "<="), Map.entry("less than or equal", "<="), Map.entry("lte", "<="), Map.entry("at most", "<="));
-
-    private static FilterSql renderFilters(DashboardQueryPlan plan, String table, List<Object> params) {
+    private FilterSql renderFilters(DashboardQueryPlan plan, String table, List<Object> params) {
         var options = plan.getOptions();
         if (options == null || options.getFilters() == null || options.getFilters().isEmpty()) return FilterSql.empty();
         return renderNodes(options.getFilters(), null, plan, table, params);
     }
 
     /** forced == null : on utilise relationToPrevious de chaque noeud (niveau racine) ; sinon l'operateur du groupe. */
-    private static FilterSql renderNodes(List<DashboardFilterNode> nodes, DashboardLogicalOperator forced, DashboardQueryPlan plan, String table, List<Object> params) {
+    private FilterSql renderNodes(List<DashboardFilterNode> nodes, DashboardLogicalOperator forced, DashboardQueryPlan plan, String table, List<Object> params) {
         String where = "", having = "";
         for (DashboardFilterNode node : nodes) {
             FilterSql r = renderNode(node, plan, table, params);
@@ -267,7 +270,7 @@ public final class SpringMvcDashboardQueryRenderer {
         return new FilterSql(where, having);
     }
 
-    private static FilterSql renderNode(DashboardFilterNode node, DashboardQueryPlan plan, String table, List<Object> params) {
+    private FilterSql renderNode(DashboardFilterNode node, DashboardQueryPlan plan, String table, List<Object> params) {
         if (node instanceof DashboardFilter f) return renderFilter(f, plan, table, params);
         if (node instanceof DashboardFilterGroup g && g.getChildren() != null && !g.getChildren().isEmpty()) {
             var op = g.getOperator() == DashboardLogicalOperator.OR ? DashboardLogicalOperator.OR : DashboardLogicalOperator.AND;
@@ -277,92 +280,180 @@ public final class SpringMvcDashboardQueryRenderer {
         return FilterSql.empty();
     }
 
-    private static FilterSql renderFilter(DashboardFilter f, DashboardQueryPlan plan, String table, List<Object> params) {
-        if (f.getColumnName() == null || f.getColumnName().isBlank()) return FilterSql.empty();
+    private FilterSql renderFilter(DashboardFilter f, DashboardQueryPlan plan, String table, List<Object> params) {
+        if ((f.getColumnName() == null || f.getColumnName().isBlank())
+                && (f.getSelectionAlias() == null || f.getSelectionAlias().isBlank())) {
+            return FilterSql.empty();
+        }
 
-        DashboardQuerySelection sel = findSelection(plan, f.getColumnName());
+        DashboardQuerySelection sel = findSelection(
+                plan,
+                f.getColumnName(),
+                f.getSelectionAlias(),
+                f.getSelectionSignature()
+        );
         String field = sel != null && sel.getStatisticExpression() != null
                 ? renderStatistic(sel.getStatisticExpression(), table)
                 : qualify(sel != null ? sel.getColumnName() : f.getColumnName(), table);
 
-        String condition = renderCondition(field, f.getOperator(), f.getValue(), params);
+        String condition = renderCondition(field, f.getOperator(), f.getNormalizedType(), f.getValue(), params, postgreSql);
         if (condition == null || condition.isBlank()) return FilterSql.empty();
 
         return sel != null && sel.isAggregated() ? new FilterSql("", condition) : new FilterSql(condition, "");
     }
 
-    private static DashboardQuerySelection findSelection(DashboardQueryPlan plan, String target) {
-        return plan.getSelections().stream()
-                .filter(s -> s != null && (target.equalsIgnoreCase(s.getAlias()) || target.equalsIgnoreCase(s.getColumnName())))
-                .findFirst().orElse(null);
+    private static DashboardQuerySelection findSelection(
+            DashboardQueryPlan plan,
+            String target,
+            String selectionAlias,
+            String selectionSignature
+    ) {
+        return DashboardSelectionResolver.resolve(plan, target, selectionAlias, selectionSignature);
     }
 
-    private static String renderCondition(String field, String operatorRaw, Object value, List<Object> params) {
-        String op = operatorRaw == null ? "is" : operatorRaw.trim().toLowerCase(Locale.ROOT).replace('_', ' ').replaceAll("\\s+", " ");
-        Object v = value;
-        String textValue = value == null ? null : value.toString();
+    private static String renderCondition(
+            String field,
+            String operatorRaw,
+            DashboardFilterValueType type,
+            Object value,
+            List<Object> params,
+            boolean postgreSql
+    ) {
+        DashboardFilterOperator operator = DashboardFilterOperator.parse(operatorRaw);
 
-        String comparator = COMPARATORS.get(op);
-        if (comparator != null) {
-            return renderComparison(field, comparator, v, params);
-        }
-        return switch (op) {
-            case "is not", "!=", "<>", "not equals", "ne" -> renderEquals(field, v, true, params);
-            case "contains", "like" -> renderLike(field, textValue, "%", "%", false, params);
-            case "doesn't contain", "does not contain", "not contains", "not like" -> renderLike(field, textValue, "%", "%", true, params);
-            case "starts with", "startswith" -> renderLike(field, textValue, "", "%", false, params);
-            case "ends with", "endswith" -> renderLike(field, textValue, "%", "", false, params);
-            case "is empty" -> "(" + field + " IS NULL OR " + field + " = '')";
-            case "is not empty" -> "(" + field + " IS NOT NULL AND " + field + " <> '')";
-            case "between" -> renderBetween(field, textValue, params);
-            case "in", "is one of", "one of" -> renderIn(field, textValue, false, params);
-            case "not in", "is not one of" -> renderIn(field, textValue, true, params);
-            default -> renderEquals(field, v, false, params);
+        return switch (operator) {
+            case EQ -> renderEquals(field, value, false, params, postgreSql);
+            case NE -> renderEquals(field, value, true, params, postgreSql);
+            case GT -> renderComparison(field, ">", value, params, postgreSql);
+            case GTE -> renderComparison(field, ">=", value, params, postgreSql);
+            case LT -> renderComparison(field, "<", value, params, postgreSql);
+            case LTE -> renderComparison(field, "<=", value, params, postgreSql);
+            case CONTAINS -> renderLike(field, (String) value, "%", "%", false, params, postgreSql);
+            case NOT_CONTAINS -> renderLike(field, (String) value, "%", "%", true, params, postgreSql);
+            case STARTS_WITH -> renderLike(field, (String) value, "", "%", false, params, postgreSql);
+            case ENDS_WITH -> renderLike(field, (String) value, "%", "", false, params, postgreSql);
+            case IS_EMPTY -> type == DashboardFilterValueType.TEXT
+                            ? "(" + field + " IS NULL OR " + field + " = '')"
+                            : field + " IS NULL";
+            case IS_NOT_EMPTY -> type == DashboardFilterValueType.TEXT
+                            ? "(" + field + " IS NOT NULL AND " + field + " <> '')"
+                            : field + " IS NOT NULL";
+            case BETWEEN -> renderBetween(field, value, params, postgreSql);
+            case IN -> renderIn(field, value, false, params, postgreSql);
+            case NOT_IN -> renderIn(field, value, true, params, postgreSql);
         };
     }
 
-    private static String addParameter(Object value, List<Object> params) {
+    private static String addParameter(Object value, List<Object> params, boolean postgreSql) {
+        int position = params.size() + 1;
+        String placeholder = "?" + position;
+        if (postgreSql && value instanceof LocalTime time) {
+            params.add(time.toString());
+            return "CAST(" + placeholder + " AS TIME WITHOUT TIME ZONE)";
+        }
+
+        if (postgreSql && value instanceof OffsetTime time) {
+            params.add(time.toString());
+            return "CAST(" + placeholder + " AS TIME WITH TIME ZONE)";
+        }
         params.add(value);
-        return "?" + params.size();
+        return placeholder;
     }
 
-    private static String renderEquals(String field, Object value, boolean negate, List<Object> params) {
+    private static String renderEquals(
+            String field,
+            Object value,
+            boolean negate,
+            List<Object> params,
+            boolean postgreSql
+    ) {
         if (value == null) {
-            return field + (negate ? " IS NOT NULL" : " IS NULL");
+            return field
+                    + (negate
+                    ? " IS NOT NULL"
+                    : " IS NULL");
         }
-        if (value instanceof String text && text.isBlank()) {
-            return field + (negate ? " IS NOT NULL" : " IS NULL");
-        }
-        return field + (negate ? " <> " : " = ") + addParameter(value, params);
+        return field + (negate ? " <> " : " = ") + addParameter(value, params, postgreSql);
     }
 
-    private static String renderLike(String field, String value, String prefix, String suffix, boolean negate, List<Object> params) {
-        return value == null ? null : field + (negate ? " NOT LIKE " : " LIKE ") + addParameter(prefix + value + suffix, params);
-    }
-
-    private static String renderComparison(String field, String operator, Object value, List<Object> params) {
+    private static String renderLike(
+            String field,
+            String value,
+            String prefix,
+            String suffix,
+            boolean negated,
+            List<Object> params,
+            boolean postgreSql
+    ) {
         if (value == null) {
-            return null;
+            throw new IllegalArgumentException("Invalid normalized LIKE value");
         }
-        if (value instanceof String text && text.isBlank()) {
-            return null;
-        }
-        return field + " " + operator + " " + addParameter(value, params);
+
+        String escaped = value
+                .replace("!", "!!")
+                .replace("%", "!%")
+                .replace("_", "!_");
+
+        String pattern = prefix + escaped + suffix;
+
+        return field + (negated ? " NOT LIKE " : " LIKE ")
+                + addParameter(pattern, params, postgreSql) + " ESCAPE '!'";
     }
 
-    private static String renderBetween(String field, String value, List<Object> params) {
-        if (value == null || value.isBlank()) return null;
-        String[] p = value.contains("..") ? value.split("\\.\\.", 2) : value.split(",", 2);
-        if (p.length != 2) return null;
-        return field + " BETWEEN " + addParameter(p[0].trim(), params) + " AND " + addParameter(p[1].trim(), params);
+    private static String renderComparison(
+            String field,
+            String operator,
+            Object value,
+            List<Object> params,
+            boolean postgreSql
+    ) {
+        if (value == null) {
+            throw new IllegalArgumentException("Invalid normalized comparison value");
+        }
+        return field + " " + operator + " " + addParameter(value, params, postgreSql);
     }
 
-    private static String renderIn(String field, String value, boolean negate, List<Object> params) {
-        if (value == null || value.isBlank()) return null;
-        List<String> placeholders = Arrays.stream(value.split(","))
-                .map(String::trim).filter(s -> !s.isEmpty())
-                .map(s -> addParameter(s, params)).toList();
-        return placeholders.isEmpty() ? null : field + (negate ? " NOT IN (" : " IN (") + String.join(", ", placeholders) + ")";
+    private static String renderBetween(
+            String field,
+            Object value,
+            List<Object> params,
+            boolean postgreSql
+    ) {
+
+        if (!(value instanceof List<?> bounds)
+                || bounds.size() != 2
+                || bounds.get(0) == null
+                || bounds.get(1) == null) {
+            throw new IllegalArgumentException("Invalid normalized BETWEEN values");
+        }
+
+        return field + " BETWEEN " + addParameter(bounds.get(0), params, postgreSql)
+                + " AND " + addParameter(bounds.get(1), params, postgreSql);
+    }
+
+    private static String renderIn(
+            String field,
+            Object value,
+            boolean negate,
+            List<Object> params,
+            boolean postgreSql
+    ) {
+
+        if (!(value instanceof List<?> values)
+                || values.isEmpty()
+                || values.stream().anyMatch(Objects::isNull)) {
+
+            throw new IllegalArgumentException("Invalid normalized IN values");
+        }
+
+        List<String> placeholders = values.stream()
+                .map(item -> addParameter(item, params, postgreSql))
+                .toList();
+
+        return field
+                + (negate ? " NOT IN (" : " IN (")
+                + String.join(", ", placeholders)
+                + ")";
     }
 
     private static String combine(String current, String next, DashboardLogicalOperator op) {
@@ -382,18 +473,23 @@ public final class SpringMvcDashboardQueryRenderer {
     }
 
 
-    private static String qualify(String column, String defaultTable) {
+    private String qualify(String column, String defaultTable) {
+
         if (column == null || column.isBlank()) {
             return null;
         }
-        String value = column.trim();
-        if (value.toUpperCase(Locale.ROOT).startsWith("COLUMN:")) {
-            value = value.substring(7).trim();
+
+        List<DashboardPhysicalNames.Part> parts = DashboardPhysicalNames.parse(column);
+
+        if (parts.size() == 1) {
+            return identifiers.column(defaultTable, parts.getFirst().value());
         }
-        if (value.contains(".")) {
-            return value;
+
+        if (parts.size() == 2) {
+            return identifiers.column(parts.get(0).value(), parts.get(1).value());
         }
-        return defaultTable + "." + value;
+
+        throw new IllegalArgumentException("Unresolved column reference: " + column);
     }
 
     private static String simpleColumnName(String value) {

@@ -5,15 +5,14 @@ import org.labs.genesis.dashboard.generation.model.DashboardPageGenerationModel;
 import org.labs.genesis.dashboard.generation.model.DashboardVisualizationGenerationModel;
 import org.labs.genesis.dashboard.model.DashboardField;
 import org.labs.genesis.dashboard.model.DashboardLayout;
+import org.labs.genesis.dashboard.query.DashboardQueryPlan;
+import org.labs.genesis.dashboard.query.DashboardQuerySelection;
 import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcDashboardQueryRenderer;
 import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcRenderedQuery;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
-import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
+import java.time.*;
 import java.util.*;
 
 public final class SpringMvcDashboardMetadataProvider {
@@ -55,6 +54,11 @@ public final class SpringMvcDashboardMetadataProvider {
         metadata.put("hasDashboardPages", !pages.isEmpty());
         metadata.put("hasDashboardVisualizations", !visualizations.isEmpty());
 
+        List<String> visualizationIds = visualizations.stream()
+                .map(item -> String.valueOf(item.get("id")))
+                .toList();
+        metadata.put("dashboardVisualizationIdsJava", renderAliases(visualizationIds));
+
         return metadata;
     }
 
@@ -64,6 +68,8 @@ public final class SpringMvcDashboardMetadataProvider {
         metadata.put("title", valueOrEmpty(page.getTitle()));
         metadata.put("idJava", javaString(page.getId()));
         metadata.put("titleJava", javaString(page.getTitle()));
+        metadata.put("idHtmlAttr", DashboardHtmlEscaper.escapeAttribute(page.getId()));
+        metadata.put("titleHtmlText", DashboardHtmlEscaper.escapeText(page.getTitle()));
         List<Map<String, Object>> pageVisualizations = new ArrayList<>();
         if (page.getVisualizations() != null) {
             for (DashboardVisualizationGenerationModel visualization : page.getVisualizations()) {
@@ -72,6 +78,7 @@ public final class SpringMvcDashboardMetadataProvider {
                 }
                 Map<String, Object> visualizationMetadata = buildVisualizationMetadata(page, visualization);
                 pageVisualizations.add(visualizationMetadata);
+                visualizationMetadata.put("renderIndex", allVisualizations.size());
                 allVisualizations.add(visualizationMetadata);
                 allQueries.add(buildQueryMetadata(page, visualization)
                 );
@@ -87,6 +94,8 @@ public final class SpringMvcDashboardMetadataProvider {
         Map<String, Object> metadata = new HashMap<>();
         metadata.put("id", valueOrEmpty(visualization.getId()));
         metadata.put("title", valueOrEmpty(visualization.getTitle()));
+        metadata.put("idHtmlAttr", DashboardHtmlEscaper.escapeAttribute(visualization.getId()));
+        metadata.put("titleHtmlText", DashboardHtmlEscaper.escapeText(visualization.getTitle()));
         metadata.put("idJava", javaString(visualization.getId()));
         metadata.put("titleJava", javaString(visualization.getTitle()));
         String type = visualization.getType() == null
@@ -97,7 +106,7 @@ public final class SpringMvcDashboardMetadataProvider {
         metadata.put("pageId", valueOrEmpty(page.getId()));
         metadata.put("pageTitle", valueOrEmpty(page.getTitle()));
         addLayoutMetadata(metadata, visualization.getLayout());
-        List<Map<String, Object>> fields = buildFieldsMetadata(visualization.getFields());
+        List<Map<String, Object>> fields = buildFieldsMetadata(visualization.getQueryPlan());
         metadata.put("fields", fields);
         metadata.put("hasFields", !fields.isEmpty());
         if (visualization.getOptions() != null) {
@@ -117,6 +126,22 @@ public final class SpringMvcDashboardMetadataProvider {
             metadata.put("markerType", optionString(visualization, "markerType").isBlank()? "PIN" :  optionString(visualization, "markerType").toUpperCase(Locale.ROOT));
         } else {
             metadata.put("options", new HashMap<>());
+        }
+
+        for (String key : List.of(
+                "typeLowerCase",
+                "markerType",
+                "legendX",
+                "legendY",
+                "legendTitle",
+                "valuePrefix",
+                "valueSuffix",
+                "valuePrefixX",
+                "valueSuffixX",
+                "valuePrefixY",
+                "valueSuffixY"
+        )) {
+            addHtmlAttribute(metadata, key);
         }
 
         return metadata;
@@ -166,6 +191,7 @@ public final class SpringMvcDashboardMetadataProvider {
         metadata.put("title", valueOrEmpty(visualization.getTitle()));
         metadata.put("pageId", valueOrEmpty(page.getId()));
         metadata.put("type", visualization.getType() == null ? "" : visualization.getType().name());
+        metadata.put("idJava", javaString(visualization.getId()));
         metadata.put("sql", renderedQuery.getSql());
         metadata.put("sqlJava", javaString(renderedQuery.getSql()));
         metadata.put("parametersJava", renderParameters(renderedQuery.getParameters()));
@@ -178,20 +204,26 @@ public final class SpringMvcDashboardMetadataProvider {
         return metadata;
     }
 
-    private static List<Map<String, Object>> buildFieldsMetadata(List<DashboardField> fields) {
+    private static List<Map<String, Object>> buildFieldsMetadata(DashboardQueryPlan plan) {
         List<Map<String, Object>> result = new ArrayList<>();
-        if (fields == null) {
+        if (plan == null || plan.getSelections() == null) {
             return result;
         }
-        for (DashboardField field : fields) {
-            if (field == null) {
-                continue;
-            }
+
+        for (DashboardQuerySelection selection : plan.getSelections()) {
             Map<String, Object> metadata = new HashMap<>();
-            metadata.put("key", valueOrEmpty(field.getKey()));
-            metadata.put("columnName", valueOrEmpty(field.getColumnName()));
-            metadata.put("role", field.getRole() == null ? "" : field.getRole().name());
-            metadata.put("statistic", field.getStatistic() == null ? "" : field.getStatistic().name());
+            metadata.put("key", valueOrEmpty(selection.getAlias()));
+            metadata.put("logicalKey", valueOrEmpty(selection.getKey()));
+            metadata.put("columnName", valueOrEmpty(selection.getColumnName()));
+            metadata.put("label", valueOrEmpty(selection.getColumnName()));
+            metadata.put("role", selection.getRole() == null ? "" : selection.getRole().name());
+            metadata.put("statistic", selection.getStatisticExpression() == null || selection.getStatisticExpression().getStatistic() == null ? "" : selection.getStatisticExpression().getStatistic().name());
+            addHtmlAttribute(metadata, "key");
+            addHtmlAttribute(metadata, "columnName");
+            addHtmlAttribute(metadata, "role");
+            addHtmlAttribute(metadata, "logicalKey");
+            addHtmlAttribute(metadata, "label");
+
             result.add(metadata);
         }
 
@@ -284,9 +316,19 @@ public final class SpringMvcDashboardMetadataProvider {
             return "java.time.Instant.parse(" + javaString(instant.toString()) + ")";
         }
 
-        return javaString(
-                value.toString()
-        );
+        if (value instanceof LocalTime time) {
+            return "java.time.LocalTime.parse(" + javaString(time.toString()) + ")";
+        }
+
+        if (value instanceof OffsetTime time) {
+            return "java.time.OffsetTime.parse(" + javaString(time.toString()) + ")";
+        }
+
+        if (value instanceof UUID uuid) {
+            return "java.util.UUID.fromString(" + javaString(uuid.toString()) + ")";
+        }
+
+        throw new IllegalArgumentException("Unsupported dashboard SQL parameter type: " + value.getClass().getName());
     }
 
     private static String javaString(String value) {
@@ -298,27 +340,47 @@ public final class SpringMvcDashboardMetadataProvider {
     }
 
     private static String escapeJava(String value) {
-        return value
-                .replace(
-                        "\\",
-                        "\\\\"
-                )
-                .replace(
-                        "\"",
-                        "\\\""
-                )
-                .replace(
-                        "\r",
-                        "\\r"
-                )
-                .replace(
-                        "\n",
-                        "\\n"
-                )
-                .replace(
-                        "\t",
-                        "\\t"
-                );
+
+        StringBuilder result = new StringBuilder(value.length());
+
+        for (int i = 0; i < value.length(); i++) {
+
+            char c = value.charAt(i);
+
+            switch (c) {
+
+                case '\\' -> result.append("\\\\");
+                case '"' -> result.append("\\\"");
+                case '\r' -> result.append("\\r");
+                case '\n' -> result.append("\\n");
+                case '\t' -> result.append("\\t");
+                case '\b' -> result.append("\\b");
+                case '\f' -> result.append("\\f");
+
+                // Échappements octaux Java empêchant l'interprétation des directives Genesis.
+                case '$' -> result.append("\\044");
+                case '{' -> result.append("\\173");
+                case '}' -> result.append("\\175");
+
+                case '<' -> {
+                    if (i + 1 < value.length() && value.charAt(i + 1) == '#') {
+                        result.append("\\074");
+                    } else {
+                        result.append(c);
+                    }
+                }
+
+                default -> {
+                    if (c < 32 || c == 127) {
+                        result.append(String.format(Locale.ROOT, "\\%03o", (int) c));
+                    } else {
+                        result.append(c);
+                    }
+                }
+            }
+        }
+
+        return result.toString();
     }
 
     private static String valueOrEmpty(String value) {
@@ -346,5 +408,10 @@ public final class SpringMvcDashboardMetadataProvider {
         }
 
         return "java.util.List.of(" + String.join(", ", renderedPages) + ")";
+    }
+
+    private static void addHtmlAttribute(Map<String, Object> metadata, String key) {
+        Object value = metadata.get(key);
+        metadata.put(key + "HtmlAttr", DashboardHtmlEscaper.escapeAttribute(value == null ? "" : value.toString()));
     }
 }

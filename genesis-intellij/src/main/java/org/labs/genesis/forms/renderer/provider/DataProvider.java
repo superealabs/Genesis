@@ -5,8 +5,10 @@ import org.jooq.Record;
 import org.jooq.impl.DSL;
 import org.labs.genesis.connexion.model.TableMetadata;
 import org.labs.genesis.dashboard.model.DashboardVisualization;
+import org.labs.genesis.dashboard.query.DashboardPhysicalNames;
 import org.labs.genesis.dashboard.query.DashboardQueryBuilder;
 import org.labs.genesis.dashboard.query.DashboardQueryPlan;
+import org.labs.genesis.dashboard.query.DashboardQuerySelection;
 import org.labs.genesis.forms.ui.visualization.DashboardVisualizationMapper;
 import org.labs.genesis.forms.ui.visualization.model.VisualizationConfig;
 import org.labs.genesis.forms.ui.visualization.model.VisualizationItem;
@@ -687,41 +689,42 @@ public class DataProvider {
 
         Result<?> result = executeDashboardQuery(connection, dsl, query, commonPlan, item.name);
 
-        return convertTableResult(result);
+        return convertTableResult(result, commonPlan);
     }
 
     // =========================================================================
     // TABLE RESULT
     // =========================================================================
 
-    private TableData convertTableResult(Result<?> result) {
+    private TableData convertTableResult(Result<?> result, DashboardQueryPlan plan) {
         List<String> columns = new ArrayList<>();
         List<List<Object>> rows = new ArrayList<>();
 
-        for (Field<?> field : result.fields()) {
-            columns.add(field.getName());
+        List<DashboardQuerySelection> selections = plan.getSelections();
+
+        if (result.fields().length != selections.size()) {
+            throw new IllegalStateException("Dashboard result does not match query plan");
+        }
+
+        for (DashboardQuerySelection selection : selections) {
+            columns.add(selection.getColumnName());
         }
 
         for (Record record : result) {
 
-            List<Object> row =
-                    new ArrayList<>();
+            List<Object> row = new ArrayList<>();
 
-            for (Field<?> field : result.fields()) {
+            for (int index = 0;
+                 index < selections.size();
+                 index++) {
 
-                Object value =
-                        record.get(field);
-
-                row.add(value);
+                row.add(record.get(index));
             }
 
             rows.add(row);
         }
 
-        return new TableData(
-                columns,
-                rows
-        );
+        return new TableData(columns, rows);
     }
 
     // =========================================================================
@@ -1101,19 +1104,7 @@ public class DataProvider {
     }
 
     private TableMetadata findTable(String tableName, List<TableMetadata> availableTables) {
-        if (tableName == null || availableTables == null) {
-            return null;
-        }
-
-        return availableTables.stream()
-                .filter(table -> table != null
-                                && table.getTableName() != null
-                                && tableName.equalsIgnoreCase(
-                                table.getTableName()
-                        )
-                )
-                .findFirst()
-                .orElse(null);
+        return DashboardPhysicalNames.findSource(tableName, availableTables);
     }
 
     private String applyVendorLimit(Connection connection, String sql, DashboardQueryPlan plan) {

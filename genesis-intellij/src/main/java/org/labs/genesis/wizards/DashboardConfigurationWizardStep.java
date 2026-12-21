@@ -3,6 +3,7 @@ package org.labs.genesis.wizards;
 import com.intellij.ide.util.projectWizard.ModuleWizardStep;
 import com.intellij.openapi.options.ConfigurationException;
 import org.labs.genesis.config.ProjectGenerationContext;
+import org.labs.genesis.dashboard.generation.DashboardGenerationCapability;
 import org.labs.genesis.forms.DashboardConfigurationForm;
 import org.labs.genesis.context.GenerationContextManager;
 import org.labs.genesis.dashboard.model.DashboardConfiguration;
@@ -18,7 +19,8 @@ import java.util.List;
 public class DashboardConfigurationWizardStep
         extends ModuleWizardStep {
 
-    private final DashboardConfigurationForm form;
+    private DashboardConfigurationForm form;
+    private final JPanel unavailablePanel = new JPanel();
 
     private final GenerationContextManager generationContextManager;
 
@@ -27,14 +29,6 @@ public class DashboardConfigurationWizardStep
     ) {
 
         this.generationContextManager = generationContextManager;
-
-        ProjectGenerationContext context = generationContextManager.getContext();
-        try {
-            context.refreshTables();
-        } catch (Exception e) {
-            throw new RuntimeException("Unable to refresh dashboard metadata", e);
-        }
-        this.form = new DashboardConfigurationForm(context);
     }
 
     // =========================================================
@@ -43,8 +37,13 @@ public class DashboardConfigurationWizardStep
 
     @Override
     public JComponent getComponent() {
+        initializeFormIfSupported();
+        return form == null ? unavailablePanel : form.getMainPanel();
+    }
 
-        return form.getMainPanel();
+    @Override
+    public void updateStep() {
+        initializeFormIfSupported();
     }
 
     // =========================================================
@@ -53,14 +52,7 @@ public class DashboardConfigurationWizardStep
 
     @Override
     public boolean isStepVisible() {
-
-        return generationContextManager
-                .getContext()
-                .getGenerationProcess()
-                .isGenerateProjectProcess()
-                && generationContextManager.
-                getContext()
-                .isGenerateFrontendApp();
+        return DashboardGenerationCapability.supports(generationContextManager.getContext());
     }
 
     // =========================================================
@@ -69,6 +61,10 @@ public class DashboardConfigurationWizardStep
 
     @Override
     public void updateDataModel() {
+        if (!DashboardGenerationCapability.supports(generationContextManager.getContext())) {
+            return;
+        }
+        initializeFormIfSupported();
         generationContextManager.getContext().setDashboardConfiguration(form.toDashboardConfiguration());
     }
 
@@ -79,7 +75,11 @@ public class DashboardConfigurationWizardStep
     @Override
     public boolean validate()
             throws ConfigurationException {
+        if (!DashboardGenerationCapability.supports(generationContextManager.getContext())) {
+            return true;
+        }
 
+        initializeFormIfSupported();
         DashboardConfiguration configuration;
         try {
             configuration = form.toDashboardConfiguration();
@@ -111,5 +111,16 @@ public class DashboardConfigurationWizardStep
     private boolean matchesSource(String tableName, String sourceName) {
         return tableName != null && sourceName != null && (tableName.equalsIgnoreCase(sourceName)
                 || sourceName.toLowerCase(java.util.Locale.ROOT).endsWith("." + tableName.toLowerCase(java.util.Locale.ROOT)));
+    }
+
+    public void invalidateForm() {
+        form = null;
+    }
+
+    private void initializeFormIfSupported() {
+        ProjectGenerationContext context = generationContextManager.getContext();
+        if (form == null && DashboardGenerationCapability.supports(context)) {
+            form = new DashboardConfigurationForm(context);
+        }
     }
 }

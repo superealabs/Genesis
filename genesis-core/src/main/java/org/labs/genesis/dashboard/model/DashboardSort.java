@@ -13,4 +13,10 @@ import org.labs.genesis.dashboard.model.DashboardEnums.DashboardSortDirection;
 public class DashboardSort {
     private String columnName;
     private DashboardSortDirection direction;
+    private String selectionAlias;
+    private String selectionSignature;
+    public DashboardSort(String columnName, DashboardSortDirection direction) {
+        this.columnName = columnName;
+        this.direction = direction;
+    }
 }

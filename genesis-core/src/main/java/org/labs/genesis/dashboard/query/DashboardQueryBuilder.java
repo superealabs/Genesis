@@ -2,6 +2,8 @@ package org.labs.genesis.dashboard.query;
 
 import org.labs.genesis.connexion.model.ColumnMetadata;
 import org.labs.genesis.dashboard.model.*;
+import org.labs.genesis.dashboard.model.DashboardEnums.StatisticType;
+import org.labs.genesis.dashboard.model.DashboardEnums.DashboardSourceType;
 import org.labs.genesis.dashboard.rules.DashboardVisualizationRules;
 import org.labs.genesis.dashboard.rules.DashboardMetadataValidator;
 import org.labs.genesis.connexion.model.TableMetadata;
@@ -15,27 +17,104 @@ public final class DashboardQueryBuilder {
 
     public static DashboardQueryPlan build(DashboardVisualization visualization) {
         validate(visualization);
+        if (hasFilters(visualization)) {
+            throw new IllegalArgumentException("JDBC metadata is required to normalize dashboard filters");
+        }
         return createPlan(visualization);
+    }
+
+    private static boolean hasFilters(DashboardVisualization visualization) {
+        return visualization.getQueryOptions() != null
+                && visualization.getQueryOptions().getFilters() != null
+                && visualization.getQueryOptions().getFilters().stream().anyMatch(DashboardQueryBuilder::hasFilter);
+    }
+
+    private static boolean hasFilter(DashboardFilterNode node) {
+        if (node instanceof DashboardFilter) {
+            return true;
+        }
+        return node instanceof DashboardFilterGroup group
+                && group.getChildren() != null
+                ? group.getChildren().stream().anyMatch(DashboardQueryBuilder::hasFilter)
+                : node != null;
+    }
+
+    public static DashboardQueryPlan buildSelectionPlan(
+            DashboardVisualization visualization,
+            TableMetadata sourceTable,
+            List<TableMetadata> availableTables
+    ) {
+        if (visualization == null || sourceTable == null || availableTables == null) {
+            throw new IllegalArgumentException("Dashboard selection metadata is required");
+        }
+        if (visualization.getFields() == null) {
+            throw new IllegalArgumentException("Dashboard selections are required");
+        }
+        DashboardVisualization normalizedVisualization = new DashboardVisualization();
+        normalizedVisualization.setDataSource(new DashboardDataSource(
+                sourceTable.getTableName(),
+                visualization.getDataSource() == null
+                        ? DashboardSourceType.TABLE
+                        : visualization.getDataSource().getType()
+        ));
+        for (DashboardField field : visualization.getFields()) {
+            if (field == null) {
+                continue;
+            }
+            DashboardField normalizedField = new DashboardField(
+                    field.getKey(),
+                    physicalColumn(field.getColumnName(), sourceTable, availableTables),
+                    field.getRole()
+            );
+            normalizedField.setStatistic(field.getStatistic());
+            normalizedVisualization.getFields().add(normalizedField);
+        }
+        return buildSelectionPlan(normalizedVisualization);
+    }
+
+    public static DashboardQueryPlan buildSelectionPlan(DashboardVisualization visualization) {
+        if (visualization == null) {
+            throw new IllegalArgumentException("Dashboard visualization is required");
+        }
+        DashboardQueryPlan plan = new DashboardQueryPlan();
+        plan.setSource(visualization.getDataSource());
+        if (visualization.getFields() != null) {
+            for (DashboardField field : visualization.getFields()) {
+                if (field != null) {
+                    plan.getSelections().add(createSelection(field));
+                }
+            }
+        }
+        DashboardSelectionAliases.assign(plan);
+        return plan;
     }
 
     public static DashboardQueryPlan build(DashboardVisualization visualization, TableMetadata sourceTable, List<TableMetadata> availableTables) {
         validate(visualization);
-        if (!DashboardMetadataValidator.isValid(visualization, sourceTable, availableTables)) {
+        DashboardVisualization normalized = normalizeVisualization(visualization, sourceTable, availableTables);
+        DashboardQueryPlan plan = createPlan(normalized);
+        normalizeSelectionTargets(normalized, plan, sourceTable, availableTables);
+
+        if (!DashboardMetadataValidator.isValid(normalized, sourceTable, availableTables, plan)) {
             throw new IllegalArgumentException("Invalid dashboard metadata");
         }
-        DashboardQueryPlan plan = createPlan(visualization);
+
+        plan.setSourceReference(DashboardPhysicalNames.reference(sourceTable, availableTables));
+
+        if (sourceTable.getDatabase() != null) {
+            plan.setDatabaseId(sourceTable.getDatabase().getId());
+        }
+
         normalizeFilterValues(plan, sourceTable, availableTables);
-        plan.getJoins().addAll(DashboardJoinResolver.resolve(visualization, sourceTable, availableTables));
+
+        plan.getJoins().addAll(DashboardJoinResolver.resolve(normalized, sourceTable, availableTables, plan));
+
         return plan;
     }
 
     private static DashboardQueryPlan createPlan(DashboardVisualization visualization) {
-        DashboardQueryPlan plan = new DashboardQueryPlan();
-        plan.setSource(visualization.getDataSource());
+        DashboardQueryPlan plan = buildSelectionPlan(visualization);
         plan.setOptions(visualization.getQueryOptions());
-        for (DashboardField field : visualization.getFields()) {
-            plan.getSelections().add(createSelection(field));
-        }
         buildGroupBy(plan);
 
         return plan;
@@ -71,128 +150,164 @@ public final class DashboardQueryBuilder {
         plan.getGroupBy().addAll(groupBy);
     }
 
+    private static void normalizeSelectionTargets(
+            DashboardVisualization visualization,
+            DashboardQueryPlan plan,
+            TableMetadata sourceTable,
+            List<TableMetadata> availableTables
+    ) {
+        if (visualization.getQueryOptions() == null) {
+            return;
+        }
+        for (DashboardSort sort : visualization.getQueryOptions().getSorts()) {
+            if (sort == null) {
+                continue;
+            }
+            normalizeSelectionTarget(sort.getColumnName(), sort.getSelectionAlias(), plan, sourceTable, availableTables,
+                    sort.getSelectionSignature(), (column, alias, signature) -> {
+                        sort.setColumnName(column);
+                        sort.setSelectionAlias(alias);
+                        sort.setSelectionSignature(signature);
+                    });
+        }
+        for (DashboardFilterNode node : visualization.getQueryOptions().getFilters()) {
+            normalizeSelectionTargets(node, plan, sourceTable, availableTables);
+        }
+    }
+
+    private static void normalizeSelectionTargets(
+            DashboardFilterNode node,
+            DashboardQueryPlan plan,
+            TableMetadata sourceTable,
+            List<TableMetadata> availableTables
+    ) {
+        if (node instanceof DashboardFilter filter) {
+            normalizeSelectionTarget(filter.getColumnName(), filter.getSelectionAlias(), plan, sourceTable, availableTables,
+                    filter.getSelectionSignature(), (column, alias, signature) -> {
+                        filter.setColumnName(column);
+                        filter.setSelectionAlias(alias);
+                        filter.setSelectionSignature(signature);
+                    });
+        } else if (node instanceof DashboardFilterGroup group) {
+            for (DashboardFilterNode child : group.getChildren()) {
+                normalizeSelectionTargets(child, plan, sourceTable, availableTables);
+            }
+        }
+    }
+
+    private static void normalizeSelectionTarget(
+            String target,
+            String selectionAlias,
+            DashboardQueryPlan plan,
+            TableMetadata sourceTable,
+            List<TableMetadata> availableTables,
+            String selectionSignature,
+            SelectionTargetUpdater update
+    ) {
+        DashboardQuerySelection selection = null;
+        if (target != null && !target.isBlank() && (selectionAlias == null || selectionAlias.isBlank())) {
+            selection = DashboardSelectionResolver.resolve(plan, target, null, selectionSignature);
+        }
+
+        String physicalTarget;
+        if (selection != null) {
+            physicalTarget = DashboardSelectionResolver.physicalColumn(selection);
+        } else {
+            physicalTarget = physicalColumn(target, sourceTable, availableTables);
+        }
+
+        if (selectionAlias != null && !selectionAlias.isBlank()) {
+            selection = DashboardSelectionResolver.resolve(plan, physicalTarget, selectionAlias, selectionSignature);
+        } else if (selection == null) {
+            selection = DashboardSelectionResolver.resolve(plan, physicalTarget, null, selectionSignature);
+        }
+
+        if (selection != null) {
+            update.accept(DashboardSelectionResolver.physicalColumn(selection), selection.getAlias(),
+                    DashboardSelectionResolver.signature(selection));
+        } else {
+            update.accept(physicalTarget, null, null);
+        }
+    }
+
+    @FunctionalInterface
+    private interface SelectionTargetUpdater {
+        void accept(String columnName, String selectionAlias, String selectionSignature);
+    }
+
     private static void normalizeFilterValues(DashboardQueryPlan plan, TableMetadata sourceTable, List<TableMetadata> availableTables) {
         if (plan == null || plan.getOptions() == null || plan.getOptions().getFilters() == null) {
             return;
         }
         for (DashboardFilterNode node : plan.getOptions().getFilters()) {
-            normalizeFilterNode(node, sourceTable, availableTables);
+            normalizeFilterNode(node, plan, sourceTable, availableTables);
         }
     }
 
-    private static void normalizeFilterNode(DashboardFilterNode node, TableMetadata sourceTable, List<TableMetadata> availableTables) {
+    private static void normalizeFilterNode(DashboardFilterNode node, DashboardQueryPlan plan, TableMetadata sourceTable, List<TableMetadata> availableTables) {
         if (node instanceof DashboardFilter filter) {
-            normalizeFilterValue(filter, sourceTable, availableTables);
+            normalizeFilterValue(filter, plan, sourceTable, availableTables);
             return;
         }
 
         if (node instanceof DashboardFilterGroup group && group.getChildren() != null) {
             for (DashboardFilterNode child : group.getChildren()) {
-                normalizeFilterNode(child, sourceTable, availableTables);
+                normalizeFilterNode(child, plan, sourceTable, availableTables);
             }
         }
     }
 
-    private static void normalizeFilterValue(DashboardFilter filter, TableMetadata sourceTable, List<TableMetadata> availableTables) {
-        if (filter == null || filter.getColumnName() == null || filter.getValue() == null) {
+    private static void normalizeFilterValue(DashboardFilter filter, DashboardQueryPlan plan, TableMetadata sourceTable, List<TableMetadata> availableTables) {
+        if (filter == null) {
             return;
         }
-        ColumnMetadata column = findFilterColumn(filter.getColumnName(), sourceTable, availableTables);
-        if (column == null) {
-            return;
-        }
-        if (isBooleanColumn(column)) {
-            Boolean booleanValue = parseBooleanValue(filter.getValue());
-            if (booleanValue != null) {
-                filter.setValue(booleanValue);
-            }
-        }
+        DashboardQuerySelection selection = DashboardSelectionResolver.resolve(
+                plan,
+                filter.getColumnName(),
+                filter.getSelectionAlias(),
+                filter.getSelectionSignature()
+        );
+        String physicalColumn = selection == null
+                ? filter.getColumnName()
+                : DashboardSelectionResolver.physicalColumn(selection);
+        ColumnMetadata column = DashboardPhysicalNames.findColumn(physicalColumn, sourceTable, availableTables).column();
+        normalizeTypedFilter(filter, column, selection);
     }
 
-    private static ColumnMetadata findFilterColumn(String reference, TableMetadata sourceTable, List<TableMetadata> availableTables) {
-        String tableName = null;
-        String columnName = reference;
+    private static void normalizeTypedFilter(
+            DashboardFilter filter,
+            ColumnMetadata column,
+            DashboardQuerySelection selection
+    ) {
+        StatisticType statistic = null;
 
-        int dot = reference.indexOf('.');
+        if (selection != null
+                && selection.getStatisticExpression() != null) {
 
-        if (dot >= 0) {
-            tableName = reference.substring(0, dot);
-            columnName = reference.substring(dot + 1);
+            statistic = selection.getStatisticExpression()
+                    .getStatistic();
         }
 
-        if (tableName == null || tableName.equalsIgnoreCase(sourceTable.getTableName())) {
-            ColumnMetadata column = findColumn(sourceTable, columnName);
+        DashboardFilterValueType type =
+                DashboardFilterValueNormalizer.resolveType(
+                        column,
+                        statistic
+                );
 
-            if (column != null) {
-                return column;
-            }
-        }
+        DashboardFilterOperator operator =
+                DashboardFilterOperator.parse(
+                        filter.getOperator()
+                );
 
-        if (availableTables == null) {
-            return null;
-        }
+        Object normalizedValue =
+                DashboardFilterValueNormalizer.normalize(
+                        type,
+                        operator,
+                        filter.getValue()
+                );
 
-        for (TableMetadata table : availableTables) {
-
-            if (table == null) {
-                continue;
-            }
-
-            if (tableName != null && !tableName.equalsIgnoreCase(table.getTableName())) {
-                continue;
-            }
-
-            ColumnMetadata column = findColumn(table, columnName);
-
-            if (column != null) {
-                return column;
-            }
-        }
-
-        return null;
-    }
-
-    private static ColumnMetadata findColumn(TableMetadata table, String columnName) {
-        if (table == null || table.getColumns() == null) {
-            return null;
-        }
-
-        for (ColumnMetadata column : table.getColumns()) {
-            if (column != null && column.getName() != null && column.getName().equalsIgnoreCase(columnName)) {
-                return column;
-            }
-        }
-
-        return null;
-    }
-
-    private static boolean isBooleanColumn(ColumnMetadata column) {
-        if (column == null) {
-            return false;
-        }
-        if (column.getType() != null && column.getType().equalsIgnoreCase("Boolean")) {
-            return true;
-        }
-        String columnType = column.getColumnType();
-        if (columnType == null) {
-            return false;
-        }
-        String type = columnType.trim().toLowerCase();
-        return type.equals("boolean")
-                || type.equals("bool")
-                || type.equals("bit");
-    }
-
-    private static Boolean parseBooleanValue(Object value) {
-        if (value instanceof Boolean booleanValue) {
-            return booleanValue;
-        }
-        String text = value.toString().trim().toLowerCase();
-        return switch (text) {
-            case "true", "1", "yes", "y", "on" -> Boolean.TRUE;
-            case "false", "0", "no", "n", "off" -> Boolean.FALSE;
-            default -> null;
-        };
+        filter.setNormalizedType(type);
+        filter.setValue(normalizedValue);
     }
 
     private static void validate(DashboardVisualization visualization) {
@@ -208,7 +323,7 @@ public final class DashboardQueryBuilder {
             throw new IllegalArgumentException("Invalid dashboard metadata");
         }
 
-        return createPlan(visualization);
+        return build(visualization, table, List.of(table));
     }
 
     public static DashboardQueryPlan buildRowCount(DashboardDataSource source, String alias) {
@@ -219,7 +334,90 @@ public final class DashboardQueryBuilder {
         DashboardQueryPlan plan = new DashboardQueryPlan();
         plan.setSource(source);
         plan.setRowStatistic(DashboardStatisticResolver.countRows(alias));
+        DashboardSelectionAliases.assign(plan);
 
         return plan;
+    }
+
+    private static String physicalColumn(String reference, TableMetadata source, List<TableMetadata> availableTables) {
+        return DashboardPhysicalNames.findColumn(reference, source, availableTables).qualifiedName();
+    }
+
+    private static DashboardVisualization normalizeVisualization(DashboardVisualization original, TableMetadata source, List<TableMetadata> availableTables) {
+        DashboardVisualization result = new DashboardVisualization();
+
+        result.setId(original.getId());
+        result.setTitle(original.getTitle());
+        result.setType(original.getType());
+        result.setLayout(original.getLayout());
+        result.setOptions(original.getOptions());
+
+        result.setDataSource(new DashboardDataSource(source.getTableName(), original.getDataSource().getType()));
+
+        for (DashboardField field : original.getFields()) {
+            DashboardField normalized = new DashboardField(
+                    field.getKey(),
+                    physicalColumn(field.getColumnName(), source, availableTables),
+                    field.getRole()
+            );
+
+            normalized.setStatistic(field.getStatistic());
+            result.getFields().add(normalized);
+        }
+
+        if (original.getQueryOptions() != null) {
+            result.getQueryOptions().setLimit(original.getQueryOptions().getLimit());
+
+            for (DashboardSort sort : original.getQueryOptions().getSorts()) {
+                if (sort != null) {
+                    result.getQueryOptions().getSorts().add(
+                            new DashboardSort(
+                                    sort.getColumnName(),
+                                    sort.getDirection(),
+                                    sort.getSelectionAlias(),
+                                    sort.getSelectionSignature()
+                            )
+                    );
+                }
+            }
+
+            for (DashboardFilterNode filter : original.getQueryOptions().getFilters()) {
+                result.getQueryOptions().getFilters().add(
+                        normalizeFilter(filter)
+                );
+            }
+        }
+
+        return result;
+    }
+
+    private static DashboardFilterNode normalizeFilter(DashboardFilterNode node) {
+        if (node instanceof DashboardFilter filter) {
+            return new DashboardFilter(
+                    filter.getColumnName(),
+                    filter.getOperator(),
+                    filter.getValue(),
+                    filter.getRelationToPrevious(),
+                    filter.getSelectionAlias(),
+                    filter.getSelectionSignature(),
+                    null
+            );
+        }
+
+        if (node instanceof DashboardFilterGroup group) {
+            DashboardFilterGroup result = new DashboardFilterGroup();
+
+            result.setOperator(group.getOperator());
+
+            result.setRelationToPrevious(group.getRelationToPrevious());
+
+            for (DashboardFilterNode child : group.getChildren()) {
+                result.addChild(normalizeFilter(child));
+            }
+
+            return result;
+        }
+
+        throw new IllegalArgumentException("Unsupported dashboard filter");
     }
 }

@@ -260,6 +260,12 @@ public class ViewsGenerator implements IViewsGenerator {
         String templateContent = loadViewMainLayoutTemplate(viewsTemplate);
 
         HashMap<String, Object> altMap = getAltViewMainLayoutHashMap(framework);
+
+        if (frameworkOptions != null && frameworkOptions.containsKey("pageScripts")) {
+            Object pageScripts = frameworkOptions.get("pageScripts");
+            altMap.put("pageScripts", pageScripts != null ? pageScripts.toString() : "");
+        }
+
         String firstResult = engine.simpleRender(templateContent, altMap);
 
         HashMap<String, Object> layoutAltMap = FrameworkFrontendMetadataProvider.getLayoutHashMap(framework.getFrontendLayout());
