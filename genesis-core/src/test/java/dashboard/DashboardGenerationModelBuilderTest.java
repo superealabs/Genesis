@@ -20,6 +20,7 @@ import org.labs.genesis.dashboard.model.DashboardEnums.StatisticType;
 import org.labs.genesis.dashboard.query.DashboardJoin;
 import org.labs.genesis.dashboard.query.DashboardJoinCondition;
 import org.labs.genesis.dashboard.query.DashboardQueryPlan;
+import org.labs.genesis.connexion.model.ForeignKeyMetadata;
 
 import java.util.List;
 
@@ -460,6 +461,14 @@ class DashboardGenerationModelBuilderTest {
                 }
         );
 
+        table.setForeignKeys(List.of(
+                new ForeignKeyMetadata("fk_commande_client",
+                        new ForeignKeyMetadata.TableReference(null, null, "commande"),
+                        new ForeignKeyMetadata.TableReference(null, null, "client"),
+                        List.of(new ForeignKeyMetadata.ColumnPair(1, "client_id", "id"))
+                )
+        ));
+
         return table;
     }
 
@@ -500,6 +509,14 @@ class DashboardGenerationModelBuilderTest {
                         villeId
                 }
         );
+
+        table.setForeignKeys(List.of(
+                new ForeignKeyMetadata("fk_client_ville",
+                        new ForeignKeyMetadata.TableReference(null, null, "client"),
+                        new ForeignKeyMetadata.TableReference(null, null, "ville"),
+                        List.of(new ForeignKeyMetadata.ColumnPair(1, "ville_id", "id"))
+                )
+        ));
 
         return table;
     }

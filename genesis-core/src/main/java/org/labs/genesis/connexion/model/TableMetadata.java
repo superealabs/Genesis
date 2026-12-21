@@ -35,6 +35,9 @@ public class TableMetadata {
     private String className;
     private Boolean isView;
     private Boolean hasFk = false;
+    private List<ForeignKeyMetadata> foreignKeys;
+    private ForeignKeyMetadata.TableReference tableReference;
+    private String connectionCatalog;
 
     // relation mere fille
     private Boolean isParent = false;
@@ -220,12 +223,23 @@ public class TableMetadata {
     private void fetchForeignKeys(DatabaseMetaData metaData, String tableName, Language language, List<ColumnMetadata> listeCols) throws SQLException {
         String schema = database.resolveSchema(metaData.getConnection());
 
-        try (ResultSet foreignKeys = metaData.getImportedKeys(null, schema, tableName)) {
+        String catalog = metaData.getConnection().getCatalog();
+        this.connectionCatalog = catalog;
+
+        this.tableReference = new ForeignKeyMetadata.TableReference(catalog, schema, tableName);
+
+        List<ForeignKeyMetadata.Row> foreignKeyRows = new ArrayList<>();
+
+        this.foreignKeys = null;
+
+        try (ResultSet foreignKeys = metaData.getImportedKeys(catalog, schema, tableName)) {
 
             while (foreignKeys.next()) {
-                String fkColumnName = foreignKeys.getString("FKCOLUMN_NAME");
-                String pkTableName = foreignKeys.getString("PKTABLE_NAME");
-                String pkColumnName = foreignKeys.getString("PKCOLUMN_NAME");
+                ForeignKeyMetadata.Row row = ForeignKeyMetadata.Row.from(foreignKeys);
+                foreignKeyRows.add(row);
+                String fkColumnName = row.column().foreignColumn();
+                String pkTableName = row.primaryTable().name();
+                String pkColumnName = row.column().primaryColumn();
                 
                 for (ColumnMetadata field : listeCols) {
                     if (field.getReferencedColumn().equalsIgnoreCase(fkColumnName)) {
@@ -244,7 +258,7 @@ public class TableMetadata {
                         field.setReferencedTable(pkTableName.transform(StringUtils::toCamelCase));
 
                         // IMPORTANT : On réutilise le même schéma résolu pour la sous-requête getColumns
-                        try (ResultSet pkColumn = metaData.getColumns(null, schema, pkTableName, pkColumnName)) {
+                        try (ResultSet pkColumn = metaData.getColumns(row.primaryTable().catalog(), row.primaryTable().schema(), pkTableName, pkColumnName)) {
                             if (pkColumn.next()) {
                                 String databaseType = database.getDatabaseType(pkColumn);
                                 String languageType = language.getTypes().get(databaseType);
@@ -263,6 +277,19 @@ public class TableMetadata {
                     }
                 }
             }
+        }
+        this.foreignKeys = ForeignKeyMetadata.group(foreignKeyRows);
+        if (!foreignKeyRows.isEmpty()) {
+            var sourceReferences = foreignKeyRows.stream()
+                    .map(ForeignKeyMetadata.Row::foreignTable)
+                    .distinct()
+                    .toList();
+
+            if (sourceReferences.size() != 1) {
+                throw new SQLException("Ambiguous table identity: " + tableName);
+            }
+
+            this.tableReference = sourceReferences.get(0);
         }
     }
 
