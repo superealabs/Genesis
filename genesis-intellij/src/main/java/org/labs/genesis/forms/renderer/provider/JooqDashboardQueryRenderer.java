@@ -28,7 +28,7 @@ public final class JooqDashboardQueryRenderer implements DashboardQueryRenderer<
         }
         SelectQuery<Record> query = dsl.selectQuery();
         String sourceName = plan.getSource().getName();
-        query.addFrom(DSL.table(DSL.name(sourceName)));
+        query.addFrom(physicalTable(plan, sourceName));
         addJoins(query, plan);
         addSelections(query, plan, sourceName);
         addFilters(query, plan, sourceName);
@@ -41,7 +41,7 @@ public final class JooqDashboardQueryRenderer implements DashboardQueryRenderer<
     private void addSelections(SelectQuery<Record> query, DashboardQueryPlan plan, String defaultTable
     ) {
         if (plan.getRowStatistic() != null) {
-            Field<?> field = renderStatistic(plan.getRowStatistic(), defaultTable);
+            Field<?> field = renderStatisticSelection(plan.getRowStatistic(), defaultTable);
             query.addSelect(field);
             return;
         }
@@ -55,7 +55,7 @@ public final class JooqDashboardQueryRenderer implements DashboardQueryRenderer<
 
     private Field<?> renderSelection(DashboardQuerySelection selection, String defaultTable) {
         if (selection.getStatisticExpression() != null) {
-            return renderStatistic(selection.getStatisticExpression(), defaultTable);
+            return renderStatisticSelection(selection.getStatisticExpression(), defaultTable);
         }
         FieldReference reference = FieldReference.parse(selection.getColumnName(), defaultTable);
         if (reference == null) {
@@ -69,24 +69,40 @@ public final class JooqDashboardQueryRenderer implements DashboardQueryRenderer<
     }
 
     private Field<?> renderStatistic(DashboardStatisticExpression expression, String defaultTable) {
+
         if (expression == null) {
             return null;
         }
-        Field<?> result;
+
         if (expression.targetsRows()) {
-            result = DSL.count();
-        } else {
-            FieldReference reference = FieldReference.parse(expression.getColumnName(), defaultTable);
-            if (reference == null) {
-                throw new IllegalArgumentException("Invalid statistic column");
-            }
-            Field<?> field = qualified(reference);
-            result = aggregate(expression.getStatistic(), field);
+            return DSL.count();
         }
-        if (expression.getAlias() != null && !expression.getAlias().isBlank()) {
-            result = result.as(expression.getAlias());
+
+        FieldReference reference = FieldReference.parse(expression.getColumnName(), defaultTable);
+
+        if (reference == null) {
+            throw new IllegalArgumentException("Invalid statistic column");
         }
-        return result;
+
+        Field<?> field = qualified(reference);
+
+        return aggregate(expression.getStatistic(), field);
+    }
+
+    private Field<?> renderStatisticSelection(DashboardStatisticExpression expression, String defaultTable) {
+        Field<?> field = renderStatistic(expression, defaultTable);
+
+        if (field == null) {
+            return null;
+        }
+
+        String alias = expression.getAlias();
+
+        if (alias != null && !alias.isBlank()) {
+            return field.as(alias);
+        }
+
+        return field;
     }
 
     private Field<?> aggregate(StatisticType statistic, Field<?> field) {
@@ -110,9 +126,8 @@ public final class JooqDashboardQueryRenderer implements DashboardQueryRenderer<
         return (Field<? extends Number>) field;
     }
 
-    private Field<?> qualified(FieldReference reference
-    ) {
-        return DSL.field(DSL.name(reference.table(), reference.column()));
+    private Field<?> qualified(FieldReference reference) {
+        return physicalField(reference.table(), reference.column());
     }
 
     private void addGroupBy(SelectQuery<Record> query, DashboardQueryPlan plan, String defaultTable) {
@@ -202,7 +217,7 @@ public final class JooqDashboardQueryRenderer implements DashboardQueryRenderer<
         FieldReference reference = resolveFilterReference(filter, plan, defaultTable);
         String tableName = reference != null ? reference.table() : defaultTable;
         String columnName = reference != null ? reference.column() : filter.getColumnName();
-        return filterBuilder.build(field, tableName, columnName, filter.getOperator(), filter.getValue() == null ? null : filter.getValue().toString());
+        return filterBuilder.build(field, plan.findTableReference(tableName), columnName, filter.getOperator(), filter.getValue() == null ? null : filter.getValue().toString());
     }
 
     private FieldReference resolveFilterReference(DashboardFilter filter, DashboardQueryPlan plan, String defaultTable) {
@@ -415,7 +430,7 @@ public final class JooqDashboardQueryRenderer implements DashboardQueryRenderer<
                     || join.getConditions().isEmpty()) {
                 continue;
             }
-            Table<?> table = DSL.table(DSL.name(join.getTable()));
+            Table<?> table = physicalTable(plan, join.getTable());
             Condition condition = buildJoinCondition(join);
             if (condition == null) {
                 continue;
@@ -430,7 +445,11 @@ public final class JooqDashboardQueryRenderer implements DashboardQueryRenderer<
             if (condition == null) {
                 continue;
             }
-            Condition current = DSL.field(DSL.name(condition.getLeftTable(), condition.getLeftColumn())).eq(DSL.field(DSL.name(condition.getRightTable(), condition.getRightColumn())));
+            Field<Object> leftField = physicalField(condition.getLeftTable(), condition.getLeftColumn()).coerce(Object.class);
+
+            Field<Object> rightField = physicalField(condition.getRightTable(), condition.getRightColumn()).coerce(Object.class);
+
+            Condition current = leftField.eq(rightField);
             result = result == null
                             ? current
                             : result.and(current);
@@ -500,5 +519,27 @@ public final class JooqDashboardQueryRenderer implements DashboardQueryRenderer<
         } catch (Exception e) {
             return DatabaseType.UNKNOWN;
         }
+    }
+
+    private Table<?> physicalTable(DashboardQueryPlan plan, String tableName) {
+        DashboardSqlIdentifiers identifiers = new DashboardSqlIdentifiers(plan.getDatabaseId());
+
+        var reference = plan.findTableReference(tableName);
+
+        if (databaseType() == DatabaseType.SQL_SERVER) {
+            DashboardSqlIdentifiers sqlServerIdentifiers = new DashboardSqlIdentifiers(org.labs.genesis.config.Constantes.SQL_Server_ID);
+            return DSL.table(DSL.sql(sqlServerIdentifiers.table(reference, tableName)));
+        }
+
+        return DSL.table(DSL.quotedName(identifiers.tableParts(reference, tableName).toArray(String[]::new)));
+    }
+
+    private Field<?> physicalField(String tableName, String columnName) {
+        if (databaseType() == DatabaseType.SQL_SERVER) {
+            DashboardSqlIdentifiers identifiers = new DashboardSqlIdentifiers(org.labs.genesis.config.Constantes.SQL_Server_ID);
+            return DSL.field(DSL.sql(identifiers.column(tableName, columnName)));
+        }
+
+        return DSL.field(DSL.quotedName(tableName, columnName));
     }
 }

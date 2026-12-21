@@ -11,7 +11,7 @@ import org.labs.genesis.dashboard.model.*;
 import org.labs.genesis.dashboard.query.*;
 import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcDashboardQueryRenderer;
 
-import java.util.List;
+import java.util.*;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.labs.genesis.dashboard.model.DashboardEnums.*;
@@ -27,10 +27,40 @@ class DashboardCompositeJoinTest {
     private TableMetadata table(String name, ForeignKeyMetadata... keys) {
         TableMetadata table = new TableMetadata();
         table.setTableName(name);
-        table.setColumns(new ColumnMetadata[0]);
+        TableReference reference = Arrays.stream(keys)
+                .map(ForeignKeyMetadata::foreignTable)
+                .filter(candidate -> candidate.name().equals(name))
+                .findFirst()
+                .orElseGet(() -> Arrays.stream(keys)
+                        .map(ForeignKeyMetadata::primaryTable)
+                        .filter(candidate -> candidate.name().equals(name))
+                        .findFirst()
+                        .orElse(new TableReference("issue_1", "public", name)));
+        table.setTableReference(reference);
+        table.setColumns(columns(name, keys));
         table.setForeignKeys(List.of(keys));
         table.setHasFk(keys.length > 0);
         return table;
+    }
+
+    private ColumnMetadata[] columns(String tableName, ForeignKeyMetadata... keys) {
+        Set<String> names = new LinkedHashSet<>(List.of(
+                "id", "client_id", "client_site", "site_id", "site", "tenant_id", "region_id", "montant"
+        ));
+        for (ForeignKeyMetadata key : keys) {
+            if (key.foreignTable().name().equals(tableName)) {
+                key.columns().forEach(column -> names.add(column.foreignColumn()));
+            }
+            if (key.primaryTable().name().equals(tableName)) {
+                key.columns().forEach(column -> names.add(column.primaryColumn()));
+            }
+        }
+        return names.stream().map(name -> {
+            ColumnMetadata column = new ColumnMetadata();
+            column.setName(name);
+            column.setReferencedColumn(name);
+            return column;
+        }).toArray(ColumnMetadata[]::new);
     }
 
     private List<DashboardJoin> resolve(TableMetadata source, String target, TableMetadata... tables) {
@@ -161,7 +191,7 @@ class DashboardCompositeJoinTest {
         join.getConditions().add(new DashboardJoinCondition("vente", "site", "client", "site"));
         if (size == 3) join.getConditions().add(new DashboardJoinCondition("vente", "tenant_id", "client", "tenant_id"));
         plan.getJoins().add(join);
-        assertEquals("SELECT vente.montant FROM vente LEFT JOIN client ON vente.client_id = client.id AND vente.site = client.site"
-                + (size == 3 ? " AND vente.tenant_id = client.tenant_id" : ""), SpringMvcDashboardQueryRenderer.render(plan).getSql());
+        assertEquals("SELECT \"vente\".\"montant\" FROM \"vente\" LEFT JOIN \"client\" ON \"vente\".\"client_id\" = \"client\".\"id\" AND \"vente\".\"site\" = \"client\".\"site\""
+                + (size == 3 ? " AND \"vente\".\"tenant_id\" = \"client\".\"tenant_id\"" : ""), SpringMvcDashboardQueryRenderer.render(plan).getSql());
     }
 }

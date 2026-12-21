@@ -3,6 +3,7 @@ package org.labs.genesis.dashboard.rules;
 import org.labs.genesis.connexion.model.ColumnMetadata;
 import org.labs.genesis.connexion.model.TableMetadata;
 import org.labs.genesis.dashboard.model.*;
+import org.labs.genesis.dashboard.query.DashboardPhysicalNames;
 
 import java.util.Arrays;
 import java.util.List;
@@ -75,29 +76,31 @@ public final class DashboardMetadataValidator {
         return true;
     }
 
-    private static ColumnMetadata findVisualizationColumn(TableMetadata sourceTable, DashboardVisualization visualization,
-                                                            String columnName, List<TableMetadata> availableTables) {
-        if (columnName == null) return null;
-        DashboardField selected = visualization.getFields().stream()
-                .filter(field -> field != null && columnName.equalsIgnoreCase(field.getKey())).findFirst().orElse(null);
-        String name = selected == null ? columnName : selected.getColumnName();
-        if (name == null || name.isBlank()) return null;
-        String trimmed = name.trim();
-        int open = trimmed.indexOf('(');
-        if (open >= 0 && trimmed.endsWith(")")) trimmed = trimmed.substring(open + 1, trimmed.length() - 1).trim();
-        trimmed = trimmed.replace("COLUMN:", "").replace("`", "").replace("\"", "").replace("[", "").replace("]", "");
-        int dot = trimmed.lastIndexOf('.');
-        TableMetadata table = sourceTable;
-        if (dot >= 0) {
-            String tableName = trimmed.substring(0, dot).trim();
-            trimmed = trimmed.substring(dot + 1).trim();
-            List<TableMetadata> tables = availableTables == null ? List.of() : availableTables;
-            table = tables.stream().filter(candidate -> candidate != null && candidate.getTableName() != null)
-                    .filter(candidate -> tableName.equalsIgnoreCase(candidate.getTableName())
-                            || tableName.toLowerCase(java.util.Locale.ROOT).endsWith("." + candidate.getTableName().toLowerCase(java.util.Locale.ROOT)))
-                    .findFirst().orElse(null);
+    private static ColumnMetadata findVisualizationColumn(TableMetadata sourceTable, DashboardVisualization visualization, String columnName, List<TableMetadata> availableTables) {
+
+        if (columnName == null) {
+            return null;
         }
-        return table == null ? null : findColumn(table, trimmed);
+
+        DashboardField selected = visualization.getFields()
+                .stream()
+                .filter(field -> field != null && columnName.equals(field.getKey()))
+                .findFirst()
+                .orElse(null);
+
+        String reference = selected == null ? columnName : selected.getColumnName();
+
+        try {
+
+            return DashboardPhysicalNames.findColumn(
+                    reference,
+                    sourceTable,
+                    availableTables
+            ).column();
+
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
     private static ColumnMetadata findColumn(TableMetadata table, String columnName) {

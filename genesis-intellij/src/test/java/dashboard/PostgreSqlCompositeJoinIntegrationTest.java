@@ -85,6 +85,8 @@ class PostgreSqlCompositeJoinIntegrationTest {
         visualization.getFields().add(new DashboardField("client", "client.site", DashboardFieldRole.DIMENSION));
         DashboardQueryPlan plan = new DashboardQueryPlan();
         plan.setSource(new DashboardDataSource("vente", DashboardSourceType.TABLE));
+        plan.setSourceReference(DashboardPhysicalNames.reference(sale, List.of(sale, client)));
+        plan.setDatabaseId(Constantes.PostgreSQL_ID);
         plan.getJoins().addAll(DashboardJoinResolver.resolve(visualization, sale, List.of(sale, client)));
         for (String name : List.of("vente.montant", "client.site")) {
             DashboardQuerySelection selection = new DashboardQuerySelection();
@@ -212,13 +214,30 @@ class PostgreSqlCompositeJoinIntegrationTest {
             assertTrue(imported.next());
             var rawForeign = new ForeignKeyMetadata.TableReference(imported.getString("FKTABLE_CAT"), imported.getString("FKTABLE_SCHEM"), imported.getString("FKTABLE_NAME"));
             var rawPrimary = new ForeignKeyMetadata.TableReference(imported.getString("PKTABLE_CAT"), imported.getString("PKTABLE_SCHEM"), imported.getString("PKTABLE_NAME"));
-            assertEquals(rawForeign.withDefaultCatalog(connection.getCatalog()), key.foreignTable());
-            assertEquals(rawPrimary.withDefaultCatalog(connection.getCatalog()), key.primaryTable());
-            assertEquals(key.foreignTable(), sale.getTableReference());
-            assertEquals(key.primaryTable(), client.getTableReference());
+            assertEquals(rawForeign, key.foreignTable());
+            assertEquals(rawPrimary, key.primaryTable());
             System.out.println("raw foreign=" + rawForeign + "; raw primary=" + rawPrimary + "; normalized=" + key);
         }
         DashboardQueryPlan query = plan(sale, client);
+        assertEquals(connection.getCatalog(), sale.getConnectionCatalog());
+        assertEquals(connection.getCatalog(), query.getSourceReference().catalog());
+        assertEquals(schema, query.getSourceReference().schema());
+        assertEquals("vente", query.getSourceReference().name());
+        assertEquals(1, query.getJoins().size());
+        DashboardJoin join = query.getJoins().getFirst();
+        assertEquals(connection.getCatalog(), join.getTableReference().catalog());
+        assertEquals(schema, join.getTableReference().schema());
+        assertEquals("client", join.getTableReference().name());
+        assertEquals(DashboardJoinType.LEFT, join.getType());
+        assertEquals(2, join.getConditions().size());
+        assertEquals("vente", join.getConditions().get(0).getLeftTable());
+        assertEquals("client_id", join.getConditions().get(0).getLeftColumn());
+        assertEquals("client", join.getConditions().get(0).getRightTable());
+        assertEquals("id", join.getConditions().get(0).getRightColumn());
+        assertEquals("vente", join.getConditions().get(1).getLeftTable());
+        assertEquals("site", join.getConditions().get(1).getLeftColumn());
+        assertEquals("client", join.getConditions().get(1).getRightTable());
+        assertEquals("site", join.getConditions().get(1).getRightColumn());
         assertRowsAndSum(engine, query, 1, "100", 0);
         execute("INSERT INTO vente VALUES (NULL,NULL,7), (1,NULL,11), (NULL,1,13)");
         assertRowsAndSum(engine, query, 4, "131", 3);

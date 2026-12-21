@@ -294,10 +294,12 @@ public final class DashboardVisualizationMapper {
 
         String result = value.trim();
 
-        int colon = result.lastIndexOf(':');
+        if (result.regionMatches(true, 0, "COLUMN:", 0, 7)) {
+            return result.substring(7).trim();
+        }
 
-        if (colon >= 0) {
-            result = result.substring(colon + 1);
+        if (result.regionMatches(true, 0, "FORMULA:", 0, 8)) {
+            return result.substring(8).trim();
         }
 
         return result;

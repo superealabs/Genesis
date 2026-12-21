@@ -5,6 +5,7 @@ import org.jooq.Record;
 import org.jooq.impl.DSL;
 import org.labs.genesis.connexion.model.TableMetadata;
 import org.labs.genesis.dashboard.model.DashboardVisualization;
+import org.labs.genesis.dashboard.query.DashboardPhysicalNames;
 import org.labs.genesis.dashboard.query.DashboardQueryBuilder;
 import org.labs.genesis.dashboard.query.DashboardQueryPlan;
 import org.labs.genesis.forms.ui.visualization.DashboardVisualizationMapper;
@@ -1101,19 +1102,7 @@ public class DataProvider {
     }
 
     private TableMetadata findTable(String tableName, List<TableMetadata> availableTables) {
-        if (tableName == null || availableTables == null) {
-            return null;
-        }
-
-        return availableTables.stream()
-                .filter(table -> table != null
-                                && table.getTableName() != null
-                                && tableName.equalsIgnoreCase(
-                                table.getTableName()
-                        )
-                )
-                .findFirst()
-                .orElse(null);
+        return DashboardPhysicalNames.findSource(tableName, availableTables);
     }
 
     private String applyVendorLimit(Connection connection, String sql, DashboardQueryPlan plan) {

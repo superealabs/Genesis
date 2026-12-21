@@ -78,10 +78,10 @@ public class SpringMvcDashboardQueryRendererTest {
                 );
 
         assertEquals(
-                "SELECT commande.statut AS xAxis, "
-                        + "SUM(commande.montant) AS yAxis "
-                        + "FROM commande "
-                        + "GROUP BY commande.statut",
+                "SELECT \"commande\".\"statut\" AS \"xAxis\", "
+                        + "SUM(\"commande\".\"montant\") AS \"yAxis\" "
+                        + "FROM \"commande\" "
+                        + "GROUP BY \"commande\".\"statut\"",
                 query.getSql()
         );
 

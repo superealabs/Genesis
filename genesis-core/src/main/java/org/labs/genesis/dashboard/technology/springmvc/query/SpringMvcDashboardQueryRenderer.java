@@ -13,24 +13,34 @@ import org.labs.genesis.dashboard.query.DashboardJoinCondition;
 import org.labs.genesis.dashboard.query.DashboardQueryPlan;
 import org.labs.genesis.dashboard.query.DashboardQuerySelection;
 import org.labs.genesis.dashboard.query.DashboardStatisticExpression;
+import org.labs.genesis.dashboard.query.DashboardPhysicalNames;
+import org.labs.genesis.dashboard.query.DashboardSqlIdentifiers;
 
 import java.util.*;
 
 public final class SpringMvcDashboardQueryRenderer {
 
-    private SpringMvcDashboardQueryRenderer() {
+    private final DashboardSqlIdentifiers identifiers;
+
+    private SpringMvcDashboardQueryRenderer(int databaseId) {
+        this.identifiers = new DashboardSqlIdentifiers(databaseId);
     }
 
-    public static SpringMvcRenderedQuery render(DashboardQueryPlan plan
-    ) {
+    public static SpringMvcRenderedQuery render(DashboardQueryPlan plan) {
         validatePlan(plan);
+        return new SpringMvcDashboardQueryRenderer(plan.getDatabaseId()).renderPlan(plan);
+    }
+
+    private SpringMvcRenderedQuery renderPlan(
+            DashboardQueryPlan plan
+    ) {
         String defaultTable = plan.getSource().getName();
         List<Object> parameters = new ArrayList<>();
         List<String> aliases = new ArrayList<>();
         StringBuilder sql = new StringBuilder();
         sql.append("SELECT ");
         renderSelections(sql, plan, defaultTable, aliases);
-        sql.append(" FROM ").append(defaultTable);
+        sql.append(" FROM ").append(identifiers.table(plan.getSourceReference(), defaultTable));
         renderJoins(sql, plan);
         FilterSql filterSql = renderFilters(plan, defaultTable, parameters);
         if (!filterSql.where().isBlank()) {
@@ -57,14 +67,14 @@ public final class SpringMvcDashboardQueryRenderer {
         }
     }
 
-    private static void renderSelections(StringBuilder sql, DashboardQueryPlan plan, String defaultTable, List<String> aliases) {
+    private void renderSelections(StringBuilder sql, DashboardQueryPlan plan, String defaultTable, List<String> aliases) {
         List<String> selections = new ArrayList<>();
         if (plan.getRowStatistic() != null) {
             DashboardStatisticExpression statistic = plan.getRowStatistic();
             String alias = statistic.getAlias() == null || statistic.getAlias().isBlank()
                     ? "value"
                     : statistic.getAlias();
-            selections.add(renderStatistic(statistic, defaultTable) + " AS " + alias);
+            selections.add(renderStatistic(statistic, defaultTable) + " AS " + identifiers.quote(alias));
             aliases.add(alias);
         } else {
             for (DashboardQuerySelection selection : plan.getSelections()) {
@@ -90,7 +100,7 @@ public final class SpringMvcDashboardQueryRenderer {
         sql.append(String.join(", ", selections));
     }
 
-    private static String renderSelection(DashboardQuerySelection selection, String defaultTable) {
+    private String renderSelection(DashboardQuerySelection selection, String defaultTable) {
         String expression;
         if (selection.getStatisticExpression() != null) {
             expression = renderStatistic(selection.getStatisticExpression(), defaultTable);
@@ -101,12 +111,12 @@ public final class SpringMvcDashboardQueryRenderer {
             return null;
         }
         if (selection.getAlias() != null && !selection.getAlias().isBlank()) {
-            expression += " AS " + selection.getAlias();
+            expression += " AS " + identifiers.quote(selection.getAlias());
         }
         return expression;
     }
 
-    private static String renderStatistic(DashboardStatisticExpression expression, String defaultTable
+    private String renderStatistic(DashboardStatisticExpression expression, String defaultTable
     ) {
         if (expression == null) {
             return null;
@@ -132,7 +142,7 @@ public final class SpringMvcDashboardQueryRenderer {
         };
     }
 
-    private static void renderJoins(StringBuilder sql, DashboardQueryPlan plan) {
+    private void renderJoins(StringBuilder sql, DashboardQueryPlan plan) {
         if (plan.getJoins() == null) {
             return;
         }
@@ -145,15 +155,14 @@ public final class SpringMvcDashboardQueryRenderer {
             }
             sql.append(" ").append(joinKeyword(join.getType()))
                     .append(" ")
-                    .append(join.getTable())
+                    .append(identifiers.table(join.getTableReference(), join.getTable()))
                     .append(" ON ");
             List<String> conditions = new ArrayList<>();
             for (DashboardJoinCondition condition : join.getConditions()) {
                 if (condition == null) {
                     continue;
                 }
-                conditions.add(condition.getLeftTable() + "." + condition.getLeftColumn() + " = " + condition.getRightTable() + "." + condition.getRightColumn()
-                );
+                conditions.add(identifiers.column(condition.getLeftTable(), condition.getLeftColumn()) + " = " + identifiers.column(condition.getRightTable(), condition.getRightColumn()));
             }
             sql.append(String.join(" AND ", conditions));
         }
@@ -171,7 +180,7 @@ public final class SpringMvcDashboardQueryRenderer {
         };
     }
 
-    private static void renderGroupBy(StringBuilder sql, DashboardQueryPlan plan, String defaultTable) {
+    private void renderGroupBy(StringBuilder sql, DashboardQueryPlan plan, String defaultTable) {
         if (plan.getGroupBy() == null || plan.getGroupBy().isEmpty()) {
             return;
         }
@@ -187,7 +196,7 @@ public final class SpringMvcDashboardQueryRenderer {
         }
     }
 
-    private static void renderSorts(StringBuilder sql, DashboardQueryPlan plan, String defaultTable) {
+    private void renderSorts(StringBuilder sql, DashboardQueryPlan plan, String defaultTable) {
         if (plan.getOptions() == null
                 || plan.getOptions().getSorts() == null
                 || plan.getOptions().getSorts().isEmpty()) {
@@ -215,7 +224,7 @@ public final class SpringMvcDashboardQueryRenderer {
         }
     }
 
-    private static String resolveSortExpression(String target, DashboardQueryPlan plan, String defaultTable) {
+    private String resolveSortExpression(String target, DashboardQueryPlan plan, String defaultTable) {
         for (DashboardQuerySelection selection : plan.getSelections()) {
             if (selection == null) {
                 continue;
@@ -244,14 +253,14 @@ public final class SpringMvcDashboardQueryRenderer {
             Map.entry("<", "<"), Map.entry("less than", "<"), Map.entry("lt", "<"), Map.entry("before", "<"),
             Map.entry("<=", "<="), Map.entry("less than or equal", "<="), Map.entry("lte", "<="), Map.entry("at most", "<="));
 
-    private static FilterSql renderFilters(DashboardQueryPlan plan, String table, List<Object> params) {
+    private FilterSql renderFilters(DashboardQueryPlan plan, String table, List<Object> params) {
         var options = plan.getOptions();
         if (options == null || options.getFilters() == null || options.getFilters().isEmpty()) return FilterSql.empty();
         return renderNodes(options.getFilters(), null, plan, table, params);
     }
 
     /** forced == null : on utilise relationToPrevious de chaque noeud (niveau racine) ; sinon l'operateur du groupe. */
-    private static FilterSql renderNodes(List<DashboardFilterNode> nodes, DashboardLogicalOperator forced, DashboardQueryPlan plan, String table, List<Object> params) {
+    private FilterSql renderNodes(List<DashboardFilterNode> nodes, DashboardLogicalOperator forced, DashboardQueryPlan plan, String table, List<Object> params) {
         String where = "", having = "";
         for (DashboardFilterNode node : nodes) {
             FilterSql r = renderNode(node, plan, table, params);
@@ -267,7 +276,7 @@ public final class SpringMvcDashboardQueryRenderer {
         return new FilterSql(where, having);
     }
 
-    private static FilterSql renderNode(DashboardFilterNode node, DashboardQueryPlan plan, String table, List<Object> params) {
+    private FilterSql renderNode(DashboardFilterNode node, DashboardQueryPlan plan, String table, List<Object> params) {
         if (node instanceof DashboardFilter f) return renderFilter(f, plan, table, params);
         if (node instanceof DashboardFilterGroup g && g.getChildren() != null && !g.getChildren().isEmpty()) {
             var op = g.getOperator() == DashboardLogicalOperator.OR ? DashboardLogicalOperator.OR : DashboardLogicalOperator.AND;
@@ -277,7 +286,7 @@ public final class SpringMvcDashboardQueryRenderer {
         return FilterSql.empty();
     }
 
-    private static FilterSql renderFilter(DashboardFilter f, DashboardQueryPlan plan, String table, List<Object> params) {
+    private FilterSql renderFilter(DashboardFilter f, DashboardQueryPlan plan, String table, List<Object> params) {
         if (f.getColumnName() == null || f.getColumnName().isBlank()) return FilterSql.empty();
 
         DashboardQuerySelection sel = findSelection(plan, f.getColumnName());
@@ -382,18 +391,23 @@ public final class SpringMvcDashboardQueryRenderer {
     }
 
 
-    private static String qualify(String column, String defaultTable) {
+    private String qualify(String column, String defaultTable) {
+
         if (column == null || column.isBlank()) {
             return null;
         }
-        String value = column.trim();
-        if (value.toUpperCase(Locale.ROOT).startsWith("COLUMN:")) {
-            value = value.substring(7).trim();
+
+        List<DashboardPhysicalNames.Part> parts = DashboardPhysicalNames.parse(column);
+
+        if (parts.size() == 1) {
+            return identifiers.column(defaultTable, parts.getFirst().value());
         }
-        if (value.contains(".")) {
-            return value;
+
+        if (parts.size() == 2) {
+            return identifiers.column(parts.get(0).value(), parts.get(1).value());
         }
-        return defaultTable + "." + value;
+
+        throw new IllegalArgumentException("Unresolved column reference: " + column);
     }
 
     private static String simpleColumnName(String value) {

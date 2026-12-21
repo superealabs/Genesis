@@ -3,6 +3,8 @@ package org.labs.genesis.forms.renderer.provider;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.impl.DSL;
+import org.labs.genesis.connexion.model.ForeignKeyMetadata.TableReference;
+import java.sql.SQLException;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -66,7 +68,7 @@ public final class FilterConditionBuilder {
     }
 
     private final Connection connection;
-    private final Map<String, Kind> cache = new HashMap<>();
+    private final Map<ColumnKey, Kind> cache = new HashMap<>();
 
     public FilterConditionBuilder(Connection connection) {
         this.connection = Objects.requireNonNull(connection);
@@ -74,7 +76,7 @@ public final class FilterConditionBuilder {
 
     /** Retourne {@code null} si le filtre doit être ignoré. */
     public Condition build(Field<?> field,
-                           String table,
+                           TableReference table,
                            String column,
                            String operatorRaw,
                            String rawValue) {
@@ -104,36 +106,65 @@ public final class FilterConditionBuilder {
     // RÉSOLUTION DU TYPE
     // ===================================================================== //
 
-    private Kind kind(String table, String column) {
-        if (table == null || column == null) return Kind.STRING;
-        String key = table.toLowerCase(Locale.ROOT) + "." + column.toLowerCase(Locale.ROOT);
-        Kind k = cache.get(key);
-        if (k != null) return k;
-        Kind resolved = resolve(table, column);
-        cache.put(key, resolved);
-        return resolved;
+    private Kind kind(TableReference table, String column) {
+        if (table == null || column == null) {
+            return Kind.STRING;
+        }
+
+        return cache.computeIfAbsent(new ColumnKey(table, column), key -> resolve(key.table(), key.column()));
     }
 
-    private Kind resolve(String table, String column) {
+    private Kind resolve(TableReference table, String column) {
+
         try {
             DatabaseMetaData meta = connection.getMetaData();
-            for (String candidate : new String[]{
-                    table,
-                    table.toUpperCase(Locale.ROOT),
-                    table.toLowerCase(Locale.ROOT)}) {
+            Kind resolvedKind = null;
 
-                try (ResultSet rs = meta.getColumns(null, null, candidate, null)) {
-                    while (rs.next()) {
-                        String name = rs.getString("COLUMN_NAME");
-                        if (name == null || !name.equalsIgnoreCase(column)) continue;
-                        return fromTypeName(
-                                rs.getString("TYPE_NAME"),
-                                rs.getInt("DATA_TYPE"));
+            try (ResultSet rs = meta.getColumns(table.catalog(), table.schema(), table.name(), column)) {
+
+                while (rs.next()) {
+                    if (!table.name().equals(rs.getString("TABLE_NAME"))) {
+                        continue;
                     }
+
+                    if (!column.equals(rs.getString("COLUMN_NAME"))) {
+                        continue;
+                    }
+
+                    if (table.schema() != null && !table.schema().equals(rs.getString("TABLE_SCHEM"))) {
+                        continue;
+                    }
+
+                    String catalog = rs.getString("TABLE_CAT");
+
+                    if (table.catalog() != null) {
+                        if (catalog != null && !table.catalog().equals(catalog)) {
+                            continue;
+                        }
+
+                        if (catalog == null && !table.catalog().equals(connection.getCatalog())) {
+
+                            continue;
+                        }
+                    }
+
+                    if (resolvedKind != null) {
+                        throw new IllegalArgumentException("Ambiguous JDBC column: " + table + "." + column);
+                    }
+
+                    resolvedKind = fromTypeName(rs.getString("TYPE_NAME"), rs.getInt("DATA_TYPE"));
                 }
             }
-        } catch (Exception ignored) { /* défaut = STRING */ }
-        return Kind.STRING;
+
+            if (resolvedKind == null) {
+                throw new IllegalArgumentException("JDBC column not found: " + table + "." + column);
+            }
+
+            return resolvedKind;
+
+        } catch (SQLException e) {
+            throw new IllegalStateException("Unable to resolve JDBC column type: " + table + "." + column, e);
+        }
     }
 
     private static Kind fromTypeName(String typeName, int jdbcType) {
@@ -299,5 +330,11 @@ public final class FilterConditionBuilder {
             try { return LocalDateTime.parse(iso, f); } catch (Exception ignored) {}
         }
         throw new IllegalArgumentException("Bad datetime: " + v);
+    }
+
+    private record ColumnKey(
+            TableReference table,
+            String column
+    ) {
     }
 }
