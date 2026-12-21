@@ -93,7 +93,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 
 ### PR-08 · Construire tous les modules dans une seule exécution Gradle
 
-> `build/n24-plugin-kotlin` → `dev` · squash · Nomena / Myah · Taille S · Issue Closes N-24 · Après PR-03 · **Ouverte : #321**
+> `build/n24-plugin-kotlin` → `dev` · squash · Nomena / Myah · Taille S · Issue Closes N-24 · Après PR-03 · **Faite dans #321, intégrée à #319 le 21 décembre** (le contournement en trois exécutions était devenu instable sur GitHub)
 
 - **Pourquoi** : `./gradlew build` échoue dès que Core et le plugin IntelliJ sont dans la même exécution. Le plugin Kotlin 1.9.24, appliqué à tous les modules par le `build.gradle.kts` racine, est incompatible avec Gradle 9.5.1. Aucun module ne contient de fichier Kotlin. PR-03 contourne le problème avec trois exécutions séparées.
 - **À faire** : retirer le plugin Kotlin des modules qui n'en ont pas besoin, ou le monter dans une version compatible avec Gradle 9 si le plugin IntelliJ l'exige. Garder `kotlin-test` seulement s'il est utilisé.
