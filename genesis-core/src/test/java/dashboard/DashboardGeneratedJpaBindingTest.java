@@ -333,7 +333,11 @@ class DashboardGeneratedJpaBindingTest {
                     .filter(file -> "DashboardService".equals(file.getFileType()))
                     .findFirst()
                     .orElseThrow();
-            ProjectGenerator.renderFilesEdits(List.of(serviceTemplate), templateData);
+            FilesEdit controllerTemplate = framework.getDashboardFiles().stream()
+                    .filter(file -> "DashboardController".equals(file.getFileType()))
+                    .findFirst()
+                    .orElseThrow();
+            ProjectGenerator.renderFilesEdits(List.of(serviceTemplate, controllerTemplate), templateData);
         return metadata;
     }
 
@@ -418,15 +422,22 @@ class DashboardGeneratedJpaBindingTest {
         Files.createDirectories(project.resolve("src/test/java/test/jpaprobe"));
         Files.createDirectories(project.resolve("src/test/resources"));
         Path generatedService;
+        Path generatedController;
         try (Stream<Path> paths = Files.walk(project.getParent())) {
-            generatedService = paths.filter(Files::isRegularFile)
+            List<Path> generatedFiles = paths.filter(Files::isRegularFile).toList();
+            generatedService = generatedFiles.stream()
                     .filter(path -> path.getFileName().toString().equals("DashboardService.java"))
-                    .findFirst()
-                    .orElseThrow();
+                    .findFirst().orElseThrow();
+            generatedController = generatedFiles.stream()
+                    .filter(path -> path.getFileName().toString().equals("DashboardController.java"))
+                    .findFirst().orElseThrow();
         }
         Path serviceTarget = project.resolve("src/main/java/test/jpaprobe/services/DashboardService.java");
         Files.createDirectories(serviceTarget.getParent());
         Files.copy(generatedService, serviceTarget);
+        Path controllerTarget = project.resolve("src/main/java/test/jpaprobe/controllers/DashboardController.java");
+        Files.createDirectories(controllerTarget.getParent());
+        Files.copy(generatedController, controllerTarget);
 
         Files.writeString(project.resolve("pom.xml"), """
                 <project xmlns="http://maven.apache.org/POM/4.0.0"
@@ -445,6 +456,7 @@ class DashboardGeneratedJpaBindingTest {
                   <properties><java.version>21</java.version></properties>
                   <dependencies>
                     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-jpa</artifactId></dependency>
+                    <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-web</artifactId></dependency>
                     <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><version>42.7.3</version></dependency>
                     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId><scope>test</scope></dependency>
                   </dependencies>
@@ -474,6 +486,7 @@ class DashboardGeneratedJpaBindingTest {
                 """);
         Files.writeString(project.resolve("src/test/java/test/jpaprobe/DashboardJpaBindingTest.java"), """
                 package test.jpaprobe;
+                import test.jpaprobe.services.DashboardService;
                 @org.springframework.boot.test.context.SpringBootTest(classes = JpaProbeApplication.class)
                 class DashboardJpaBindingTest {
                     @org.springframework.beans.factory.annotation.Autowired
@@ -533,22 +546,29 @@ class DashboardGeneratedJpaBindingTest {
                                 () -> assertIds(data, "localTimeBetween", java.util.List.of(10, 42, 85)),
                                 () -> assertIds(data, "offsetTimeBetween", java.util.List.of(10, 42, 85)),
                                 () -> org.junit.jupiter.api.Assertions.assertEquals(
-                                        1, data.get("countHaving").size(), data.toString()),
+                                        DashboardService.DashboardStatus.SUCCESS,
+                                        data.get("countHaving").status(), data.toString()),
                                 () -> org.junit.jupiter.api.Assertions.assertEquals(3L,
-                                        ((Number) data.get("countHaving").getFirst().values().iterator().next()).longValue()),
+                                        ((Number) data.get("countHaving").rows().getFirst().values().iterator().next()).longValue()),
                                 () -> org.junit.jupiter.api.Assertions.assertEquals(
-                                        1, data.get("averageHaving").size(), data.toString()),
+                                        DashboardService.DashboardStatus.SUCCESS,
+                                        data.get("averageHaving").status(), data.toString()),
                                 () -> org.junit.jupiter.api.Assertions.assertEquals(0,
-                                        new java.math.BigDecimal(data.get("averageHaving").getFirst()
+                                        new java.math.BigDecimal(data.get("averageHaving").rows().getFirst()
                                                 .values().iterator().next().toString())
                                                 .compareTo(new java.math.BigDecimal("44.6"))));
                     }
 
                     private static void assertIds(
-                            java.util.Map<String, java.util.List<java.util.Map<String, Object>>> data,
+                            java.util.Map<String, DashboardService.DashboardResult> data,
                             String key,
                             java.util.List<Integer> expected) {
-                        java.util.List<Integer> actual = data.get(key).stream()
+                        org.junit.jupiter.api.Assertions.assertEquals(
+                                expected.isEmpty()
+                                        ? DashboardService.DashboardStatus.EMPTY
+                                        : DashboardService.DashboardStatus.SUCCESS,
+                                data.get(key).status(), data.toString());
+                        java.util.List<Integer> actual = data.get(key).rows().stream()
                                 .map(row -> ((Number) row.values().iterator().next()).intValue())
                                 .sorted()
                                 .toList();

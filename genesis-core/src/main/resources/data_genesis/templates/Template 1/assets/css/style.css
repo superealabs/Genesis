@@ -2532,3 +2532,28 @@ th:hover .sort-icons {
         flex: 0 0 auto;
     }
 }
+
+.dashboard-error {
+    padding: 16px;
+    text-align: center;
+    color: var(--text-secondary);
+    border: 1px solid #dc2626;
+    border-radius: 8px;
+}
+
+.dashboard-error-reference {
+    margin-top: 10px;
+    font-size: 0.75rem;
+    overflow-wrap: anywhere;
+}
+
+.dashboard-error-reference code {
+    font-size: inherit;
+}
+
+[data-dashboard-visual][hidden],
+[data-dashboard-empty][hidden],
+[data-dashboard-error][hidden],
+[data-dashboard-error] [hidden] {
+    display: none !important;
+}

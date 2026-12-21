@@ -41,5 +41,10 @@
     "save": "Save",
     "update": "Update",
     "export_format": "Export format :",
-    "generate": "Generate"
+    "generate": "Generate",
+    "dashboard_no_data": "No data available",
+    "dashboard_query_error": "Unable to load data.",
+    "dashboard_query_timeout": "The loading time limit has been exceeded.",
+    "dashboard_query_interrupted": "The query was interrupted.",
+    "dashboard_error_reference": "Reference"
 }

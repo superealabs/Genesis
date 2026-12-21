@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.UUID;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -57,7 +58,7 @@ class DashboardGeneratedServiceAliasesTest {
         Map<?, ?> serviceData = invokeGeneratedService(generated.serviceSource(), generated.serviceAliases());
 
         @SuppressWarnings("unchecked")
-        List<Map<String, Object>> rows = (List<Map<String, Object>>) serviceData.get("duplicateIds");
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) resultRows(serviceData.get("duplicateIds"));
         assertEquals(1, rows.size());
         assertEquals(List.of(generated.serviceAliases().get(0), generated.serviceAliases().get(1)),
                 new ArrayList<>(rows.getFirst().keySet()));
@@ -100,17 +101,158 @@ class DashboardGeneratedServiceAliasesTest {
         List<String> duplicateAliases = List.of(generated.serviceAliases().get(0), generated.serviceAliases().get(0));
         Object duplicateResult = executeQuery.invoke(service.instance(),
                 "duplicate-alias", query, List.of(), duplicateAliases, null);
-        assertTrue(((List<?>) duplicateResult).isEmpty(),
+        assertEquals("ERROR", resultStatus(duplicateResult));
+        assertTrue(resultRows(duplicateResult).isEmpty(),
                 "The first null-valued column must not hide a duplicate alias");
 
         Object wrongCountResult = executeQuery.invoke(service.instance(),
                 "wrong-alias-count", query, List.of(), List.of(generated.serviceAliases().get(0)), null);
-        assertTrue(((List<?>) wrongCountResult).isEmpty(),
+        assertEquals("ERROR", resultStatus(wrongCountResult));
+        assertTrue(resultRows(wrongCountResult).isEmpty(),
                 "A result column count mismatch must not produce a partial row");
 
         Class<?> loggerFactory = service.classLoader().loadClass("org.slf4j.LoggerFactory");
         assertTrue(loggerFactory.getField("errorCount").getInt(null) >= 2,
                 "Generated service must log alias/data-shape errors");
+    }
+
+    @Test
+    void generatedServiceSeparatesSuccessEmptyAndErrorsWithCorrelationIds() throws Exception {
+        GeneratedDashboard generated = generateDashboard();
+        GeneratedService service = compileAndInvokeService(generated.serviceSource());
+        Class<?> fakeEntityManagerClass = service.classLoader().loadClass("fixture.FakeEntityManager");
+        Object fakeEntityManager = service.entityManager();
+
+        fakeEntityManagerClass.getMethod("setResult", Object[].class)
+                .invoke(fakeEntityManager, (Object) new Object[]{42, 1});
+        Object success = executeGeneratedQuery(service, generated.sql(), generated.serviceAliases());
+        assertEquals("SUCCESS", resultStatus(success));
+        assertEquals(List.of(generated.serviceAliases().get(0), generated.serviceAliases().get(1)),
+                new ArrayList<>(((Map<?, ?>) resultRows(success).getFirst()).keySet()));
+        assertNull(resultComponent(success, "errorCode"));
+        assertNull(resultComponent(success, "correlationId"));
+
+        fakeEntityManagerClass.getMethod("setEmpty").invoke(fakeEntityManager);
+        Object empty = executeGeneratedQuery(service, generated.sql(), generated.serviceAliases());
+        assertEquals("EMPTY", resultStatus(empty));
+        assertTrue(resultRows(empty).isEmpty());
+        assertNull(resultComponent(empty, "errorCode"));
+        assertNull(resultComponent(empty, "correlationId"));
+        assertEquals(0, loggerFactoryErrorCount(service),
+                "A successful empty result must not produce an error log");
+
+        fakeEntityManagerClass.getMethod("setFailure", RuntimeException.class)
+                .invoke(fakeEntityManager, new RuntimeException("PRIVATE_SQL_MARKER nonexistent_column"));
+        Object error = executeGeneratedQuery(service, generated.sql(), generated.serviceAliases());
+        assertEquals("ERROR", resultStatus(error));
+        assertTrue(resultRows(error).isEmpty());
+        assertEquals("QUERY_FAILED", resultComponent(error, "errorCode").toString());
+        String correlationId = resultComponent(error, "correlationId").toString();
+        assertDoesNotThrow(() -> UUID.fromString(correlationId));
+        Class<?> loggerFactory = service.classLoader().loadClass("org.slf4j.LoggerFactory");
+        assertEquals(correlationId, loggerFactory.getField("lastCorrelationId").get(null));
+        assertTrue(String.valueOf(loggerFactory.getField("lastThrowable").get(null))
+                .contains("PRIVATE_SQL_MARKER"));
+
+        Class<?> timeoutClass = service.classLoader().loadClass("jakarta.persistence.QueryTimeoutException");
+        RuntimeException timeout = (RuntimeException) timeoutClass
+                .getConstructor(String.class).newInstance("timeout marker");
+        fakeEntityManagerClass.getMethod("setFailure", RuntimeException.class).invoke(fakeEntityManager, timeout);
+        Object timeoutResult = executeGeneratedQuery(service, generated.sql(), generated.serviceAliases());
+        assertEquals("QUERY_TIMEOUT", resultComponent(timeoutResult, "errorCode").toString());
+        assertDoesNotThrow(() -> UUID.fromString(resultComponent(timeoutResult, "correlationId").toString()));
+
+        fakeEntityManagerClass.getMethod("setFailure", RuntimeException.class)
+                .invoke(fakeEntityManager, new RuntimeException("outer", timeout));
+        Object wrappedTimeout = executeGeneratedQuery(service, generated.sql(), generated.serviceAliases());
+        assertEquals("QUERY_TIMEOUT", resultComponent(wrappedTimeout, "errorCode").toString());
+
+        fakeEntityManagerClass.getMethod("setFailure", RuntimeException.class)
+                .invoke(fakeEntityManager,
+                        new RuntimeException("outer", new java.sql.SQLException("cancelled", "57014")));
+        Object interrupted = executeGeneratedQuery(service, generated.sql(), generated.serviceAliases());
+        assertEquals("QUERY_INTERRUPTED", resultComponent(interrupted, "errorCode").toString());
+    }
+
+    private static int loggerFactoryErrorCount(GeneratedService service) throws Exception {
+        return service.classLoader().loadClass("org.slf4j.LoggerFactory").getField("errorCount").getInt(null);
+    }
+
+    @Test
+    void generatedDashboardChromiumDistinguishesSuccessEmptySqlErrorAndTimeout() throws Exception {
+        GeneratedDashboard generated = generateDashboard();
+        Map<?, ?> serviceData = invokeGeneratedService(generated.serviceSource(), generated.serviceAliases());
+        Map<Object, Object> dashboardResults = new java.util.LinkedHashMap<>(serviceData);
+
+        Class<?> serviceClass = compileAndInvokeService(generated.serviceSource()).serviceClass();
+        Class<?> resultClass = serviceClass.getDeclaredClasses()[0];
+        Object empty = resultClass.getMethod("success", List.class).invoke(null, List.of());
+        Class<?> errorCodeClass = java.util.Arrays.stream(serviceClass.getDeclaredClasses())
+                .filter(Class::isEnum)
+                .filter(type -> type.getSimpleName().equals("DashboardErrorCode"))
+                .findFirst()
+                .orElseThrow();
+        var errorFactory = resultClass.getMethod("error", errorCodeClass, String.class);
+        Object queryError = errorFactory.invoke(null,
+                Enum.valueOf((Class) errorCodeClass, "QUERY_FAILED"), "28500000-0000-4000-8000-000000000001");
+        Object timeout = errorFactory.invoke(null,
+                Enum.valueOf((Class) errorCodeClass, "QUERY_TIMEOUT"), "28500000-0000-4000-8000-000000000002");
+        dashboardResults.put("simpleColumn", empty);
+        dashboardResults.put("repeatedIds", queryError);
+        dashboardResults.put("kpi", timeout);
+        dashboardResults.put("scatter", "invalid JSON payload");
+        dashboardResults.put("map", Map.of("status", "SUCCESS"));
+
+        Path renderedHtml = generateRenderedDashboardView(generated, dashboardResults);
+        String rawHtml = Files.readString(renderedHtml);
+        for (String secret : List.of("PRIVATE_SQL_MARKER", "nonexistent_285_column", "SELECT pg_sleep",
+                "PSQLException", "SQLException", "jdbc:postgresql", "postgres")) {
+            assertFalse(rawHtml.contains(secret), "Technical details leaked in raw generated HTML: " + secret);
+        }
+        Map<String, Object> dom = runInHeadlessChrome(renderedHtml);
+
+        assertEquals("SUCCESS", dom.get("duplicateIdsStatus"));
+        assertEquals("42", ((List<?>) dom.get("cells")).get(0));
+        assertEquals("1", ((List<?>) dom.get("cells")).get(1));
+        assertEquals("EMPTY", dom.get("simpleColumnStatus"));
+        assertEquals(Boolean.TRUE, dom.get("simpleColumnEmptyVisible"));
+        assertEquals("Aucune donnée disponible", dom.get("simpleColumnEmptyText"));
+        assertEquals("ERROR", dom.get("repeatedIdsStatus"));
+        assertEquals(Boolean.TRUE, dom.get("repeatedIdsErrorVisible"));
+        assertEquals("Impossible de charger les données.", dom.get("repeatedIdsErrorText"));
+        assertEquals("28500000-0000-4000-8000-000000000001", dom.get("repeatedIdsCorrelation"));
+        assertEquals("ERROR", dom.get("kpiStatus"));
+        assertEquals(Boolean.TRUE, dom.get("kpiErrorVisible"));
+        assertEquals("Le délai de chargement a été dépassé.", dom.get("kpiTimeoutText"));
+        assertEquals("28500000-0000-4000-8000-000000000002", dom.get("kpiCorrelation"));
+        assertEquals("SUCCESS", dom.get("barChartStatus"),
+                "A later successful visualization must remain rendered after error states");
+        assertNull(dom.get("scatterStatus"),
+                "A non-object result must not claim a valid dashboard status");
+        assertEquals(Boolean.TRUE, dom.get("scatterErrorVisible"));
+        assertEquals("SUCCESS", dom.get("mapStatus"),
+                "The malformed response retains the backend status value");
+        assertEquals(Boolean.TRUE, dom.get("mapErrorVisible"));
+    }
+
+    private static Object executeGeneratedQuery(GeneratedService service, String query, List<String> aliases)
+            throws Exception {
+        var method = service.serviceClass().getDeclaredMethod(
+                "executeQuery", String.class, String.class, List.class, List.class, Integer.class);
+        method.setAccessible(true);
+        return method.invoke(service.instance(), "status-test", query, List.of(), aliases, null);
+    }
+
+    private static String resultStatus(Object result) throws ReflectiveOperationException {
+        return resultComponent(result, "status").toString();
+    }
+
+    private static Object resultComponent(Object result, String method) throws ReflectiveOperationException {
+        return result.getClass().getMethod(method).invoke(result);
+    }
+
+    private static List<?> resultRows(Object result) throws ReflectiveOperationException {
+        return (List<?>) resultComponent(result, "rows");
     }
 
     private GeneratedDashboard generateDashboard() throws Exception {
@@ -301,6 +443,9 @@ class DashboardGeneratedServiceAliasesTest {
                         const chart = widget("barChart");
                         const scatter = widget("scatter");
                         const map = widget("map");
+                        const state = id => widget(id).dataset.dashboardStatus;
+                        const visible = (id, selector) => !widget(id).querySelector(selector).hidden;
+                        const text = (id, selector) => widget(id).querySelector(selector).textContent.trim();
                         return {
                             headers: Array.from(table.querySelectorAll("thead th")).map(node => node.textContent),
                             keys: Array.from(table.querySelectorAll(".dashboard-field")).map(node => node.dataset.key),
@@ -314,7 +459,24 @@ class DashboardGeneratedServiceAliasesTest {
                             chartType: chart.querySelector("canvas").dataset.chartType,
                             chartValues: chart.querySelector("canvas").dataset.chartValues,
                             scatterValues: scatter.querySelector("canvas").dataset.chartValues,
-                            mapMarkers: map.querySelector(".dashboard-map-container").dataset.markerCount
+                            mapMarkers: map.querySelector(".dashboard-map-container").dataset.markerCount,
+                            duplicateIdsStatus: state("duplicateIds"),
+                            simpleColumnStatus: state("simpleColumn"),
+                            simpleColumnEmptyVisible: visible("simpleColumn", "[data-dashboard-empty]"),
+                            simpleColumnEmptyText: text("simpleColumn", "[data-dashboard-empty]"),
+                            repeatedIdsStatus: state("repeatedIds"),
+                            repeatedIdsErrorVisible: visible("repeatedIds", "[data-dashboard-error]"),
+                            repeatedIdsErrorText: text("repeatedIds", "[data-dashboard-error-message]"),
+                            repeatedIdsCorrelation: text("repeatedIds", "[data-dashboard-correlation-id]"),
+                            kpiStatus: state("kpi"),
+                            kpiErrorVisible: visible("kpi", "[data-dashboard-error]"),
+                            kpiTimeoutText: text("kpi", "[data-dashboard-timeout-message]"),
+                            kpiCorrelation: text("kpi", "[data-dashboard-correlation-id]"),
+                            barChartStatus: state("barChart"),
+                            scatterStatus: state("scatter"),
+                            scatterErrorVisible: visible("scatter", "[data-dashboard-error]"),
+                            mapStatus: state("map"),
+                            mapErrorVisible: visible("map", "[data-dashboard-error]")
                         };
                     });
                     console.log(JSON.stringify({dom, errors}));
@@ -433,6 +595,7 @@ class DashboardGeneratedServiceAliasesTest {
         sources.add(writeSource(stubs, "jakarta/persistence/Query.java", """
                 package jakarta.persistence;
                 public interface Query {
+                    Query setHint(String name, Object value);
                     Query setParameter(int position, Object value);
                     Query setMaxResults(int maximum);
                     java.util.List<?> getResultList();
@@ -448,16 +611,73 @@ class DashboardGeneratedServiceAliasesTest {
                 package org.slf4j;
                 public final class LoggerFactory {
                     public static int errorCount;
+                    public static String lastCorrelationId;
+                    public static Throwable lastThrowable;
                     public static Logger getLogger(Class<?> type) {
-                        return (message, values) -> errorCount++;
+                        return (message, values) -> {
+                            errorCount++;
+                            if (values.length > 3 && values[3] instanceof Throwable throwable) {
+                                lastThrowable = throwable;
+                            }
+                            if (values.length > 1) lastCorrelationId = String.valueOf(values[1]);
+                        };
                     }
+                }
+                """));
+        sources.add(writeSource(stubs, "org/springframework/transaction/PlatformTransactionManager.java", """
+                package org.springframework.transaction;
+                public interface PlatformTransactionManager { }
+                """));
+        sources.add(writeSource(stubs, "org/springframework/transaction/TransactionDefinition.java", """
+                package org.springframework.transaction;
+                public interface TransactionDefinition {
+                    int PROPAGATION_REQUIRES_NEW = 3;
+                }
+                """));
+        sources.add(writeSource(stubs, "org/springframework/transaction/TransactionTimedOutException.java", """
+                package org.springframework.transaction;
+                public class TransactionTimedOutException extends RuntimeException {
+                    public TransactionTimedOutException(String message) { super(message); }
+                }
+                """));
+        sources.add(writeSource(stubs, "org/springframework/transaction/support/TransactionTemplate.java", """
+                package org.springframework.transaction.support;
+                public class TransactionTemplate {
+                    public TransactionTemplate(org.springframework.transaction.PlatformTransactionManager manager) { }
+                    public void setPropagationBehavior(int behavior) { }
+                    public void setReadOnly(boolean readOnly) { }
+                    public <T> T execute(java.util.function.Function<Object, T> action) {
+                        return action.apply(null);
+                    }
+                }
+                """));
+        sources.add(writeSource(stubs, "jakarta/persistence/QueryTimeoutException.java", """
+                package jakarta.persistence;
+                public class QueryTimeoutException extends RuntimeException {
+                    public QueryTimeoutException(String message) { super(message); }
+                }
+                """));
+        sources.add(writeSource(stubs, "org/hibernate/QueryTimeoutException.java", """
+                package org.hibernate;
+                public class QueryTimeoutException extends RuntimeException {
+                    public QueryTimeoutException(String message) { super(message); }
+                }
+                """));
+        sources.add(writeSource(stubs, "org/springframework/dao/QueryTimeoutException.java", """
+                package org.springframework.dao;
+                public class QueryTimeoutException extends RuntimeException {
+                    public QueryTimeoutException(String message) { super(message); }
                 }
                 """));
         sources.add(writeSource(stubs, "fixture/FakeEntityManager.java", """
                 package fixture;
                 public final class FakeEntityManager implements jakarta.persistence.EntityManager {
                     private Object[] override;
+                    private RuntimeException failure;
+                    private boolean empty;
                     public void setResult(Object[] result) { override = result; }
+                    public void setFailure(RuntimeException failure) { this.failure = failure; }
+                    public void setEmpty() { empty = true; }
                     public jakarta.persistence.Query createNativeQuery(String sql) {
                         java.util.List<String> aliases = new java.util.ArrayList<>();
                         java.util.regex.Matcher matcher = java.util.regex.Pattern
@@ -482,14 +702,23 @@ class DashboardGeneratedServiceAliasesTest {
                         if (result == null) {
                             result = aliases.stream().map(values::get).toArray();
                         }
-                        return new FakeQuery(result);
+                        return new FakeQuery(result, failure, empty);
                     }
                     private static final class FakeQuery implements jakarta.persistence.Query {
                         private final Object[] values;
-                        private FakeQuery(Object[] values) { this.values = values; }
+                        private final RuntimeException failure;
+                        private final boolean empty;
+                        private FakeQuery(Object[] values, RuntimeException failure, boolean empty) {
+                            this.values = values;
+                            this.failure = failure;
+                            this.empty = empty;
+                        }
+                        public jakarta.persistence.Query setHint(String name, Object value) { return this; }
                         public jakarta.persistence.Query setParameter(int position, Object value) { return this; }
                         public jakarta.persistence.Query setMaxResults(int maximum) { return this; }
                         public java.util.List<?> getResultList() {
+                            if (failure != null) throw failure;
+                            if (empty) return java.util.List.of();
                             return java.util.Collections.singletonList(values);
                         }
                     }
@@ -507,7 +736,9 @@ class DashboardGeneratedServiceAliasesTest {
                 ClassLoader.getPlatformClassLoader());
         String serviceClassName = "test.aliasfixture.services.DashboardService";
         Class<?> serviceClass = classLoader.loadClass(serviceClassName);
-        Object instance = serviceClass.getConstructor().newInstance();
+        Object instance = serviceClass.getConstructor(
+                classLoader.loadClass("org.springframework.transaction.PlatformTransactionManager"))
+                .newInstance(new Object[]{null});
         Object fakeEntityManager = classLoader.loadClass("fixture.FakeEntityManager").getConstructor().newInstance();
         Field entityManager = serviceClass.getDeclaredField("entityManager");
         entityManager.setAccessible(true);
@@ -526,7 +757,9 @@ class DashboardGeneratedServiceAliasesTest {
         GeneratedService service = compileAndInvokeService(serviceSource);
         @SuppressWarnings("unchecked")
         Map<?, ?> result = (Map<?, ?>) service.serviceClass().getMethod("loadDashboard").invoke(service.instance());
-        assertEquals(aliases, new ArrayList<>(((Map<?, ?>) ((List<?>) result.get("duplicateIds")).getFirst()).keySet()));
+        Object queryResult = result.get("duplicateIds");
+        assertEquals("SUCCESS", resultStatus(queryResult));
+        assertEquals(aliases, new ArrayList<>(((Map<?, ?>) resultRows(queryResult).getFirst()).keySet()));
         return result;
     }
 

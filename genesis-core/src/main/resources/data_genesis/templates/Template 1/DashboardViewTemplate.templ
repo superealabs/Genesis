@@ -72,7 +72,7 @@ ${viewAnnotations}
 
                     <!-- KPI -->
                     {{#if this.type = KPI}}
-                    <div class="dashboard-kpi">
+                    <div class="dashboard-kpi" data-dashboard-visual>
                         <span class="dashboard-kpi-value" data-dashboard-target>
                             -
                         </span>
@@ -80,7 +80,7 @@ ${viewAnnotations}
 
                     <!-- TABLE -->
                     {{elseIf this.type = TABLE}}
-                    <div class="dashboard-table-container">
+                    <div class="dashboard-table-container" data-dashboard-visual>
                         <table class="dashboard-table">
                             <thead></thead>
                             <tbody data-dashboard-target></tbody>
@@ -90,26 +90,65 @@ ${viewAnnotations}
                     <!-- MAP -->
                     {{elseIf this.type = MAP}}
                     <div class="dashboard-map-container"
+                         data-dashboard-visual
                          data-dashboard-target>
                     </div>
 
                     <!-- Tous les graphiques Chart.js -->
                     {{else}}
-                    <div class="dashboard-chart-container">
+                    <div class="dashboard-chart-container" data-dashboard-visual>
                         <canvas data-dashboard-target></canvas>
                     </div>
                     {{/if}}
 
                     <div class="dashboard-empty"
                          data-dashboard-empty
+                         data-i18n="dashboard_no_data"
+                         role="status"
                          hidden>
                         Aucune donnée disponible
+                    </div>
+
+                    <div class="dashboard-error"
+                         data-dashboard-error
+                         role="alert"
+                         hidden>
+
+                        <div data-dashboard-error-message
+                             data-i18n="dashboard_query_error">
+                            Impossible de charger les données.
+                        </div>
+
+                        <div data-dashboard-timeout-message
+                             data-i18n="dashboard_query_timeout"
+                             hidden>
+                            Le délai de chargement a été dépassé.
+                        </div>
+
+                        <div data-dashboard-interrupted-message
+                             data-i18n="dashboard_query_interrupted"
+                             hidden>
+                            La requête a été interrompue.
+                        </div>
+
+                        <div class="dashboard-error-reference"
+                             data-dashboard-error-reference
+                             hidden>
+
+                            <span data-i18n="dashboard_error_reference">
+                                Référence
+                            </span>
+
+                            <code data-dashboard-correlation-id></code>
+
+                        </div>
+
                     </div>
 
                     <script type="application/json"
                             id="dashboard-data-${this.id}"
                             th:inline="javascript">
-                        /*[[$[thymeleafDollar]{dashboardData['${this.id}']}]]*/ []
+                        /*[[$[thymeleafDollar]{dashboardResults['${this.id}']}]]*/ null
                     </script>
                 </div>
 
