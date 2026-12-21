@@ -67,6 +67,26 @@ Comparer la sortie à [l'exécution du 18 décembre 2026](./resultats.txt). Le s
 
 **Le nombre de retards varie avec la date du serveur.** `v_retards` utilise `CURRENT_DATE`. Les 1 005 retards de [validation.csv](./validation.csv) correspondent au 13 décembre 2026. Pour comparer l'application à la base aujourd'hui, utiliser `retards_du_jour` à la fin de `controles.sql`.
 
+### Variante à clés primaires composées
+
+`cles-composees.dump` contient **les mêmes données** que `bibliotheque.dump`, mais trois tables d'association perdent leur colonne `id` au profit d'une clé primaire composée. Elle sert à tester les clés composées ([#279](https://github.com/superealabs/Genesis/issues/279)) et la génération d'un CRUD sur ce type de table.
+
+| Table | Clé primaire, variante simple | Clé primaire, variante composée |
+|---|---|---|
+| `ouvrage_auteur` | `id` | `(ouvrage_id, auteur_id)`, `(ouvrage_id, rang)` reste unique |
+| `indexation` | `id` | `(ouvrage_id, mot_cle_id)` |
+| `participation` | `id` | `(animation_id, adherent_id)` |
+
+Restaurer dans une autre base neuve, avec les mêmes contrôles :
+
+```sh
+createdb -T template0 -E UTF8 biblio_cles
+pg_restore --single-transaction --no-owner --no-privileges -d biblio_cles cles-composees.dump
+psql -X -v ON_ERROR_STOP=1 -d biblio_cles -f controles.sql
+```
+
+Les résultats attendus sont ceux du tableau ci-dessus : mêmes 35 tables, 6 vues, 46 clés étrangères et 282 246 lignes, même effectif table par table, neuf règles à zéro anomalie.
+
 ## 3. Générer un premier projet
 
 Dans l'assistant Genesis de la branche à tester, créer un projet dans un dossier vide, hors du dépôt. Pour reproduire la recette REST, utiliser les paramètres suivants.
