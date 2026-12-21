@@ -101,7 +101,7 @@ Pourquoi un seul check : si l'on rendait obligatoires dix tâches dont certaines
 
 Cible à atteindre au fil des jalons. Les versions d'actions sont à **épingler par SHA complet**. Dependabot est suspendu jusqu'à J8 (#322) : d'ici là, ces SHA se montent à la main, avec l'empreinte vérifiée sur la release de l'action.
 
-La version réellement en place est `.github/workflows/ci.yml` (PR-03). Elle diffère de ce squelette sur trois points :
+La version réellement en place est `.github/workflows/ci.yml` (PR-03). Elle diffère de ce squelette sur deux points :
 
 - **tests de Core en liste explicite** (7 classes portables) jusqu'à PR-04 ;
 - **gitleaks lancé en ligne de commande**, binaire officiel à l'empreinte vérifiée : `gitleaks-action` exige une licence pour les dépôts d'organisation.
