@@ -1,8 +1,14 @@
 package org.labs.genesis.forms.ui.visualization;
 
 import org.labs.genesis.config.ProjectGenerationContext;
+import org.labs.genesis.connexion.model.TableMetadata;
 import org.labs.genesis.dashboard.model.*;
 import org.labs.genesis.dashboard.model.DashboardEnums.*;
+import org.labs.genesis.dashboard.query.DashboardPhysicalNames;
+import org.labs.genesis.dashboard.query.DashboardQueryBuilder;
+import org.labs.genesis.dashboard.query.DashboardQueryPlan;
+import org.labs.genesis.dashboard.query.DashboardQuerySelection;
+import org.labs.genesis.dashboard.query.DashboardSelectionResolver;
 import org.labs.genesis.forms.ui.visualization.model.*;
 
 import java.util.LinkedHashMap;
@@ -14,6 +20,47 @@ import java.util.Map;
 /** Maps the dashboard editor's visualization state to its serializable model. */
 public final class DashboardVisualizationMapper {
     private DashboardVisualizationMapper() { }
+
+    public record SelectionTarget(String alias, String signature, String columnName, String label) {
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    public static List<SelectionTarget> selectionTargets(
+            DashboardVisualComponent component,
+            ProjectGenerationContext context
+    ) {
+        if (component == null || context == null || component.getDataSourceName() == null) {
+            return List.of();
+        }
+        DashboardVisualization mapped = map(component, context);
+        if (mapped.getFields().isEmpty()) {
+            return List.of();
+        }
+
+        List<TableMetadata> tables = context.getAllTables();
+        TableMetadata source = DashboardPhysicalNames.findSource(mapped.getDataSource().getName(), tables);
+        DashboardQueryPlan plan = DashboardQueryBuilder.buildSelectionPlan(mapped, source, tables);
+        return plan.getSelections().stream()
+                .map(DashboardVisualizationMapper::selectionTarget)
+                .toList();
+    }
+
+    private static SelectionTarget selectionTarget(DashboardQuerySelection selection) {
+        String expression = selection.getColumnName();
+        if (selection.getStatisticExpression() != null
+                && selection.getStatisticExpression().getStatistic() != null) {
+            expression = selection.getStatisticExpression().getStatistic().name()
+                    + "(" + selection.getStatisticExpression().getColumnName() + ")";
+        }
+        return new SelectionTarget(
+                selection.getAlias(),
+                DashboardSelectionResolver.signature(selection),
+                selection.getColumnName(),
+                expression + " — " + selection.getKey());
+    }
 
     public static DashboardVisualization map(DashboardVisualComponent component, ProjectGenerationContext context) {
         DashboardVisualization result = new DashboardVisualization();
@@ -90,7 +137,15 @@ public final class DashboardVisualizationMapper {
         DashboardLogicalOperator relation = condition.getRelationToPrevious() == FilterLogicalOperator.OR
                         ? DashboardLogicalOperator.OR
                         : DashboardLogicalOperator.AND;
-        return new DashboardFilter(normalizeColumnReference(condition.getColumn()), condition.getOperator(), condition.getValue(), relation);
+        DashboardFilter filter = new DashboardFilter(
+                normalizeColumnReference(condition.getColumn()),
+                condition.getOperator(),
+                condition.getValue(),
+                relation
+        );
+        filter.setSelectionAlias(condition.getSelectionAlias());
+        filter.setSelectionSignature(condition.getSelectionSignature());
+        return filter;
     }
 
     private static DashboardFilterGroup mapGroup(VisualizationFilterGroup group) {
@@ -264,9 +319,10 @@ public final class DashboardVisualizationMapper {
         }
         String directionValue = config.getString("sortDirection", "ASC");
         DashboardSortDirection direction = "DESC".equalsIgnoreCase(directionValue) ? DashboardSortDirection.DESC : DashboardSortDirection.ASC;
-        result.getQueryOptions()
-                .getSorts()
-                .add(new DashboardSort(normalizeColumnReference(columnValue.toString()), direction));
+        DashboardSort sort = new DashboardSort(normalizeColumnReference(columnValue.toString()), direction);
+        sort.setSelectionAlias(config.getString("sortSelectionAlias", null));
+        sort.setSelectionSignature(config.getString("sortSelectionSignature", null));
+        result.getQueryOptions().getSorts().add(sort);
     }
 
     private static void mapFilters(VisualizationConfig config, DashboardVisualization result) {

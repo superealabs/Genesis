@@ -9,6 +9,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.labs.genesis.connexion.model.ForeignKeyMetadata.TableReference;
 import org.labs.genesis.dashboard.model.*;
 import org.labs.genesis.dashboard.query.*;
+import org.labs.genesis.dashboard.query.DashboardSelectionAliases;
 import org.labs.genesis.forms.renderer.provider.FilterConditionBuilder;
 import org.labs.genesis.forms.renderer.provider.JooqDashboardQueryRenderer;
 import org.mockito.MockMakers;
@@ -118,6 +119,42 @@ class JooqDashboardPhysicalNamesRendererTest {
     }
 
     @Test
+    void resolvesFiltersAndSortsForSameColumnAggregatesBySelectionAlias() throws Exception {
+        DashboardQueryPlan plan = new DashboardQueryPlan();
+        plan.setSource(new DashboardDataSource("vente", DashboardSourceType.TABLE));
+        DashboardQuerySelection sum = new DashboardQuerySelection();
+        sum.setKey("sumMetric");
+        sum.setColumnName("vente.montant");
+        sum.setAlias("sumMetric");
+        sum.setStatisticExpression(new DashboardStatisticExpression(StatisticType.SUM, "vente.montant", "sumMetric", false));
+        DashboardQuerySelection average = new DashboardQuerySelection();
+        average.setKey("averageMetric");
+        average.setColumnName("vente.montant");
+        average.setAlias("averageMetric");
+        average.setStatisticExpression(new DashboardStatisticExpression(StatisticType.AVG, "vente.montant", "averageMetric", false));
+        plan.getSelections().addAll(List.of(sum, average));
+
+        DashboardFilter sumFilter = new DashboardFilter("vente.montant", ">", 100, DashboardLogicalOperator.AND);
+        sumFilter.setSelectionAlias("sumMetric");
+        DashboardFilter averageFilter = new DashboardFilter("vente.montant", "<", 50, DashboardLogicalOperator.AND);
+        averageFilter.setSelectionAlias("averageMetric");
+        plan.getOptions().getFilters().addAll(List.of(sumFilter, averageFilter));
+        DashboardSort sumSort = new DashboardSort("vente.montant", DashboardSortDirection.DESC);
+        sumSort.setSelectionAlias("sumMetric");
+        DashboardSort averageSort = new DashboardSort("vente.montant", DashboardSortDirection.ASC);
+        averageSort.setSelectionAlias("averageMetric");
+        plan.getOptions().getSorts().addAll(List.of(sumSort, averageSort));
+
+        String sql = new JooqDashboardQueryRenderer(connectionWithJdbcTypes(), DSL.using(SQLDialect.POSTGRES))
+                .render(plan).getSQL().toLowerCase(java.util.Locale.ROOT);
+
+        assertTrue(sql.contains("having (sum(\"vente\".\"montant\") > ? and avg(\"vente\".\"montant\") < ?)"), sql);
+        assertTrue(sql.contains("order by sum(\"vente\".\"montant\") desc, avg(\"vente\".\"montant\") asc"), sql);
+        assertFalse(sql.contains("having \"sumMetric\""), sql);
+        assertFalse(sql.contains("having \"averageMetric\""), sql);
+    }
+
+    @Test
     void resolvesNumericTextBooleanAndTemporalFilterTypesFromJdbc() throws Exception {
         Connection connection = connectionWithJdbcTypes();
         FilterConditionBuilder builder = new FilterConditionBuilder(connection);
@@ -202,5 +239,42 @@ class JooqDashboardPhysicalNamesRendererTest {
                 .render(unaliased).getSQL().toLowerCase(java.util.Locale.ROOT);
         assertTrue(sql.contains("select sum(\"vente\".\"montant\") from"), sql);
         assertFalse(sql.contains(" as "), sql);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = SQLDialect.class, names = {"POSTGRES", "MYSQL"})
+    void rendersTheSharedAliasesInPlanOrderForEverySupportedDialect(SQLDialect dialect) throws Exception {
+        DashboardQueryPlan plan = new DashboardQueryPlan();
+        plan.setSource(new DashboardDataSource("vente", DashboardSourceType.TABLE));
+        DashboardQuerySelection saleId = new DashboardQuerySelection();
+        saleId.setKey("id");
+        saleId.setColumnName("vente.id");
+        DashboardQuerySelection clientId = new DashboardQuerySelection();
+        clientId.setKey("id");
+        clientId.setColumnName("client.id");
+        plan.getSelections().addAll(List.of(saleId, clientId));
+        DashboardSelectionAliases.assign(plan);
+        List<String> aliases = plan.getSelections().stream()
+                .map(DashboardQuerySelection::getAlias)
+                .toList();
+
+        String sql = new JooqDashboardQueryRenderer(connectionWithJdbcTypes(), DSL.using(dialect))
+                .render(plan).getSQL().toLowerCase(java.util.Locale.ROOT);
+        String firstQuotedAlias = quoteAlias(dialect, aliases.get(0));
+        String secondQuotedAlias = quoteAlias(dialect, aliases.get(1));
+
+        int first = sql.indexOf(" as " + firstQuotedAlias);
+        int second = sql.indexOf(" as " + secondQuotedAlias);
+        assertTrue(first >= 0 && second > first, sql);
+        assertEquals(aliases, plan.getSelections().stream()
+                .map(DashboardQuerySelection::getAlias)
+                .toList());
+    }
+
+    private static String quoteAlias(SQLDialect dialect, String alias) {
+        return switch (dialect) {
+            case MYSQL -> "`" + alias + "`";
+            default -> "\"" + alias + "\"";
+        };
     }
 }

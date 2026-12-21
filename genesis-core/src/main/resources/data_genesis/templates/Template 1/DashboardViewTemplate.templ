@@ -62,7 +62,9 @@ ${viewAnnotations}
                         {{#each this.fields}}
                         <span class="dashboard-field"
                               data-key="${this.key}"
+                              data-logical-key="${this.logicalKey}"
                               data-column="${this.columnName}"
+                              data-label="${this.label}"
                               data-role="${this.role}">
                         </span>
                         {{/each}}{{removeLine}}

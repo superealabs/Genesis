@@ -5,6 +5,8 @@ import org.labs.genesis.dashboard.generation.model.DashboardPageGenerationModel;
 import org.labs.genesis.dashboard.generation.model.DashboardVisualizationGenerationModel;
 import org.labs.genesis.dashboard.model.DashboardField;
 import org.labs.genesis.dashboard.model.DashboardLayout;
+import org.labs.genesis.dashboard.query.DashboardQueryPlan;
+import org.labs.genesis.dashboard.query.DashboardQuerySelection;
 import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcDashboardQueryRenderer;
 import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcRenderedQuery;
 
@@ -97,7 +99,7 @@ public final class SpringMvcDashboardMetadataProvider {
         metadata.put("pageId", valueOrEmpty(page.getId()));
         metadata.put("pageTitle", valueOrEmpty(page.getTitle()));
         addLayoutMetadata(metadata, visualization.getLayout());
-        List<Map<String, Object>> fields = buildFieldsMetadata(visualization.getFields());
+        List<Map<String, Object>> fields = buildFieldsMetadata(visualization.getQueryPlan());
         metadata.put("fields", fields);
         metadata.put("hasFields", !fields.isEmpty());
         if (visualization.getOptions() != null) {
@@ -178,20 +180,21 @@ public final class SpringMvcDashboardMetadataProvider {
         return metadata;
     }
 
-    private static List<Map<String, Object>> buildFieldsMetadata(List<DashboardField> fields) {
+    private static List<Map<String, Object>> buildFieldsMetadata(DashboardQueryPlan plan) {
         List<Map<String, Object>> result = new ArrayList<>();
-        if (fields == null) {
+        if (plan == null || plan.getSelections() == null) {
             return result;
         }
-        for (DashboardField field : fields) {
-            if (field == null) {
-                continue;
-            }
+
+        for (DashboardQuerySelection selection : plan.getSelections()) {
             Map<String, Object> metadata = new HashMap<>();
-            metadata.put("key", valueOrEmpty(field.getKey()));
-            metadata.put("columnName", valueOrEmpty(field.getColumnName()));
-            metadata.put("role", field.getRole() == null ? "" : field.getRole().name());
-            metadata.put("statistic", field.getStatistic() == null ? "" : field.getStatistic().name());
+            metadata.put("key", valueOrEmpty(selection.getAlias()));
+            metadata.put("logicalKey", valueOrEmpty(selection.getKey()));
+            metadata.put("columnName", valueOrEmpty(selection.getColumnName()));
+            metadata.put("label", valueOrEmpty(selection.getColumnName()));
+            metadata.put("role", selection.getRole() == null ? "" : selection.getRole().name());
+            metadata.put("statistic", selection.getStatisticExpression() == null || selection.getStatisticExpression().getStatistic() == null ? "" : selection.getStatisticExpression().getStatistic().name());
+
             result.add(metadata);
         }
 

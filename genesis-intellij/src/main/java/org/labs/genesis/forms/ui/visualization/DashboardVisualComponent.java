@@ -852,6 +852,10 @@ public class DashboardVisualComponent extends JPanel {
         return getTableName();
     }
 
+    public ProjectGenerationContext getContext() {
+        return context;
+    }
+
     public String getDashboardId() {
         return dashboardId;
     }
@@ -1345,10 +1349,43 @@ public class DashboardVisualComponent extends JPanel {
     }
 
     public void updateGlobalConfig(Object limit, String aggregation, String sortColumn, String sortDirection, Object filters) {
+        updateGlobalConfig(limit, aggregation, sortColumn, sortDirection, config.getString("sortSelectionAlias"), filters);
+    }
+
+    public void updateGlobalConfig(
+            Object limit,
+            String aggregation,
+            String sortColumn,
+            String sortDirection,
+            String sortSelectionAlias,
+            Object filters
+    ) {
+        updateGlobalConfig(
+                limit,
+                aggregation,
+                sortColumn,
+                sortDirection,
+                sortSelectionAlias,
+                config.getString("sortSelectionSignature"),
+                filters
+        );
+    }
+
+    public void updateGlobalConfig(
+            Object limit,
+            String aggregation,
+            String sortColumn,
+            String sortDirection,
+            String sortSelectionAlias,
+            String sortSelectionSignature,
+            Object filters
+    ) {
         config.setValue("limit", limit);
         config.setValue("aggregation", aggregation);
         config.setValue("sortColumn", sortColumn);
         config.setValue("sortDirection", sortDirection);
+        config.setValue("sortSelectionAlias", sortSelectionAlias);
+        config.setValue("sortSelectionSignature", sortSelectionSignature);
         config.setValue("filters", filters);
 
         renderer.updateConfig(config);

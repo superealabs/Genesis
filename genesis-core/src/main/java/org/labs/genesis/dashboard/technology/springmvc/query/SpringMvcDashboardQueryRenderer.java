@@ -12,6 +12,7 @@ import org.labs.genesis.dashboard.query.DashboardJoin;
 import org.labs.genesis.dashboard.query.DashboardJoinCondition;
 import org.labs.genesis.dashboard.query.DashboardQueryPlan;
 import org.labs.genesis.dashboard.query.DashboardQuerySelection;
+import org.labs.genesis.dashboard.query.DashboardSelectionResolver;
 import org.labs.genesis.dashboard.query.DashboardStatisticExpression;
 import org.labs.genesis.dashboard.query.DashboardPhysicalNames;
 import org.labs.genesis.dashboard.query.DashboardSqlIdentifiers;
@@ -87,10 +88,12 @@ public final class SpringMvcDashboardQueryRenderer {
                 }
                 selections.add(expression);
                 String alias = selection.getAlias();
-                if (alias == null || alias.isBlank()) {
-                    alias = simpleColumnName(selection.getColumnName());
+                if (alias != null && !alias.isBlank()) {
+                    if (aliases.stream().anyMatch(alias::equalsIgnoreCase)) {
+                        throw new IllegalArgumentException("Duplicate dashboard selection alias: " + alias);
+                    }
+                    aliases.add(alias);
                 }
-                aliases.add(alias);
             }
         }
 
@@ -205,12 +208,12 @@ public final class SpringMvcDashboardQueryRenderer {
         List<String> sorts = new ArrayList<>();
         for (DashboardSort sort : plan.getOptions().getSorts()) {
             if (sort == null
-                    || sort.getColumnName() == null
-                    || sort.getColumnName().isBlank()) {
+                    || (sort.getColumnName() == null
+                    || sort.getColumnName().isBlank()) && (sort.getSelectionAlias() == null
+                    || sort.getSelectionAlias().isBlank())) {
                 continue;
             }
-            String expression = resolveSortExpression(sort.getColumnName(), plan, defaultTable
-            );
+            String expression = resolveSortExpression(sort, plan, defaultTable);
             if (expression == null) {
                 continue;
             }
@@ -224,21 +227,20 @@ public final class SpringMvcDashboardQueryRenderer {
         }
     }
 
-    private String resolveSortExpression(String target, DashboardQueryPlan plan, String defaultTable) {
-        for (DashboardQuerySelection selection : plan.getSelections()) {
-            if (selection == null) {
-                continue;
-            }
-            boolean matches = target.equalsIgnoreCase(selection.getAlias()) || target.equalsIgnoreCase(selection.getColumnName());
-            if (!matches) {
-                continue;
-            }
+    private String resolveSortExpression(DashboardSort sort, DashboardQueryPlan plan, String defaultTable) {
+        DashboardQuerySelection selection = DashboardSelectionResolver.resolve(
+                plan,
+                sort.getColumnName(),
+                sort.getSelectionAlias(),
+                sort.getSelectionSignature()
+        );
+        if (selection != null) {
             if (selection.getStatisticExpression() != null) {
                 return renderStatistic(selection.getStatisticExpression(), defaultTable);
             }
             return qualify(selection.getColumnName(), defaultTable);
         }
-        return qualify(target, defaultTable);
+        return qualify(sort.getColumnName(), defaultTable);
     }
 
     private record FilterSql(String where, String having) {
@@ -287,9 +289,17 @@ public final class SpringMvcDashboardQueryRenderer {
     }
 
     private FilterSql renderFilter(DashboardFilter f, DashboardQueryPlan plan, String table, List<Object> params) {
-        if (f.getColumnName() == null || f.getColumnName().isBlank()) return FilterSql.empty();
+        if ((f.getColumnName() == null || f.getColumnName().isBlank())
+                && (f.getSelectionAlias() == null || f.getSelectionAlias().isBlank())) {
+            return FilterSql.empty();
+        }
 
-        DashboardQuerySelection sel = findSelection(plan, f.getColumnName());
+        DashboardQuerySelection sel = findSelection(
+                plan,
+                f.getColumnName(),
+                f.getSelectionAlias(),
+                f.getSelectionSignature()
+        );
         String field = sel != null && sel.getStatisticExpression() != null
                 ? renderStatistic(sel.getStatisticExpression(), table)
                 : qualify(sel != null ? sel.getColumnName() : f.getColumnName(), table);
@@ -300,10 +310,13 @@ public final class SpringMvcDashboardQueryRenderer {
         return sel != null && sel.isAggregated() ? new FilterSql("", condition) : new FilterSql(condition, "");
     }
 
-    private static DashboardQuerySelection findSelection(DashboardQueryPlan plan, String target) {
-        return plan.getSelections().stream()
-                .filter(s -> s != null && (target.equalsIgnoreCase(s.getAlias()) || target.equalsIgnoreCase(s.getColumnName())))
-                .findFirst().orElse(null);
+    private static DashboardQuerySelection findSelection(
+            DashboardQueryPlan plan,
+            String target,
+            String selectionAlias,
+            String selectionSignature
+    ) {
+        return DashboardSelectionResolver.resolve(plan, target, selectionAlias, selectionSignature);
     }
 
     private static String renderCondition(String field, String operatorRaw, Object value, List<Object> params) {

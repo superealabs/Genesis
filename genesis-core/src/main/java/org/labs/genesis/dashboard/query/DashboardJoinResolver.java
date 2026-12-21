@@ -21,8 +21,21 @@ public final class DashboardJoinResolver {
         if (visualization == null || sourceTable == null || availableTables == null) {
             return List.of();
         }
+        DashboardQueryPlan selections = DashboardQueryBuilder.buildSelectionPlan(visualization);
+        return resolve(visualization, sourceTable, availableTables, selections);
+    }
 
-        Set<String> requiredTables = collectRequiredTables(visualization, sourceTable, availableTables);
+    public static List<DashboardJoin> resolve(
+            DashboardVisualization visualization,
+            TableMetadata sourceTable,
+            List<TableMetadata> availableTables,
+            DashboardQueryPlan selections
+    ) {
+        if (visualization == null || sourceTable == null || availableTables == null) {
+            return List.of();
+        }
+
+        Set<String> requiredTables = collectRequiredTables(visualization, sourceTable, availableTables, selections);
 
         requiredTables.remove(sourceTable.getTableName());
 
@@ -81,11 +94,14 @@ public final class DashboardJoinResolver {
         return joins;
     }
 
-    private static Set<String> collectRequiredTables(DashboardVisualization visualization, TableMetadata sourceTable, List<TableMetadata> availableTables) {
+    private static Set<String> collectRequiredTables(
+            DashboardVisualization visualization,
+            TableMetadata sourceTable,
+            List<TableMetadata> availableTables,
+            DashboardQueryPlan selections
+    ) {
         Set<String> tables = new LinkedHashSet<>();
-        Set<String> aliases = new HashSet<>();
         for (var field : visualization.getFields()) {
-            aliases.add(field.getKey());
             addPhysicalTable(
                     field.getColumnName(),
                     sourceTable,
@@ -96,14 +112,16 @@ public final class DashboardJoinResolver {
 
         if (visualization.getQueryOptions() != null) {
             for (DashboardSort sort : visualization.getQueryOptions().getSorts()) {
-                if (!aliases.contains(sort.getColumnName())) {
-                    addPhysicalTable(
-                            sort.getColumnName(),
-                            sourceTable,
-                            availableTables,
-                            tables
-                    );
+                if (sort == null) {
+                    continue;
                 }
+                String reference = resolveTarget(
+                        selections,
+                        sort.getColumnName(),
+                        sort.getSelectionAlias(),
+                        sort.getSelectionSignature()
+                );
+                addPhysicalTable(reference, sourceTable, availableTables, tables);
             }
 
             for (DashboardFilterNode filter : visualization.getQueryOptions().getFilters()) {
@@ -111,7 +129,7 @@ public final class DashboardJoinResolver {
                         filter,
                         sourceTable,
                         availableTables,
-                        aliases,
+                        selections,
                         tables
                 );
             }
@@ -145,27 +163,47 @@ public final class DashboardJoinResolver {
         tables.add(table.getTableName());
     }
 
-    private static void collectPhysicalFilterTables(DashboardFilterNode node, TableMetadata source, List<TableMetadata> availableTables, Set<String> aliases, Set<String> tables) {
+    private static void collectPhysicalFilterTables(
+            DashboardFilterNode node,
+            TableMetadata source,
+            List<TableMetadata> availableTables,
+            DashboardQueryPlan selections,
+            Set<String> tables
+    ) {
         if (node instanceof DashboardFilter filter) {
-            if (!aliases.contains(filter.getColumnName())) {
-                addPhysicalTable(
-                        filter.getColumnName(),
-                        source,
-                        availableTables,
-                        tables
-                );
-            }
+            String reference = resolveTarget(
+                    selections,
+                    filter.getColumnName(),
+                    filter.getSelectionAlias(),
+                    filter.getSelectionSignature()
+            );
+            addPhysicalTable(reference, source, availableTables, tables);
         } else if (node instanceof DashboardFilterGroup group) {
             for (DashboardFilterNode child : group.getChildren()) {
                 collectPhysicalFilterTables(
                         child,
                         source,
                         availableTables,
-                        aliases,
+                        selections,
                         tables
                 );
             }
         }
+    }
+
+    private static String resolveTarget(
+            DashboardQueryPlan selections,
+            String columnName,
+            String selectionAlias,
+            String selectionSignature
+    ) {
+        if (selections == null) {
+            return columnName;
+        }
+        DashboardQuerySelection selection = DashboardSelectionResolver.resolve(
+                selections, columnName, selectionAlias, selectionSignature
+        );
+        return selection == null ? columnName : DashboardSelectionResolver.physicalColumn(selection);
     }
 
     private static void collectFilterTables(DashboardFilterNode node, String defaultTable, Set<String> tables

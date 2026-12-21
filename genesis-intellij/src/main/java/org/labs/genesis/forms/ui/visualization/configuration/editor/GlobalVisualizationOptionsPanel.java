@@ -4,6 +4,7 @@ import com.intellij.icons.AllIcons;
 import org.labs.genesis.forms.renderer.provider.DataProvider;
 import org.labs.genesis.forms.theme.DashboardTheme;
 import org.labs.genesis.forms.ui.common.RoundedBorder;
+import org.labs.genesis.forms.ui.visualization.DashboardVisualizationMapper.SelectionTarget;
 import org.labs.genesis.forms.ui.visualization.model.*;
 
 import javax.swing.*;
@@ -37,14 +38,24 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
     private final OptionalNumberEditor limitEditor = new OptionalNumberEditor();
     private final JComboBox<String> aggregationCombo = new JComboBox<>(DataProvider.AGGREGATIONS);
     private final ColumnDropField sortColumnField = new ColumnDropField();
+    private final JComboBox<SelectionTarget> sortSelectionCombo = new JComboBox<>();
     private final JComboBox<String> sortDirectionCombo = new JComboBox<>(SORT_OPTIONS);
     private final JPanel filtersContainer = new JPanel();
     private final List<FilterEditorRow> filterRows = new ArrayList<>();
+    private final List<SelectionTarget> selectionTargets;
     private final JButton addFilterButton = new JButton("+ Add filter");
     private Runnable changeListener;
     private JPanel aggregationPanel;
+    private String sortSelectionAlias;
+    private String sortSelectionSignature;
+    private boolean restoringSortSelection;
 
     public GlobalVisualizationOptionsPanel() {
+        this(List.of());
+    }
+
+    public GlobalVisualizationOptionsPanel(List<SelectionTarget> selectionTargets) {
+        this.selectionTargets = selectionTargets == null ? List.of() : List.copyOf(selectionTargets);
         setOpaque(false);
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -67,6 +78,9 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
         styleField(sortColumnField);
         sortColumnField.setAlignmentX(Component.LEFT_ALIGNMENT);
         sortPanel.add(sortColumnField);
+        configureSelectionCombo(sortSelectionCombo);
+        sortPanel.add(Box.createVerticalStrut(6));
+        sortPanel.add(styleField(sortSelectionCombo));
         sortPanel.add(Box.createVerticalStrut(6));
         sortPanel.add(styleField(sortDirectionCombo));
         add(sortPanel);
@@ -85,7 +99,31 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
         addFilterButton.addActionListener(e -> addFilterRow());
         limitEditor.setValueChangeListener(value -> notifyChange());
         aggregationCombo.addActionListener(e -> notifyChange());
-        sortColumnField.setColumnChangeListener(value -> notifyChange());
+        sortColumnField.setColumnChangeListener(value -> {
+            SelectionTarget selected = (SelectionTarget) sortSelectionCombo.getSelectedItem();
+            if (sortSelectionAlias != null
+                    && (selected == null || selected.alias() == null || !selected.columnName().equals(value))) {
+                sortSelectionAlias = null;
+                sortSelectionSignature = null;
+                sortSelectionCombo.setSelectedIndex(0);
+            }
+            notifyChange();
+        });
+        sortSelectionCombo.addActionListener(e -> {
+            if (restoringSortSelection) {
+                return;
+            }
+            SelectionTarget selected = (SelectionTarget) sortSelectionCombo.getSelectedItem();
+            if (selected != null && selected.alias() != null) {
+                sortSelectionAlias = selected.alias();
+                sortSelectionSignature = selected.signature();
+                sortColumnField.restoreValue(selected.columnName());
+            } else {
+                sortSelectionAlias = null;
+                sortSelectionSignature = null;
+            }
+            notifyChange();
+        });
         sortDirectionCombo.addActionListener(e -> notifyChange());
 
         addFilterRow();
@@ -101,6 +139,14 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
 
     public String getSortColumn() {
         return sortColumnField.getColumnName();
+    }
+
+    public String getSortSelectionAlias() {
+        return sortSelectionAlias;
+    }
+
+    public String getSortSelectionSignature() {
+        return sortSelectionSignature;
     }
 
     public String getAggregation() {
@@ -131,6 +177,28 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
 
     public void setSortColumn(String value) {
         sortColumnField.restoreValue(value);
+    }
+
+    public void setSortSelectionAlias(String alias, String signature) {
+        sortSelectionAlias = alias;
+        sortSelectionSignature = signature;
+        restoringSortSelection = true;
+        try {
+            if (alias == null || alias.isBlank()) {
+                sortSelectionCombo.setSelectedIndex(0);
+                return;
+            }
+            for (int i = 1; i < sortSelectionCombo.getItemCount(); i++) {
+                SelectionTarget target = sortSelectionCombo.getItemAt(i);
+                if (alias.equals(target.alias()) && (signature == null || signature.equals(target.signature()))) {
+                    sortSelectionCombo.setSelectedIndex(i);
+                    return;
+                }
+            }
+            sortSelectionCombo.setSelectedIndex(0);
+        } finally {
+            restoringSortSelection = false;
+        }
     }
 
     public void setAggregation(String aggregation) {
@@ -294,6 +362,13 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
         }
     }
 
+    private void configureSelectionCombo(JComboBox<SelectionTarget> combo) {
+        combo.addItem(new SelectionTarget(null, null, null, "Physical column"));
+        for (SelectionTarget target : selectionTargets) {
+            combo.addItem(target);
+        }
+    }
+
     /**
      * Une ligne de filtre = une petite carte à part entière, avec son propre
      * fond et sa bordure arrondie, pour bien la distinguer visuellement des
@@ -306,9 +381,13 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
         private final JComboBox<FilterLogicalOperator> relationCombo =
                 new JComboBox<>(new FilterLogicalOperator[]{FilterLogicalOperator.AND, FilterLogicalOperator.OR});
         private final ColumnDropField columnField = new ColumnDropField();
+        private final JComboBox<SelectionTarget> selectionCombo = new JComboBox<>();
         private final JComboBox<String> operatorCombo = new JComboBox<>(FILTER_OPERATORS);
         private final JTextField valueField = new JTextField();
         private final JButton removeButton = new JButton(AllIcons.Actions.Close);
+        private String selectionAlias;
+        private String selectionSignature;
+        private boolean restoringSelection;
 
         FilterEditorRow() {
             component.setOpaque(true);
@@ -361,6 +440,23 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
 
             columnField.putClientProperty("JTextField.placeholderText", "Column");
             styleField(columnField);
+            configureSelectionCombo(selectionCombo);
+            styleField(selectionCombo);
+            selectionCombo.addActionListener(e -> {
+                if (restoringSelection) {
+                    return;
+                }
+                SelectionTarget selected = (SelectionTarget) selectionCombo.getSelectedItem();
+                if (selected != null && selected.alias() != null) {
+                    selectionAlias = selected.alias();
+                    selectionSignature = selected.signature();
+                    columnField.restoreValue(selected.columnName());
+                } else {
+                    selectionAlias = null;
+                    selectionSignature = null;
+                }
+                notifyChange();
+            });
 
             operatorCombo.setFont(DashboardTheme.getFont(11));
             styleField(operatorCombo);
@@ -377,12 +473,23 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
                 @Override public void removeUpdate(DocumentEvent e) { notifyChange(); }
                 @Override public void changedUpdate(DocumentEvent e) { notifyChange(); }
             });
-            columnField.setColumnChangeListener(value -> notifyChange());
+            columnField.setColumnChangeListener(value -> {
+                SelectionTarget selected = (SelectionTarget) selectionCombo.getSelectedItem();
+                if (selectionAlias != null
+                        && (selected == null || selected.alias() == null || !selected.columnName().equals(value))) {
+                    selectionAlias = null;
+                    selectionSignature = null;
+                    selectionCombo.setSelectedIndex(0);
+                }
+                notifyChange();
+            });
 
             component.add(relationPanel);
             component.add(headerRow);
             component.add(Box.createVerticalStrut(6));
             component.add(columnField);
+            component.add(Box.createVerticalStrut(6));
+            component.add(selectionCombo);
             component.add(Box.createVerticalStrut(6));
             component.add(operatorCombo);
             component.add(Box.createVerticalStrut(6));
@@ -417,6 +524,23 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
                 return;
             }
             columnField.setColumn(condition.getColumn());
+            selectionAlias = condition.getSelectionAlias();
+            selectionSignature = condition.getSelectionSignature();
+            if (selectionAlias != null) {
+                restoringSelection = true;
+                try {
+                    for (int i = 1; i < selectionCombo.getItemCount(); i++) {
+                        SelectionTarget target = selectionCombo.getItemAt(i);
+                        if (selectionAlias.equals(target.alias())
+                                && (selectionSignature == null || selectionSignature.equals(target.signature()))) {
+                            selectionCombo.setSelectedIndex(i);
+                            break;
+                        }
+                    }
+                } finally {
+                    restoringSelection = false;
+                }
+            }
             if (condition.getOperator() != null) {
                 operatorCombo.setSelectedItem(condition.getOperator());
             }
@@ -445,6 +569,8 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
 
             VisualizationFilterCondition condition = new VisualizationFilterCondition();
             condition.setColumn(column);
+            condition.setSelectionAlias(selectionAlias);
+            condition.setSelectionSignature(selectionSignature);
             condition.setOperator(operator);
             condition.setValue(value);
             condition.setRelationToPrevious((FilterLogicalOperator) relationCombo.getSelectedItem());

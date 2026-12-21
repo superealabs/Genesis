@@ -4903,13 +4903,25 @@
                                         : new Object[]{result};
                         Map<String, Object> row = new LinkedHashMap<>();
 
+                        if (values.length != aliases.size()) {
+                            throw new IllegalStateException("Dashboard selection count does not match alias count");
+                        }
+                          
                         for (int index = 0;
-                             index < values.length;
-                             index++) {
-                            String alias = index < aliases.size()
-                                            ? aliases.get(index)
-                                            : "value" + index;
-                            row.put(alias, values[index]);
+                        index < values.length;
+                        index++) {
+                        
+                          String alias = aliases.get(index);
+                        
+                          if (alias == null || alias.isBlank()) {
+                            throw new IllegalStateException("Missing dashboard result alias");
+                          }
+                          
+                          if (row.containsKey(alias)) {
+                            throw new IllegalStateException("Duplicate dashboard result alias: " + alias);
+                          }
+                        
+                          row.put(alias, values[index]);
                         }
                         rows.add(row);
                     }
@@ -5186,7 +5198,9 @@
 
                         return {
                             key: field.dataset.key,
+                            logicalKey: field.dataset.logicalKey,
                             column: field.dataset.column,
+                            label: field.dataset.label,
                             role: field.dataset.role
                         };
                     });
@@ -5241,7 +5255,7 @@
 
             columns.forEach(function (column) {
                 const th = document.createElement("th");
-                th.textContent = column.column || column.key;
+                th.textContent = column.label || column.column || column.key;
                 headerRow.appendChild(th);
             });
 

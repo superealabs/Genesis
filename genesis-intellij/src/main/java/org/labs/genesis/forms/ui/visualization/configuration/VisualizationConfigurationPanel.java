@@ -81,7 +81,12 @@ public class VisualizationConfigurationPanel extends JPanel {
             contentPanel.add(Box.createVerticalStrut(10));
         }
 
-        globalOptionsPanel = new GlobalVisualizationOptionsPanel();
+        globalOptionsPanel = new GlobalVisualizationOptionsPanel(
+                org.labs.genesis.forms.ui.visualization.DashboardVisualizationMapper.selectionTargets(
+                        targetComponent,
+                        targetComponent.getContext()
+                )
+        );
         globalOptionsPanel.setAggregationVisible(!"Scatter Plot".equals(item.name));
         bindGlobalOptionsToConfig();
         contentPanel.add(createGlobalOptionsSection());
@@ -365,6 +370,8 @@ public class VisualizationConfigurationPanel extends JPanel {
         Object globalLimit = targetComponent.getConfigObject("limit");
         Object globalAggregation = targetComponent.getConfigObject("aggregation");
         Object globalSortColumn = targetComponent.getConfigObject("sortColumn");
+        Object globalSortSelectionAlias = targetComponent.getConfigObject("sortSelectionAlias");
+        Object globalSortSelectionSignature = targetComponent.getConfigObject("sortSelectionSignature");
         Object globalSortDirection = targetComponent.getConfigObject("sortDirection");
         Object globalFilters = targetComponent.getConfigObject("filters");
 
@@ -376,6 +383,12 @@ public class VisualizationConfigurationPanel extends JPanel {
         }
         if (globalSortColumn != null) {
             globalOptionsPanel.setSortColumn(globalSortColumn.toString());
+        }
+        if (globalSortSelectionAlias != null) {
+            globalOptionsPanel.setSortSelectionAlias(
+                    globalSortSelectionAlias.toString(),
+                    globalSortSelectionSignature == null ? null : globalSortSelectionSignature.toString()
+            );
         }
         if (globalSortDirection != null) {
             globalOptionsPanel.setSortDirection(globalSortDirection.toString());
@@ -416,6 +429,8 @@ public class VisualizationConfigurationPanel extends JPanel {
                     globalOptionsPanel.getAggregation(),
                     globalOptionsPanel.getSortColumn(),
                     globalOptionsPanel.getSortDirection(),
+                    globalOptionsPanel.getSortSelectionAlias(),
+                    globalOptionsPanel.getSortSelectionSignature(),
                     globalOptionsPanel.getFilters()
             );
         });

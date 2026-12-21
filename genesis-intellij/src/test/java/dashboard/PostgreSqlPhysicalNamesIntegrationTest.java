@@ -42,10 +42,10 @@ class PostgreSqlPhysicalNamesIntegrationTest {
     @BeforeEach
     void createIsolatedFixture() throws Exception {
         String url = System.getenv("GENESIS_TEST_POSTGRES_URL");
-        assertTrue(url.contains("/issue_2"), "The integration suite may only connect to issue_2");
+        assertTrue(url.contains("/issue_3"), "The integration suite may only connect to issue_3");
         connection = DriverManager.getConnection(url, System.getenv("GENESIS_TEST_POSTGRES_USER"),
                 System.getenv("GENESIS_TEST_POSTGRES_PASSWORD"));
-        assertEquals("issue_2", connection.getCatalog());
+        assertEquals("issue_3", connection.getCatalog());
         connection.setAutoCommit(false);
         String suffix = UUID.randomUUID().toString().replace("-", "");
         schema = "genesis_issue280_" + suffix;

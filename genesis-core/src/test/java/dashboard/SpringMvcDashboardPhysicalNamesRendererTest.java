@@ -12,6 +12,42 @@ import static org.labs.genesis.dashboard.model.DashboardEnums.*;
 
 class SpringMvcDashboardPhysicalNamesRendererTest {
     @Test
+    void resolvesFiltersAndSortsForSameColumnAggregatesBySelectionAlias() {
+        DashboardQueryPlan plan = new DashboardQueryPlan();
+        plan.setDatabaseId(Constantes.PostgreSQL_ID);
+        plan.setSource(new DashboardDataSource("vente", DashboardSourceType.TABLE));
+        plan.getSelections().add(aggregateSelection("sumMetric", StatisticType.SUM));
+        plan.getSelections().add(aggregateSelection("averageMetric", StatisticType.AVG));
+
+        DashboardFilter sumFilter = new DashboardFilter("vente.montant", ">", 100, DashboardLogicalOperator.AND);
+        sumFilter.setSelectionAlias("sumMetric");
+        DashboardFilter averageFilter = new DashboardFilter("vente.montant", "<", 50, DashboardLogicalOperator.AND);
+        averageFilter.setSelectionAlias("averageMetric");
+        plan.getOptions().getFilters().addAll(java.util.List.of(sumFilter, averageFilter));
+        DashboardSort sumSort = new DashboardSort("vente.montant", DashboardSortDirection.DESC);
+        sumSort.setSelectionAlias("sumMetric");
+        DashboardSort averageSort = new DashboardSort("vente.montant", DashboardSortDirection.ASC);
+        averageSort.setSelectionAlias("averageMetric");
+        plan.getOptions().getSorts().addAll(java.util.List.of(sumSort, averageSort));
+
+        var rendered = SpringMvcDashboardQueryRenderer.render(plan);
+
+        assertTrue(rendered.getSql().contains("HAVING (SUM(\"vente\".\"montant\") > ?1) AND AVG(\"vente\".\"montant\") < ?2"),
+                rendered.getSql());
+        assertTrue(rendered.getSql().contains(
+                "ORDER BY SUM(\"vente\".\"montant\") DESC, AVG(\"vente\".\"montant\") ASC"), rendered.getSql());
+    }
+
+    private static DashboardQuerySelection aggregateSelection(String alias, StatisticType statistic) {
+        DashboardQuerySelection selection = new DashboardQuerySelection();
+        selection.setKey(alias);
+        selection.setColumnName("vente.montant");
+        selection.setAlias(alias);
+        selection.setStatisticExpression(new DashboardStatisticExpression(statistic, "vente.montant", alias, false));
+        return selection;
+    }
+
+    @Test
     void resolvesPhysicalNamesAndAliasesAcrossEveryQueryClause() {
         DashboardQueryPlan plan = new DashboardQueryPlan();
         plan.setDatabaseId(Constantes.PostgreSQL_ID);
