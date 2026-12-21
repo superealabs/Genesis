@@ -4928,7 +4928,7 @@
                 Map<String, DashboardResult> data = new LinkedHashMap<>();
 
                 {{#each dashboardQueries}}
-                data.put("${this.id}", executeQuery("${this.id}", ${this.sqlJava}, ${this.parametersJava}, ${this.aliasesJava}, ${this.limitJava}));
+                data.put(${this.idJava}, executeQuery(${this.idJava}, ${this.sqlJava}, ${this.parametersJava}, ${this.aliasesJava}, ${this.limitJava}));
                 {{/each}}
 
                 return data;
@@ -5089,6 +5089,7 @@
         import org.springframework.web.bind.annotation.GetMapping;
         import org.springframework.web.bind.annotation.RequestMapping;
         import java.util.Map;
+        import java.util.List;
 
         @Controller
         @RequestMapping("/dashboard")
@@ -5102,9 +5103,16 @@
 
             @GetMapping
             public String index(Model model) {
-                Map<String, DashboardService.DashboardResult> results = dashboardService.loadDashboard();
                 model.addAttribute("pageTitle","Dashboard");
-                model.addAttribute("dashboardResults", results);
+                var dashboardResults = dashboardService.loadDashboard();
+  
+                List<String> visualizationIds = ${dashboardVisualizationIdsJava};
+                List<?> dashboardResultsByIndex = visualizationIds
+                      .stream()
+                      .map(dashboardResults::get)
+                      .toList();
+                model.addAttribute("dashboardResults", dashboardResults);
+                model.addAttribute("dashboardResultsByIndex", dashboardResultsByIndex);
                 model.addAttribute("dashboardPages", ${dashboardPagesJava});
 
                 return "dashboard/index";

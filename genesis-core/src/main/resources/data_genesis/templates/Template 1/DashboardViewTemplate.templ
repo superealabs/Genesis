@@ -9,13 +9,13 @@ ${viewAnnotations}
     {{#each dashboardPages}}
     <section class="dashboard-section dashboard-page-sheet"
              data-dashboard-page
-             data-dashboard-page-id="${this.id}"
+             data-dashboard-page-id="${this.idHtmlAttr}"
              data-dashboard-page-index="${this.index}">
 
         <div class="dashboard-header">
             <div>
-                <h2 class="page-title">
-                    ${this.title}
+                <h2 class="page-title" th:inline="none">
+                    ${this.titleHtmlText}
                 </h2>
             </div>
         </div>
@@ -24,24 +24,24 @@ ${viewAnnotations}
 
             {{#each this.visualizations}}
             <article class="dashboard-widget"
-                    data-dashboard-id="${this.id}"
-                    data-dashboard-type="${this.typeLowerCase}"
+                    data-dashboard-id="${this.idHtmlAttr}"
+                    data-dashboard-type="${this.typeLowerCaseHtmlAttr}"
                     data-layout-x="${this.layoutX}"
                     data-layout-y="${this.layoutY}"
                     data-layout-width="${this.layoutWidth}"
                     data-layout-height="${this.layoutHeight}"
-                    data-marker-type="${this.markerType}"
-                     data-legend-x="${this.legendX}"
-                     data-legend-y="${this.legendY}"
-                     data-legend-title="${this.legendTitle}"
-                     data-value-prefix="${this.valuePrefix}"
-                     data-value-suffix="${this.valueSuffix}"
+                    data-marker-type="${this.markerTypeHtmlAttr}"
+                     data-legend-x="${this.legendXHtmlAttr}"
+                     data-legend-y="${this.legendYHtmlAttr}"
+                     data-legend-title="${this.legendTitleHtmlAttr}"
+                     data-value-prefix="${this.valuePrefixHtmlAttr}"
+                     data-value-suffix="${this.valueSuffixHtmlAttr}"
                      data-decimals="${this.decimals}"
-                     data-value-prefix-x="${this.valuePrefixX}"
-                     data-value-suffix-x="${this.valueSuffixX}"
+                     data-value-prefix-x="${this.valuePrefixXHtmlAttr}"
+                     data-value-suffix-x="${this.valueSuffixXHtmlAttr}"
                      data-decimals-x="${this.decimalsX}"
-                     data-value-prefix-y="${this.valuePrefixY}"
-                     data-value-suffix-y="${this.valueSuffixY}"
+                     data-value-prefix-y="${this.valuePrefixYHtmlAttr}"
+                     data-value-suffix-y="${this.valueSuffixYHtmlAttr}"
                      data-decimals-y="${this.decimalsY}"
 
                      style="
@@ -52,7 +52,7 @@ ${viewAnnotations}
                          ">
 
                 <div class="dashboard-widget-header">
-                    <h3>${this.title}</h3>
+                    <h3 th:inline="none">${this.titleHtmlText}</h3>
                 </div>
 
                 <div class="dashboard-widget-content">
@@ -61,11 +61,11 @@ ${viewAnnotations}
                     <div class="dashboard-fields" hidden>
                         {{#each this.fields}}
                         <span class="dashboard-field"
-                              data-key="${this.key}"
-                              data-logical-key="${this.logicalKey}"
-                              data-column="${this.columnName}"
-                              data-label="${this.label}"
-                              data-role="${this.role}">
+                              data-key="${this.keyHtmlAttr}"
+                              data-logical-key="${this.logicalKeyHtmlAttr}"
+                              data-column="${this.columnNameHtmlAttr}"
+                              data-label="${this.labelHtmlAttr}"
+                              data-role="${this.roleHtmlAttr}">
                         </span>
                         {{/each}}{{removeLine}}
                     </div>
@@ -146,9 +146,9 @@ ${viewAnnotations}
                     </div>
 
                     <script type="application/json"
-                            id="dashboard-data-${this.id}"
+                            id="dashboard-data-${this.idHtmlAttr}"
                             th:inline="javascript">
-                        /*[[$[thymeleafDollar]{dashboardResults['${this.id}']}]]*/ null
+                        /*[[$[thymeleafDollar]{dashboardResultsByIndex[${this.renderIndex}]}]]*/ null
                     </script>
                 </div>
 

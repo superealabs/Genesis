@@ -54,6 +54,11 @@ public final class SpringMvcDashboardMetadataProvider {
         metadata.put("hasDashboardPages", !pages.isEmpty());
         metadata.put("hasDashboardVisualizations", !visualizations.isEmpty());
 
+        List<String> visualizationIds = visualizations.stream()
+                .map(item -> String.valueOf(item.get("id")))
+                .toList();
+        metadata.put("dashboardVisualizationIdsJava", renderAliases(visualizationIds));
+
         return metadata;
     }
 
@@ -63,6 +68,8 @@ public final class SpringMvcDashboardMetadataProvider {
         metadata.put("title", valueOrEmpty(page.getTitle()));
         metadata.put("idJava", javaString(page.getId()));
         metadata.put("titleJava", javaString(page.getTitle()));
+        metadata.put("idHtmlAttr", DashboardHtmlEscaper.escapeAttribute(page.getId()));
+        metadata.put("titleHtmlText", DashboardHtmlEscaper.escapeText(page.getTitle()));
         List<Map<String, Object>> pageVisualizations = new ArrayList<>();
         if (page.getVisualizations() != null) {
             for (DashboardVisualizationGenerationModel visualization : page.getVisualizations()) {
@@ -71,6 +78,7 @@ public final class SpringMvcDashboardMetadataProvider {
                 }
                 Map<String, Object> visualizationMetadata = buildVisualizationMetadata(page, visualization);
                 pageVisualizations.add(visualizationMetadata);
+                visualizationMetadata.put("renderIndex", allVisualizations.size());
                 allVisualizations.add(visualizationMetadata);
                 allQueries.add(buildQueryMetadata(page, visualization)
                 );
@@ -86,6 +94,8 @@ public final class SpringMvcDashboardMetadataProvider {
         Map<String, Object> metadata = new HashMap<>();
         metadata.put("id", valueOrEmpty(visualization.getId()));
         metadata.put("title", valueOrEmpty(visualization.getTitle()));
+        metadata.put("idHtmlAttr", DashboardHtmlEscaper.escapeAttribute(visualization.getId()));
+        metadata.put("titleHtmlText", DashboardHtmlEscaper.escapeText(visualization.getTitle()));
         metadata.put("idJava", javaString(visualization.getId()));
         metadata.put("titleJava", javaString(visualization.getTitle()));
         String type = visualization.getType() == null
@@ -116,6 +126,22 @@ public final class SpringMvcDashboardMetadataProvider {
             metadata.put("markerType", optionString(visualization, "markerType").isBlank()? "PIN" :  optionString(visualization, "markerType").toUpperCase(Locale.ROOT));
         } else {
             metadata.put("options", new HashMap<>());
+        }
+
+        for (String key : List.of(
+                "typeLowerCase",
+                "markerType",
+                "legendX",
+                "legendY",
+                "legendTitle",
+                "valuePrefix",
+                "valueSuffix",
+                "valuePrefixX",
+                "valueSuffixX",
+                "valuePrefixY",
+                "valueSuffixY"
+        )) {
+            addHtmlAttribute(metadata, key);
         }
 
         return metadata;
@@ -165,6 +191,7 @@ public final class SpringMvcDashboardMetadataProvider {
         metadata.put("title", valueOrEmpty(visualization.getTitle()));
         metadata.put("pageId", valueOrEmpty(page.getId()));
         metadata.put("type", visualization.getType() == null ? "" : visualization.getType().name());
+        metadata.put("idJava", javaString(visualization.getId()));
         metadata.put("sql", renderedQuery.getSql());
         metadata.put("sqlJava", javaString(renderedQuery.getSql()));
         metadata.put("parametersJava", renderParameters(renderedQuery.getParameters()));
@@ -191,6 +218,11 @@ public final class SpringMvcDashboardMetadataProvider {
             metadata.put("label", valueOrEmpty(selection.getColumnName()));
             metadata.put("role", selection.getRole() == null ? "" : selection.getRole().name());
             metadata.put("statistic", selection.getStatisticExpression() == null || selection.getStatisticExpression().getStatistic() == null ? "" : selection.getStatisticExpression().getStatistic().name());
+            addHtmlAttribute(metadata, "key");
+            addHtmlAttribute(metadata, "columnName");
+            addHtmlAttribute(metadata, "role");
+            addHtmlAttribute(metadata, "logicalKey");
+            addHtmlAttribute(metadata, "label");
 
             result.add(metadata);
         }
@@ -308,27 +340,47 @@ public final class SpringMvcDashboardMetadataProvider {
     }
 
     private static String escapeJava(String value) {
-        return value
-                .replace(
-                        "\\",
-                        "\\\\"
-                )
-                .replace(
-                        "\"",
-                        "\\\""
-                )
-                .replace(
-                        "\r",
-                        "\\r"
-                )
-                .replace(
-                        "\n",
-                        "\\n"
-                )
-                .replace(
-                        "\t",
-                        "\\t"
-                );
+
+        StringBuilder result = new StringBuilder(value.length());
+
+        for (int i = 0; i < value.length(); i++) {
+
+            char c = value.charAt(i);
+
+            switch (c) {
+
+                case '\\' -> result.append("\\\\");
+                case '"' -> result.append("\\\"");
+                case '\r' -> result.append("\\r");
+                case '\n' -> result.append("\\n");
+                case '\t' -> result.append("\\t");
+                case '\b' -> result.append("\\b");
+                case '\f' -> result.append("\\f");
+
+                // Échappements octaux Java empêchant l'interprétation des directives Genesis.
+                case '$' -> result.append("\\044");
+                case '{' -> result.append("\\173");
+                case '}' -> result.append("\\175");
+
+                case '<' -> {
+                    if (i + 1 < value.length() && value.charAt(i + 1) == '#') {
+                        result.append("\\074");
+                    } else {
+                        result.append(c);
+                    }
+                }
+
+                default -> {
+                    if (c < 32 || c == 127) {
+                        result.append(String.format(Locale.ROOT, "\\%03o", (int) c));
+                    } else {
+                        result.append(c);
+                    }
+                }
+            }
+        }
+
+        return result.toString();
     }
 
     private static String valueOrEmpty(String value) {
@@ -356,5 +408,10 @@ public final class SpringMvcDashboardMetadataProvider {
         }
 
         return "java.util.List.of(" + String.join(", ", renderedPages) + ")";
+    }
+
+    private static void addHtmlAttribute(Map<String, Object> metadata, String key) {
+        Object value = metadata.get(key);
+        metadata.put(key + "HtmlAttr", DashboardHtmlEscaper.escapeAttribute(value == null ? "" : value.toString()));
     }
 }
