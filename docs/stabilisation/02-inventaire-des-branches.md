@@ -62,7 +62,7 @@ Chaque fiche répond à quatre questions : que contient la branche, que doit-ell
 ### 2.4. `feat/optim-engine` · `41b550c4`
 
 - **Contient** : 7 commits, 24 fichiers. Moteur adaptatif (≈ 3,1× sur le lot mesuré), `GenesisTemplateEngineAdaptiveTest`, harnais `benchmarks/template-engine/`, `.gitignore`.
-- **Défaut connu** : `stripLeading()` supprime l'indentation initiale dans `{{#each}}`. Le Python généré devient invalide et 80 fichiers sur 250 changent face à `spring-mvc`.
+- **Défaut connu** : `stripLeading()` supprime l'indentation initiale dans `{{#each}}`. Le Python généré devient invalide et 80 fichiers sur 250 changent face à `spring-mvc`. L'appel vient de `dev`, qui a donc le même défaut.
 - **Doit contenir à la fusion** : le « moteur combiné » décrit dans [#306](https://github.com/superealabs/Genesis/issues/306). Il réunit les optimisations, les deux tests de conditions imbriquées de `a7a65085` et la suppression d'**un seul** saut de ligne initial (LF ou CRLF) issue de #277. Rien d'autre que le moteur, ses tests et le harnais de mesure facultatif.
 - **Terminé quand** : PR-31 fusionnée, puis propagée à `spring-mvc` (PR-42) et à la branche API (PR-66) avec des tests verts. #306 est alors fermée.
 

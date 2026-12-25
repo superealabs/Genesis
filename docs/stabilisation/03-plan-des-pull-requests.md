@@ -325,6 +325,8 @@ Objectif : corriger ce qui fausse déjà la génération sur `dev`, avec l'ancie
 
 > `feat/306-moteur-combine` → `dev` · squash · Nomena / Vanille et Ny Antema · Taille L · Issue Refs #306 · Après PR-30
 
+- **Pourquoi** : le moteur optimisé accélère la génération, mais il garde un défaut déjà présent dans `dev` : `stripLeading()` supprime l'indentation au début de chaque tour de `{{#each}}`. Le Python généré peut devenir invalide.
+- **Condition bloquante** : la PR n'est pas fusionnée tant que l'étape 2 et le test Python ci-dessous ne sont pas verts.
 - **À faire** : suivre le plan de #306.
   1. Partir de `41b550c4`. Garder `tokenAt`, le curseur de substitution, le cache limité à 128 plans et l'isolation par thread, avec nettoyage en `finally`.
   2. Remplacer `stripLeading()` par la suppression d'**au plus un** saut initial LF ou CRLF dans `processLoopContent`.
@@ -335,7 +337,8 @@ Objectif : corriger ce qui fausse déjà la génération sur `dev`, avec l'ancie
   - `{{#if outer}}A{{#if inner}}B{{else}}C{{/if}}D{{else}}E{{/if}}`, avec `outer` vrai et `inner` faux, donne `ACD` ;
   - exemple Python de #306 en LF et en CRLF, analysé par `python3 -m py_compile`, puis vérification de la portée ;
   - deux rendus concurrents avec des données différentes, et une exception en cours de rendu ;
-  - tests d'approbation identiques à `dev`, sauf différences qualifiées une à une dans la PR. Les 39 écarts historiques à expliquer de #306 y figurent ;
+  - indentation conservée à chaque tour, y compris dans les boucles imbriquées, avec des espaces et des tabulations ;
+  - tests d'approbation identiques à `dev`, sauf différences qualifiées une à une dans la PR. Les changements d'indentation dus à l'étape 2 en font partie. Les 39 écarts historiques à expliquer de #306 y figurent ;
   - mesure selon le protocole de #306 (5 JVM neuves par variante, ordre alterné, JDK et mémoire fixés) : gain ≥ 1,5× sur le lot en deux passes. Données brutes jointes.
 - **Suite** : #306 est fermée après PR-42 et PR-66b, quand les deux branches d'intégration utilisent le nouveau moteur avec des tests verts.
 
