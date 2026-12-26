@@ -1,5 +1,6 @@
 package merge;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.labs.genesis.merge.FileMergeInput;
 import org.labs.genesis.merge.MergeOutcome;
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 
+@Disabled("Temporaire : lit des fichiers présents uniquement sur le poste de leur auteur")
 public class MergeTest {
 
     @Test

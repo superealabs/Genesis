@@ -1,5 +1,6 @@
 package project;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.labs.genesis.config.Constantes;
 import org.labs.genesis.config.ProjectGenerationContext;
@@ -17,6 +18,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@Disabled("Temporaire : nécessite des bases et des dossiers propres à un poste de développement")
 public class GenesisCoreTest {
     private static Map<String, Object> createRoute(String id, String uri, String path, String method) {
         Map<String, Object> route = new HashMap<>();
