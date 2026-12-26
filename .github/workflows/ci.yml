@@ -1,0 +1,122 @@
+# CI de Genesis, palier L0 (PR-03). Voir docs/stabilisation/05-integration-continue.md.
+# Seul le check « CI / gate » est exigé par les rulesets : il résume toutes les tâches.
+# Les actions sont épinglées par SHA complet ; Dependabot les tient à jour.
+name: CI
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [dev, main, spring-mvc, "integration/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  l0-build:
+    name: L0 · build et tests unitaires
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      # Une seule exécution : build de tous les modules, JAR de la CLI et vérification du plugin.
+      # Le filtre --tests s'applique à :genesis-core:test, que build réutilise.
+      - name: Build, tests portables de Core, CLI et plugin IntelliJ
+        # Liste explicite tant que PR-04 n'a pas marqué les tests non portables (tag « local »).
+        run: >
+          ./gradlew :genesis-core:test
+          --tests 'engine.*'
+          --tests 'utils.*'
+          --tests 'frontend.VueParentChildFormTest'
+          --tests 'org.labs.genesis.config.*'
+          --tests 'org.labs.genesis.connexion.ScriptDatabaseGenerationTest'
+          build
+          :genesis-cli:shadowJar
+          :genesis-intellij:verifyPlugin
+
+      - name: Rapports JUnit dans le résumé
+        if: always()
+        uses: mikepenz/action-junit-report@a16be3a69023e9bd7e748ede768b3282ea7b30ce # v6.7.1
+        with:
+          report_paths: "**/build/test-results/test/*.xml"
+          annotate_only: true
+          detailed_summary: true
+          include_passed: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: l0-rapports
+          path: |
+            **/build/test-results/**/*.xml
+            **/build/reports/tests/
+            genesis-intellij/build/reports/pluginVerifier/
+          retention-days: 14
+
+  l0-secrets:
+    name: L0 · secrets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: "8.30.1"
+      GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Installer gitleaks (empreinte vérifiée)
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum -c -
+          tar -xzf "${archive}" gitleaks
+      - name: Chercher des secrets dans les commits ajoutés
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          # Sur PR et sur push : seulement les commits nouveaux.
+          # Lancement manuel ou premier push d'une branche : tout l'historique.
+          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ]; then
+            range="$BASE..$HEAD"
+          else
+            range="$HEAD"
+          fi
+          echo "Commits analysés : $range"
+          ./gitleaks git --log-opts="$range" --redact --no-banner --exit-code 1
+
+  dependances:
+    name: Revue des dépendances
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  gate:
+    name: gate
+    if: always()
+    needs: [l0-build, l0-secrets, dependances]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Vérifier que rien n'a échoué
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq .
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success" or .result == "skipped")'

@@ -1,0 +1,3 @@
+# Lanceurs Gradle : fins de ligne propres à chaque système
+/gradlew        text eol=lf
+/gradlew.bat    text eol=crlf
