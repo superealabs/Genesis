@@ -24,8 +24,8 @@ public class FrontendGenerationModel {
     private int viewsId;
 
     public FrontendGenerationModel(ProjectGenerationContext context) {
-        this.port = Integer.parseInt(context.getFrontendPort());
-        this.useFrontend = context.isGenerateFrontendApp();
+        this.useFrontend = isFrontendRequested(context);
+        this.port = resolvePort(context);
         if (context.getFrontendFramework() != null) {
             this.frameworkId = context.getFrontendFramework().getId();
         }
@@ -46,9 +46,33 @@ public class FrontendGenerationModel {
         }
     }
 
+    private static boolean isFrontendRequested(ProjectGenerationContext context) {
+        return context.isGenerateFrontendApp() && context.getFrontendFramework() != null;
+    }
+
+    /**
+     * @return le port du frontend, ou 0 s'il est inutilisable et qu'aucun frontend n'est demandé
+     * @throws IllegalArgumentException si un frontend est demandé avec un port inutilisable
+     */
+    public static int resolvePort(ProjectGenerationContext context) {
+        String port = context.getFrontendPort();
+        try {
+            int value = Integer.parseInt(port);
+            if (value >= 1 && value <= 65535) {
+                return value;
+            }
+        } catch (NumberFormatException ignored) {
+            // Même traitement qu'un port hors limites.
+        }
+        if (isFrontendRequested(context)) {
+            throw new IllegalArgumentException("Port du frontend invalide : « " + port + " ». Choisir un nombre entre 1 et 65535.");
+        }
+        return 0;
+    }
+
     @JsonIgnore
     public String getPortString() {
-        return port + "";
+        return port > 0 ? String.valueOf(port) : null;
     }
 
     public void addToContext(ProjectGenerationContext context) throws IOException {

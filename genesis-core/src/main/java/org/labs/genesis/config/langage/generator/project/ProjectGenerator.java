@@ -12,6 +12,7 @@ import org.labs.genesis.config.langage.generator.framework.GenesisGenerator;
 import org.labs.genesis.config.langage.generator.indicator.NoOpProgressReporter;
 import org.labs.genesis.config.langage.generator.indicator.ProgressReporter;
 import org.labs.genesis.config.langage.generator.sync.builder.GenesisContextBuilder;
+import org.labs.genesis.config.langage.generator.sync.models.FrontendGenerationModel;
 import org.labs.genesis.config.langage.generator.sync.models.GenesisContextModel;
 import org.labs.genesis.connexion.model.ColumnMetadata;
 import org.labs.genesis.connexion.model.RelationParameter;
@@ -753,7 +754,7 @@ public class ProjectGenerator {
 
     public void initGit(ProjectGenerationContext context) throws Exception {
         GitConfiguration config = context.getGitConfiguration();
-        if(!config.isUseGit()) return;
+        if(config == null || !config.isUseGit()) return;
 
         Framework framework = context.getFramework();
         FrontendFramework frontendFramework = context.getFrontendFramework();
@@ -789,7 +790,7 @@ public class ProjectGenerator {
 
     public void addDockerConfiguration(ProjectGenerationContext context) throws Exception {
         DockerConfiguration config = context.getDockerConfiguration();
-        if(!config.isUseDocker()) return;
+        if(config == null || !config.isUseDocker()) return;
 
         Framework framework = context.getFramework();
         FrontendFramework frontendFramework = context.getFrontendFramework();
@@ -829,6 +830,7 @@ public class ProjectGenerator {
     }
 
     public void generateProject(ProjectGenerationContext context, ProgressReporter indicator) throws Exception {
+        FrontendGenerationModel.resolvePort(context);
         if (context.isGenerateProjectStructure()) {
             generateFullProject(context, indicator);
             generateGenesisfile(context, indicator);
