@@ -107,7 +107,7 @@ Les stages sont terminés. Les quatre stagiaires ont confirmé le 20 décembre 2
 
 | Personne | Compte GitHub | Périmètre | PR pressenties |
 |---|---|---|---|
-| **Nomena Vahatriniaina** | `Nomena-1918` | Mainteneur. Gouvernance, CI, moteur, métadonnées SQL, livraison. Relit toutes les PR qui touchent `genesis-core`. | PR-01 à PR-09, PR-10, PR-17, PR-18, PR-21, PR-23, PR-25, PR-30 à PR-33, PR-80, PR-90, PR-95, PR-100, PR-101 |
+| **Nomena Vahatriniaina** | `Nomena-1918` | Mainteneur. Gouvernance, CI, moteur, métadonnées SQL, livraison. Relit toutes les PR qui touchent `genesis-core`. | PR-01 à PR-09, PR-10, PR-15b, PR-17, PR-18, PR-21, PR-23, PR-25, PR-30 à PR-33, PR-80, PR-90, PR-95, PR-100, PR-101 |
 | **Vanille Anderson** | `VanilleSoa` | Spring MVC, dashboard MVC, `genesis-api`, Oracle. | PR-13, PR-15, PR-16, PR-18b, PR-19, PR-40, PR-42, PR-46 à PR-48, PR-50 à PR-52, PR-54, PR-55, PR-64, PR-91, PR-92, PR-94a |
 | **Myah Rakoto Andrianohavy** | `AlphaTech23` | Dashboard commun, IntelliJ, REST/.NET, multi-FK, secrets, SQL Server. | PR-12, PR-14, PR-22, PR-40b, PR-41, PR-43 à PR-45, PR-49, PR-53, PR-81, PR-82, PR-93 |
 | **Ny Antema Ranaivosolohery** | `WesleyRS-creator` | `genesis-sdk-web`, extension VS Code. | PR-60 à PR-63, PR-66, PR-67 |

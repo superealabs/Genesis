@@ -23,7 +23,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 **Responsable** Nomena · **Avant** toute autre action
 
 - ~~Chaque personne du [tableau des responsables](../ROADMAP-STABILISATION.md#5-qui-fait-quoi) confirme son temps disponible.~~ **Fait le 20 décembre 2026** : les quatre stagiaires sont disponibles, 1 à 2 heures par jour, bénévolement.
-- Ouvrir les issues N-01 à N-27 (R-9), les milestones J0 à J8, les libellés et le Project « Stabilisation » (R-6).
+- Ouvrir les issues N-01 à N-27 et N-29 (R-9), les milestones J0 à J8, les libellés et le Project « Stabilisation » (R-6).
 
 ### PR-01 · Publier la feuille de route V3
 
@@ -121,7 +121,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 | R-6 | Organisation du travail | Milestones J0–J8, libellés de l'annexe D, Project « Stabilisation » avec colonnes À faire / En cours / En relecture / Fusionné / Vérifié après fusion. |
 | R-7 | Photographie de référence | **Fait le 21 décembre 2026.** L0 de Core (78 tests, 19 échecs dus à l'environnement, 7 classes portables vertes) et génération Spring REST de Bibliothèque (311 fichiers, compilation Maven, 41/41 listes conformes). Rapports dans la release brouillon `reference-dev-54ac8a9f`, visible des membres ayant le droit d'écriture. Tout écart futur se mesure par rapport à elle. |
 | R-8 | Rôles du dépôt | Décision Q-03. `admin` : `Nomena-1918`, `WesleyRS-creator`. `maintain` : `VanilleSoa`, `AlphaTech23`, `tookNyAina0907`. `write` : tous les autres contributeurs (11 administrateurs et 7 `maintain` actuels). `read` inchangé (`Dinamx`, `Pymkly`). `FanantenanaR` reste administrateur en tant que propriétaire de l'organisation `superealabs` (accepté par Nomena). Vérifier ensuite avec `gh api repos/superealabs/Genesis/collaborators`. |
-| R-9 | Issues N-01 à N-27 | Voir l'annexe A. Tout constat ultérieur suit la règle D-09 ([annexe A, section 5](annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09)). |
+| R-9 | Issues N-01 à N-27 et N-29 | Voir l'annexe A. Tout constat ultérieur suit la règle D-09 ([annexe A, section 5](annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09)). |
 
 **J0 est terminé** quand R-1 est actif, `CI / gate` est vert et obligatoire sur `dev`, PR-01 à PR-09 sont fusionnées et R-7 est archivé.
 
@@ -188,8 +188,25 @@ Objectif : corriger ce qui fausse déjà la génération sur `dev`, avec l'ancie
 > `fix/n02-backend-sans-frontend` → `dev` · squash · Vanille / Myah · Taille S · Issues Closes N-02, Closes N-25
 
 - **Pourquoi** : `FrontendGenerationModel.java:27` applique `Integer.parseInt` à un port nul. La génération échoue en laissant 328 fichiers partiels. De même, `ProjectGenerator.initGit` lève une `NullPointerException` sans `GitConfiguration` (N-25).
-- **À faire** : ne construire la configuration frontend que si un frontend est demandé. En cas d'échec, ne rien publier : passer par le répertoire temporaire, comme dans l'API.
-- **Tests exigés** : port absent, vide, invalide et valide, croisés avec frontend activé et désactivé. Contexte sans configuration Git ni Docker : génération réussie, Git et Docker considérés comme désactivés. Après un échec provoqué, le dernier projet publié reste intact.
+- **À faire** : ne construire la configuration frontend que si un frontend est demandé. Le nettoyage après un échec est traité par PR-15b.
+- **Tests exigés** : port absent, vide, invalide et valide, croisés avec frontend activé et désactivé. Contexte sans configuration Git ni Docker : génération réussie, Git et Docker considérés comme désactivés.
+
+### PR-15b · Rendre la génération de projet atomique
+
+> `fix/n29-generation-atomique` → `dev` · squash · Nomena / Vanille · Taille M · PR [#326](https://github.com/superealabs/Genesis/pull/326) · Issue Closes N-29
+
+- **Pourquoi** : la génération écrit directement dans la destination, le code d'abord et la configuration ensuite. Une erreur laisse donc un projet incomplet, impossible à démarrer, que l'assistant IntelliJ propose quand même d'ouvrir. Le bouton « Annuler » n'interrompt rien.
+- **À faire** :
+  - générer dans un dossier caché voisin de la destination (`.genesis-xxxx`), puis déplacer le résultat en cas de succès et supprimer le dossier en cas d'erreur ou d'annulation ;
+  - refuser, avant toute écriture, une destination qui existe et n'est pas vide ;
+  - traiter plusieurs projets en tout ou rien ;
+  - faire Git local et Docker avant le déplacement, l'environnement Python, le dépôt GitHub et le push après. Un échec de ces dernières étapes garde le projet et affiche un avertissement ;
+  - supprimer à la génération suivante le dossier laissé par un arrêt brutal, reconnu grâce à un verrou de fichier ;
+  - dans IntelliJ, n'ouvrir le projet qu'après un succès et garder la saisie après un échec. Même comportement dans la CLI.
+- **Hors périmètre** : la synchronisation et l'option « composants seuls » de la CLI modifient un projet existant. Elles demandent une sauvegarde puis une restauration, dans une autre PR.
+- **Point d'attention** : la PR #323 change l'arborescence de sortie. Reprendre sa méthode `getDestinationParentFolder()` à l'identique pour limiter les conflits.
+- **Tests exigés** : erreur au milieu de la génération, erreur de Git, annulation et deuxième projet en erreur, avec une destination restée dans son état initial. Dossier existant préservé. Seconde tentative réussie. Dossier abandonné supprimé, dossier d'une génération en cours conservé. Fichiers identiques à ceux de `dev` après un succès.
+- **Terminé quand** : ces tests sont verts et, dans IntelliJ, un échec n'ouvre rien et une seconde tentative réussit.
 
 ### PR-16 · Supprimer le mot de passe administrateur universel (REST)
 
