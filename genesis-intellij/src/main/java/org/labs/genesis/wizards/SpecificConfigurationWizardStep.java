@@ -6,10 +6,9 @@ import com.intellij.openapi.ui.Messages;
 import org.labs.genesis.config.Constantes;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.progress.ProgressManager;
-import com.intellij.openapi.progress.Task;
-import com.intellij.openapi.progress.ProgressIndicator;
+import com.intellij.openapi.progress.ProcessCanceledException;
+import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.ui.Messages;
-import org.jetbrains.annotations.NotNull;
 import org.labs.genesis.config.ProjectGenerationContext;
 import org.labs.genesis.config.langage.Framework;
 import org.labs.genesis.config.langage.generator.indicator.ProgressReporter;
@@ -30,10 +29,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.sql.Connection;
+import java.util.concurrent.CancellationException;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 public class SpecificConfigurationWizardStep extends ModuleWizardStep {
+    private static final Logger LOG = Logger.getInstance(SpecificConfigurationWizardStep.class);
+
     private final SpecificConfigurationForm specificConfigurationForm;
     private final GenerationContextManager generationContextManager;
     private final ProjectGenerator projectGenerator = new ProjectGenerator();
@@ -180,59 +182,33 @@ public class SpecificConfigurationWizardStep extends ModuleWizardStep {
         if (project == null) {
             throw new IllegalStateException("Impossible de déterminer le contexte Project IntelliJ.");
         }
+        List<String> warnings;
         try {
-
-            ProgressManager.getInstance().run(
-                    new Task.Modal(project, "Génération du Projet", true) {
-
-                        @Override
-                        public void run(@NotNull ProgressIndicator indicator) {
-                            IntelliJProgressAdapter processIndicator =
-                                    new IntelliJProgressAdapter(indicator);
-
-                            processIndicator.setProgress(0, "Processing ...");
-
-                            try {
-                                generateProject(processIndicator);
-
-                                processIndicator.setProgress(
-                                        1,
-                                        "Generation complete"
-                                );
-
-                            } catch (Exception e) {
-                                throw new RuntimeException(
-                                        "Project generation failed: "
-                                                + e.getMessage(),
-                                        e
-                                );
-                            }
-                        }
-                    }
-            );
-
-            GenesisProjectOpener.openGeneratedProject(project, generationContextManager.getContext());
-
+            warnings = ProgressManager.getInstance().runProcessWithProgressSynchronously(
+                    () -> generateProjects(new IntelliJProgressAdapter(ProgressManager.getInstance().getProgressIndicator())),
+                    "Génération du Projet", true, project);
+        } catch (CancellationException e) {
+            throw new ProcessCanceledException(e);
         } catch (Exception e) {
-
+            LOG.warn("Project generation failed", e);
             Messages.showErrorDialog(
                     project,
-                    "Une erreur inattendue est survenue lors de la génération : "
+                    "La génération a échoué, aucun projet n'a été créé :\n"
                             + e.getMessage()
                             + "\n\n"
-                            + "Veuillez consulter la console d'exécution ou les "
-                            + "**logs d'IntelliJ** pour plus de détails "
-                            + "(Help -> Show Log in Explorer/Finder).",
+                            + "Vous pouvez corriger la configuration et réessayer. Les détails sont dans les "
+                            + "logs d'IntelliJ (Help -> Show Log in Explorer/Finder).",
                     "Échec de la Génération du Projet"
             );
-
-            throw new RuntimeException(
-                    "Project generation failed: " + e.getMessage(),
-                    e
-            );
+            throw new ProcessCanceledException(e);
         }
+
+        if (!warnings.isEmpty()) {
+            Messages.showWarningDialog(project, String.join("\n\n", warnings), "Projet Généré avec des Avertissements");
+        }
+        GenesisProjectOpener.openGeneratedProject(project, generationContextManager.getContext());
     }
-    
+
     public void updateDataModelMulti(){
         try {
             if(multivalidate()) {
@@ -505,18 +481,12 @@ public class SpecificConfigurationWizardStep extends ModuleWizardStep {
         }
     }
 
-    private void generateProject(ProgressReporter indicator) throws Exception {
+    private List<String> generateProjects(ProgressReporter indicator) throws Exception {
         try {
-            if(listProjectGenerationContexts.isEmpty()){
-                projectGenerator.generateProject(generationContextManager.getContext(), indicator);
-            }else{
-                for(ProjectGenerationContext newProjectGenerationContext : listProjectGenerationContexts){
-                    projectGenerator.generateProject(newProjectGenerationContext, indicator);
-                }
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-            throw new RuntimeException("Project generation failed: " + e.getMessage(), e);
+            List<ProjectGenerationContext> contexts = listProjectGenerationContexts.isEmpty()
+                    ? List.of(generationContextManager.getContext())
+                    : listProjectGenerationContexts;
+            return projectGenerator.generateProjects(contexts, indicator);
         } finally {
             Connection con = generationContextManager.getContext().getConnection();
             if(con!=null) con.close();
