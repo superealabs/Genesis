@@ -204,8 +204,8 @@ export default function GenericFormBuilder<T extends Record<string, any>>({
         });
         Object.keys(payload).forEach(key => {
             if (payload[key] === ''
-                    || payload[key] === undefined
-                    || (payload[key] === null && !['Uint8Array', 'file'].includes(fields[key]?.type))) {
+                || payload[key] === undefined
+                || (payload[key] === null && !['Uint8Array', 'file'].includes(fields[key]?.type))) {
                 delete payload[key];
             }
         });
@@ -447,38 +447,98 @@ export default function GenericFormBuilder<T extends Record<string, any>>({
                                                 <input
                                                     type="file"
                                                     accept={config.accept}
-                                                    onChange={(e) => handleChange(key, e.target.files?.[0] ?? null)}
-                                                />
-                                                <img
-                                                    src={bytesToUrl(formData[key] as number[])}
-                                                    alt={key}
-                                                    style={{
-                                                        maxWidth: "200px",
-                                                        maxHeight: "200px",
-                                                        objectFit: "contain"
                                                     onChange={(e) => {
                                                         const file = e.target.files?.[0] ?? null;
                                                         e.target.value = '';
                                                         void handleChange(key, file);
                                                     }}
                                                 />
+
+                                                {value && isImageContent(value) && (
+                                                    <img
+                                                        src={buildFileSource(value)}
+                                                        alt={getGeneratedFileName(value)}
+                                                        style={{
+                                                            maxWidth: "200px",
+                                                            maxHeight: "200px",
+                                                            objectFit: "contain"
+                                                        }}
+                                                    />
+                                                )}
+
                                                 {value ? (
-                                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, flexWrap: 'wrap' }}>
+                                                    <Box
+                                                        sx={{
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            gap: 1,
+                                                            mt: 1,
+                                                            flexWrap: 'wrap'
+                                                        }}
+                                                    >
                                                         {isImageContent(value) ? (
-                                                            <Button type="button" onClick={() => setPreview({ source: buildFileSource(value), alt: getGeneratedFileName(value) })} sx={{ p: 0, minWidth: 0 }} aria-label={`Prévisualiser ${getGeneratedFileName(value)}`}>
-                                                                <img src={buildFileSource(value)} alt={getGeneratedFileName(value)} style={{ maxWidth: 200, maxHeight: 140, objectFit: 'contain' }} />
+                                                            <Button
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setPreview({
+                                                                        source: buildFileSource(value),
+                                                                        alt: getGeneratedFileName(value)
+                                                                    })
+                                                                }
+                                                                sx={{ p: 0, minWidth: 0 }}
+                                                                aria-label={`Prévisualiser ${getGeneratedFileName(value)}`}
+                                                            >
+                                                                <img
+                                                                    src={buildFileSource(value)}
+                                                                    alt={getGeneratedFileName(value)}
+                                                                    style={{
+                                                                        maxWidth: 200,
+                                                                        maxHeight: 140,
+                                                                        objectFit: 'contain'
+                                                                    }}
+                                                                />
                                                             </Button>
                                                         ) : (
-                                                            <>
-                                                                <Typography variant="body2"><strong>{getFileTypeLabel(value)}</strong> {getGeneratedFileName(value)} ({getFileSize(value)})</Typography>
-                                                            </>
+                                                            <Typography variant="body2">
+                                                                <strong>{getFileTypeLabel(value)}</strong>{' '}
+                                                                {getGeneratedFileName(value)} ({getFileSize(value)})
+                                                            </Typography>
                                                         )}
-                                                        {isImageContent(value) && <Typography variant="caption" color="text.secondary">{getFileSize(value)}</Typography>}
-                                                        <Button type="button" size="small" startIcon={<Download />} onClick={() => handleDownload(value)}>
-                                                            {downloadedFile === getGeneratedFileName(value) ? 'Téléchargement…' : t('messages.common.download', { defaultValue: 'Télécharger' })}
+
+                                                        {isImageContent(value) && (
+                                                            <Typography variant="caption" color="text.secondary">
+                                                                {getFileSize(value)}
+                                                            </Typography>
+                                                        )}
+
+                                                        <Button
+                                                            type="button"
+                                                            size="small"
+                                                            startIcon={<Download />}
+                                                            onClick={() => handleDownload(value)}
+                                                        >
+                                                            {downloadedFile === getGeneratedFileName(value)
+                                                                ? 'Téléchargement…'
+                                                                : t('messages.common.download', {
+                                                                    defaultValue: 'Télécharger'
+                                                                })}
                                                         </Button>
-                                                        <Button type="button" size="small" color="error" startIcon={<DeleteOutline />} onClick={() => setFormData((prev) => ({ ...prev, [key]: null }))}>
-                                                            {t('messages.common.deleteFile', { defaultValue: 'Supprimer le fichier' })}
+
+                                                        <Button
+                                                            type="button"
+                                                            size="small"
+                                                            color="error"
+                                                            startIcon={<DeleteOutline />}
+                                                            onClick={() =>
+                                                                setFormData((prev) => ({
+                                                                    ...prev,
+                                                                    [key]: null
+                                                                }))
+                                                            }
+                                                        >
+                                                            {t('messages.common.deleteFile', {
+                                                                defaultValue: 'Supprimer le fichier'
+                                                            })}
                                                         </Button>
                                                     </Box>
                                                 ) : null}

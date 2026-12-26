@@ -7,7 +7,7 @@
         build:
           context: ./${frontendDir}
           dockerfile: Dockerfile
-        container_name: frontend
+        container_name: ${frontendContainer}
         ports:
           - "$[FRONTEND_PORT]:${frontendPort}"{{/if}}
         {{#if isFrontendDockerized and frontendHasEnvFile}}env_file:
@@ -27,7 +27,7 @@
         build:
           context: ./${backendDir}
           dockerfile: Dockerfile
-        container_name: backend
+        container_name: ${backendContainer}
         ports:
           - "$[BACKEND_PORT]:${backendPort}"{{/if}}
         {{#if isBackendDockerized}}env_file:
