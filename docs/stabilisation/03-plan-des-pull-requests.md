@@ -193,7 +193,7 @@ Objectif : corriger ce qui fausse déjà la génération sur `dev`, avec l'ancie
 
 ### PR-15b · Rendre la génération de projet atomique
 
-> `fix/n29-generation-atomique` → `dev` · squash · Nomena / Vanille · Taille M · PR [#326](https://github.com/superealabs/Genesis/pull/326) · Issue Closes N-29
+> `fix/n29-generation-atomique` → `dev` · squash · Nomena / Vanille · Taille M · PR [#326](https://github.com/superealabs/Genesis/pull/326) · Issue Closes N-29 · Après PR-15
 
 - **Pourquoi** : la génération écrit directement dans la destination, le code d'abord et la configuration ensuite. Une erreur laisse donc un projet incomplet, impossible à démarrer, que l'assistant IntelliJ propose quand même d'ouvrir. Le bouton « Annuler » n'interrompt rien.
 - **À faire** :
@@ -205,6 +205,7 @@ Objectif : corriger ce qui fausse déjà la génération sur `dev`, avec l'ancie
   - dans IntelliJ, n'ouvrir le projet qu'après un succès et garder la saisie après un échec. Même comportement dans la CLI.
 - **Hors périmètre** : la synchronisation et l'option « composants seuls » de la CLI modifient un projet existant. Elles demandent une sauvegarde puis une restauration, dans une autre PR.
 - **Point d'attention** : la PR #323 change l'arborescence de sortie. Reprendre sa méthode `getDestinationParentFolder()` à l'identique pour limiter les conflits.
+- **Ordre de fusion** : PR-15 d'abord. Tant que N-02 et N-25 ne sont pas corrigés, la CLI échoue à chaque génération complète. Avec PR-15b seule, elle ne laisserait plus aucun fichier.
 - **Tests exigés** : erreur au milieu de la génération, erreur de Git, annulation et deuxième projet en erreur, avec une destination restée dans son état initial. Dossier existant préservé. Seconde tentative réussie. Dossier abandonné supprimé, dossier d'une génération en cours conservé. Fichiers identiques à ceux de `dev` après un succès.
 - **Terminé quand** : ces tests sont verts et, dans IntelliJ, un échec n'ouvre rien et une seconde tentative réussit.
 
