@@ -67,6 +67,7 @@ public class SpecificConfigurationForm {
     private JLabel labelListProject;
     private JButton addSpecificConfigurationButton;
     private final List<ProjectGenerationContext> listProjectGenerationContexts ;
+    private Framework configuredFramework;
 
 
     public SpecificConfigurationForm(List<ProjectGenerationContext> listProjectGenerationContexts) {
@@ -142,6 +143,10 @@ public class SpecificConfigurationForm {
     }
 
     public void updateFormWithFramework(Framework framework) {
+        if (framework != null && framework == configuredFramework) {
+            return; // Retour sur l'étape sans changer de framework : conserver les choix de l'utilisateur
+        }
+        configuredFramework = framework;
         hideAllDependentComponents();
 
         if (framework != null) {
@@ -252,26 +257,30 @@ public class SpecificConfigurationForm {
         });
     }
 
+    private void populateOptions(JComboBox<String> comboBox, Framework framework, String variableName) {
+        comboBox.removeAllItems();
+        framework.getConfigurations().stream()
+                .filter(config -> variableName.equals(config.getVariableName()))
+                .forEach(config -> {
+                    config.getOptions().forEach(comboBox::addItem);
+                    if (config.getDefaultOption() != null) {
+                        comboBox.setSelectedItem(config.getDefaultOption());
+                    }
+                });
+    }
+
     private void configureLoggingLevel(Framework framework) {
         loggingLevelLabel.setVisible(true);
         loggingLevelOptions.setVisible(true);
 
-        loggingLevelOptions.removeAllItems();
-        framework.getConfigurations().stream()
-                .filter(config -> "loggingLevel".equals(config.getVariableName()))
-                .flatMap(config -> config.getOptions().stream())
-                .forEach(option -> loggingLevelOptions.addItem(option));
+        populateOptions(loggingLevelOptions, framework, "loggingLevel");
     }
 
     private void configureSecurityType(Framework framework) {
         securityTypeLabel.setVisible(true);
         securityTypeOptions.setVisible(true);
 
-        securityTypeOptions.removeAllItems();
-        framework.getConfigurations().stream()
-                .filter(config -> "securityType".equals(config.getVariableName()))
-                .flatMap(config -> config.getOptions().stream())
-                .forEach(option -> securityTypeOptions.addItem(option));
+        populateOptions(securityTypeOptions, framework, "securityType");
     }
 
     private void configureCacheProviderShow(){
@@ -281,11 +290,7 @@ public class SpecificConfigurationForm {
         cacheProviderLabel.setVisible(true);
         cacheProviderOptions.setVisible(true);
 
-        cacheProviderOptions.removeAllItems();
-        framework.getConfigurations().stream()
-                .filter(config -> "cacheProvider".equals(config.getVariableName()))
-                .flatMap(config -> config.getOptions().stream())
-                .forEach(option -> cacheProviderOptions.addItem(option));
+        populateOptions(cacheProviderOptions, framework, "cacheProvider");
 
         // Add ActionListener to cacheProviderOptions
         cacheProviderOptions.addActionListener(e -> {
@@ -378,11 +383,7 @@ public class SpecificConfigurationForm {
             hibernateDDLAutoLabel.setVisible(true);
             ddlAutoOptions.setVisible(true);
 
-            ddlAutoOptions.removeAllItems();
-            framework.getConfigurations().stream()
-                    .filter(config -> "hibernateDdlAuto".equals(config.getVariableName()))
-                    .flatMap(config -> config.getOptions().stream())
-                    .forEach(option -> ddlAutoOptions.addItem(option));
+            populateOptions(ddlAutoOptions, framework, "hibernateDdlAuto");
         }
     }
 
