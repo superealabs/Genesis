@@ -1,0 +1,32 @@
+name: Anomalie
+description: Un comportement incorrect de Genesis ou d'un projet généré
+labels: ["type: anomalie"]
+body:
+  - type: textarea
+    id: constat
+    attributes:
+      label: Constat
+      description: Ce qui se passe, avec le SHA testé et la commande ou le parcours qui le reproduit.
+    validations: { required: true }
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Comportement attendu
+    validations: { required: true }
+  - type: dropdown
+    id: point-entree
+    attributes:
+      label: Point d'entrée
+      options: [IntelliJ, VS Code, CLI, API, Playground, Core directement]
+  - type: input
+    id: combinaison
+    attributes:
+      label: Combinaison
+      description: "SGBD, source, framework, build, frontend, options. Exemple : pg16-jdbc-springrest-maven-vue-jwt"
+  - type: textarea
+    id: criteres
+    attributes:
+      label: Critères de validation
+      description: Cases à cocher. Chacune doit devenir un test.
+      value: "- [ ] "
+    validations: { required: true }

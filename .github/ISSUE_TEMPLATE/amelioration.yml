@@ -1,0 +1,28 @@
+name: Amélioration
+description: Une nouvelle capacité ou l'amélioration d'une capacité existante
+labels: ["type: amélioration"]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Besoin
+      description: Qui en a besoin, dans quel parcours, et ce qui manque aujourd'hui.
+    validations: { required: true }
+  - type: textarea
+    id: proposition
+    attributes:
+      label: Proposition
+      description: Le comportement souhaité. Indiquer ce qui existe déjà et peut être réutilisé.
+    validations: { required: true }
+  - type: dropdown
+    id: point-entree
+    attributes:
+      label: Point d'entrée
+      options: [IntelliJ, VS Code, CLI, API, Playground, Core directement]
+  - type: textarea
+    id: criteres
+    attributes:
+      label: Critères de validation
+      description: Cases à cocher. Chacune doit devenir un test.
+      value: "- [ ] "
+    validations: { required: true }

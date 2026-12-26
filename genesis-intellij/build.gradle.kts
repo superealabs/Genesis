@@ -1,7 +1,6 @@
 val projectVersion = rootProject.version
 
 plugins {
-    id("org.jetbrains.kotlin.jvm") version "1.9.24"
     id("org.jetbrains.intellij.platform") version "2.16.0"
 }
 
@@ -41,6 +40,14 @@ intellijPlatform {
 
     publishing {
         token.set(System.getenv("PUBLISH_TOKEN"))
+    }
+
+    // Vérifie le plugin contre l'IDE de compilation, déjà téléchargé.
+    // Les bornes sinceBuild / untilBuild seront couvertes par PR-40b.
+    pluginVerification {
+        ides {
+            current()
+        }
     }
 }
 
