@@ -124,6 +124,19 @@ public class SyncGenerator extends ProjectGenerator {
 
 
     @Override
+    public void generateProject(ProjectGenerationContext context, ProgressReporter indicator) throws Exception {
+        generateInPlace(context, indicator);
+    }
+
+    @Override
+    protected void generateProjectFiles(ProjectGenerationContext context, List<TableMetadata> entities, ProgressReporter indicator) throws Exception {
+        super.generateProjectFiles(context, entities, indicator);
+        if (context.isGenerateProjectStructure()) {
+            setupPythonEnvironment(context, indicator);
+        }
+    }
+
+    @Override
     protected void generateFullProject(ProjectGenerationContext context, ProgressReporter indicator) throws Exception {
         if (evaluationContext == null) {
             throw new IllegalStateException("Evaluation context is not set. Please run evaluateDatabaseChanges before generating the project.");
