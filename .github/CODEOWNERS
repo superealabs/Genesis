@@ -1,0 +1,18 @@
+# Relecteurs demandés automatiquement (décision R-1, annexe D de la feuille de route).
+# La dernière règle qui correspond l'emporte. L'approbation d'un seul des
+# propriétaires listés suffit. Chaque règle nomme au moins deux personnes :
+# l'auteur d'une PR ne peut pas l'approuver lui-même.
+*                                                       @Nomena-1918 @WesleyRS-creator @VanilleSoa
+/.github/                                               @Nomena-1918 @WesleyRS-creator
+/docs/                                                  @Nomena-1918 @VanilleSoa
+/sample-db/                                             @Nomena-1918 @VanilleSoa
+/genesis-core/                                          @Nomena-1918 @VanilleSoa
+/genesis-core/src/main/java/org/labs/genesis/dashboard/ @AlphaTech23 @VanilleSoa
+/genesis-core/src/test/java/dashboard/                  @AlphaTech23 @VanilleSoa
+/genesis-core/src/main/java/org/labs/genesis/connexion/ScriptDatabaseChecker.java @tookNyAina0907 @Nomena-1918
+/genesis-intellij/                                      @AlphaTech23 @Nomena-1918
+/genesis-cli/                                           @Nomena-1918 @tookNyAina0907
+/genesis-api/                                           @VanilleSoa @Nomena-1918
+/genesis-sdk-web/                                       @WesleyRS-creator @Nomena-1918
+/genesis-sdk-web/genesis-web-site-vitrine/              @tookNyAina0907 @Nomena-1918
+/genesis-e2e/                                           @Nomena-1918 @VanilleSoa
