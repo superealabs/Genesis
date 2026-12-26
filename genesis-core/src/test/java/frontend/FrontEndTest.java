@@ -1,6 +1,7 @@
 package frontend;
 
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.labs.genesis.config.Constantes;
 import org.labs.genesis.config.ProjectGenerationContext;
@@ -24,6 +25,7 @@ public class FrontEndTest {
     }
 
     @Test
+    @Disabled("Temporaire : nécessite une base et des dossiers propres à un poste de développement")
     void generateProjetDotNetVueJS() {
         var credentials = new Credentials()
                 .setHost("localhost")
@@ -116,6 +118,7 @@ public class FrontEndTest {
 
 
     @Test
+    @Disabled("Temporaire : nécessite une base et des dossiers propres à un poste de développement")
     void generateProjetJavaVueJS() {
         var credentials = new Credentials()
                 .setHost("localhost")
