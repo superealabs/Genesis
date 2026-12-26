@@ -1197,7 +1197,9 @@
       content: |
         spring:
           config:
-            import: optional:file:.env[.properties]
+            import:
+              - optional:file:.env[.properties]
+              - optional:file:${majStart(projectName)}/.env[.properties]
           profiles:
             active: $[SPRING_PROFILES_ACTIVE:local]
           application:
@@ -6784,7 +6786,9 @@
       content: |
         spring:
           config:
-            import: optional:file:.env[.properties]
+            import:
+              - optional:file:.env[.properties]
+              - optional:file:${majStart(projectName)}/.env[.properties]
           profiles:
             active: $[SPRING_PROFILES_ACTIVE:local]
           application:
@@ -7114,7 +7118,9 @@
         {{/if}}
         spring:
           config:
-            import: optional:file:.env[.properties]
+            import:
+              - optional:file:.env[.properties]
+              - optional:file:${majStart(projectName)}/.env[.properties]
           main:
             web-application-type: reactive
           application:
