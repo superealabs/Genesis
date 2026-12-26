@@ -499,6 +499,10 @@ public class ProjectGenerationContext {
         return destinationFolder+"/"+ StringUtils.toPascalCase(projectName);
     }
 
+    public String getDestinationParentFolder() {
+        return destinationFolder;
+    }
+
     public void applyTableRelations(){
         if (getRelationParameters() == null ){
             return;

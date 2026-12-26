@@ -9,6 +9,7 @@ import org.labs.genesis.config.langage.*;
 import org.labs.genesis.config.langage.generator.framework.APIGenerator;
 import org.labs.genesis.config.langage.generator.framework.FrameworkMetadataProvider;
 import org.labs.genesis.config.langage.generator.framework.GenesisGenerator;
+import org.labs.genesis.config.langage.generator.indicator.CancelableProgressReporter;
 import org.labs.genesis.config.langage.generator.indicator.NoOpProgressReporter;
 import org.labs.genesis.config.langage.generator.indicator.ProgressReporter;
 import org.labs.genesis.config.langage.generator.sync.builder.GenesisContextBuilder;
@@ -39,6 +40,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.sql.Connection;
 import java.util.*;
+import java.util.concurrent.CancellationException;
 import java.util.stream.Collectors;
 
 import static org.labs.genesis.config.ProjectGenerationContext.*;
@@ -482,6 +484,10 @@ public class ProjectGenerator {
         });
 
         indicator.setFraction(0.7);
+    }
+
+    /** L'environnement Python contient des chemins absolus : le créer à l'emplacement définitif du projet. */
+    protected void setupPythonEnvironment(ProjectGenerationContext context, ProgressReporter indicator) {
         // Post-setup for Django: create venv and install requirements
         try {
             if (context.getFramework().getCoreFramework().equalsIgnoreCase("Django")) {
@@ -736,6 +742,13 @@ public class ProjectGenerator {
     }
 
     public void initGit(String path, boolean isCreateRemote, String repoName, String userName, String token, boolean isPrivate) throws Exception {
+        initLocalGit(path, repoName, userName);
+        if(isCreateRemote) {
+            pushToGitHub(path, repoName, userName, token, isPrivate);
+        }
+    }
+
+    private void initLocalGit(String path, String repoName, String userName) throws Exception {
         GitUtils.gitInit(path);
         GitUtils.gitAdd(path);
         GitUtils.gitSetMainBranch(path);
@@ -744,14 +757,19 @@ public class ProjectGenerator {
         if(repoName != null && !repoName.isBlank() && userName != null && !userName.isBlank()) {
             GitUtils.gitRemote(path, userName, repoName);
         }
+    }
 
-        if(isCreateRemote) {
-            GitUtils.createRemoteRepo(token, repoName, isPrivate);
-            GitUtils.gitPush(path, userName, token);
-        }
+    private void pushToGitHub(String path, String repoName, String userName, String token, boolean isPrivate) throws Exception {
+        GitUtils.createRemoteRepo(token, repoName, isPrivate);
+        GitUtils.gitPush(path, userName, token);
     }
 
     public void initGit(ProjectGenerationContext context) throws Exception {
+        initLocalGit(context);
+        pushToGitHub(context);
+    }
+
+    protected void initLocalGit(ProjectGenerationContext context) throws Exception {
         GitConfiguration config = context.getGitConfiguration();
         if(!config.isUseGit()) return;
 
@@ -775,15 +793,32 @@ public class ProjectGenerator {
         }
 
         if(config.isSeparateRepositories()) {
-            initGit(backendPath, config.isCreateRemoteRepository(), config.getBackendRepositoryName(),
-                        config.getGithubUsername(), config.getGithubToken(), config.isRepositoryPrivate());
+            initLocalGit(backendPath, config.getBackendRepositoryName(), config.getGithubUsername());
             if(context.isGenerateFrontendApp()) {
-                initGit(frontendPath, config.isCreateRemoteRepository(), config.getFrontendRepositoryName(),
-                        config.getGithubUsername(), config.getGithubToken(), config.isRepositoryPrivate());
+                initLocalGit(frontendPath, config.getFrontendRepositoryName(), config.getGithubUsername());
             }
         } else {
-            initGit(projectPath, config.isCreateRemoteRepository(), config.getRepositoryName(),
-                    config.getGithubUsername(), config.getGithubToken(), config.isRepositoryPrivate());
+            initLocalGit(projectPath, config.getRepositoryName(), config.getGithubUsername());
+        }
+    }
+
+    protected void pushToGitHub(ProjectGenerationContext context) throws Exception {
+        GitConfiguration config = context.getGitConfiguration();
+        if(!config.isUseGit() || !config.isCreateRemoteRepository() || context.getFramework() == null) return;
+        if(context.isGenerateFrontendApp() && context.getFrontendFramework() == null) return;
+
+        String projectPath = context.getDestinationFolder();
+        String userName = config.getGithubUsername();
+        String token = config.getGithubToken();
+        boolean isPrivate = config.isRepositoryPrivate();
+        if(config.isSeparateRepositories()) {
+            String backendPath = projectPath + "/" + StringUtils.majStart(context.getProjectName());
+            pushToGitHub(backendPath, config.getBackendRepositoryName(), userName, token, isPrivate);
+            if(context.isGenerateFrontendApp()) {
+                pushToGitHub(FrameworkFrontendMetadataProvider.getWebappFolder(context), config.getFrontendRepositoryName(), userName, token, isPrivate);
+            }
+        } else {
+            pushToGitHub(projectPath, config.getRepositoryName(), userName, token, isPrivate);
         }
     }
 
@@ -829,6 +864,77 @@ public class ProjectGenerator {
     }
 
     public void generateProject(ProjectGenerationContext context, ProgressReporter indicator) throws Exception {
+        if (!context.isGenerateProjectStructure()) {
+            generateInPlace(context, indicator);
+            return;
+        }
+        List<String> warnings = generateProjects(List.of(context), indicator);
+        if (!warnings.isEmpty()) {
+            throw new IOException(String.join("\n", warnings));
+        }
+    }
+
+    /**
+     * Crée des projets complets, tous ou aucun : une erreur ou une annulation laisse la destination intacte.
+     *
+     * @return les étapes qui ont échoué une fois les projets créés, comme l'envoi vers GitHub
+     */
+    public List<String> generateProjects(List<ProjectGenerationContext> contexts, ProgressReporter indicator) throws Exception {
+        requireAvailableDestinations(contexts);
+        try (GenerationTransaction transaction = new GenerationTransaction()) {
+            ProgressReporter cancelable = new CancelableProgressReporter(indicator, transaction::isInterrupted);
+            for (ProjectGenerationContext context : contexts) {
+                generateInStaging(context, transaction, cancelable);
+            }
+            cancelable.setText2("publishing projects");
+            transaction.publish();
+        } catch (Exception e) {
+            if (indicator.isCanceled()) {
+                throw (CancellationException) new CancellationException("Génération annulée.").initCause(e);
+            }
+            throw e;
+        }
+
+        List<String> warnings = new ArrayList<>();
+        for (ProjectGenerationContext context : contexts) {
+            setupPythonEnvironment(context, indicator);
+            try {
+                pushToGitHub(context);
+            } catch (Exception e) {
+                warnings.add("Le projet « " + context.getProjectName() + " » a été créé, mais l'envoi vers GitHub a échoué : " + e.getMessage());
+            }
+        }
+        return warnings;
+    }
+
+    private static void requireAvailableDestinations(List<ProjectGenerationContext> contexts) throws IOException {
+        Set<Path> targets = new HashSet<>();
+        for (ProjectGenerationContext context : contexts) {
+            Path target = Paths.get(context.getDestinationFolder()).toAbsolutePath().normalize();
+            GenerationTransaction.requireAvailable(target);
+            if (!targets.add(target)) {
+                throw new IOException("Deux projets ont la même destination : « " + target + " ».");
+            }
+        }
+    }
+
+    private void generateInStaging(ProjectGenerationContext context, GenerationTransaction transaction, ProgressReporter indicator) throws Exception {
+        String location = context.getDestinationParentFolder();
+        context.setDestinationFolder(transaction.stagingFor(Paths.get(location)).toString());
+        try {
+            generateLocally(context, indicator);
+        } finally {
+            context.setDestinationFolder(location);
+        }
+    }
+
+    /** Écrit directement dans la destination, pour compléter un projet existant. */
+    protected void generateInPlace(ProjectGenerationContext context, ProgressReporter indicator) throws Exception {
+        generateLocally(context, indicator);
+        pushToGitHub(context);
+    }
+
+    private void generateLocally(ProjectGenerationContext context, ProgressReporter indicator) throws Exception {
         if (context.isGenerateProjectStructure()) {
             generateFullProject(context, indicator);
             generateGenesisfile(context, indicator);
@@ -836,7 +942,7 @@ public class ProjectGenerator {
             generateComponentsOnly(context, indicator);
         }
         EnvironmentConfigurationGenerator.generate(context);
-        initGit(context);
+        initLocalGit(context);
         addDockerConfiguration(context);
     }
     private  void generateFullBackendProject(ProjectGenerationContext context, List<TableMetadata> entities, boolean generateComponentOnly, ProgressReporter indicator) throws Exception {
@@ -920,7 +1026,7 @@ public class ProjectGenerator {
                 generateFullProjectStrucutres(context, allEntities, indicator);
             } catch (Exception e) {
                 e.printStackTrace();
-                throw new RuntimeException("\nError in generateFullProject : \n" + e);
+                throw new RuntimeException("\nError in generateFullProject : \n" + e, e);
             }
         } else {
             generateProjectFiles(context, null,indicator);

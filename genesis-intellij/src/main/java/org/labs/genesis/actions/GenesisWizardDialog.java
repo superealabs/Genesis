@@ -3,6 +3,7 @@ package org.labs.genesis.actions;
 import com.intellij.ide.util.projectWizard.ModuleWizardStep;
 import com.intellij.ide.wizard.AbstractWizard;
 import com.intellij.openapi.options.ConfigurationException;
+import com.intellij.openapi.progress.ProcessCanceledException;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
 import org.jetbrains.annotations.Nullable;
@@ -102,6 +103,9 @@ public class GenesisWizardDialog extends AbstractWizard<ModuleWizardStep> {
             currentStep.updateDataModel();
         } catch (ConfigurationException e) {
             Messages.showErrorDialog(getContentPane(), e.getLocalizedMessage(), "Validation Error");
+            return;
+        } catch (ProcessCanceledException e) {
+            // Génération annulée ou en échec, déjà signalée : garder l'assistant ouvert pour réessayer.
             return;
         }
         super.doOKAction();
