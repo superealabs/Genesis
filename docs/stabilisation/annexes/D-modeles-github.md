@@ -2,7 +2,7 @@
 
 [Retour à la feuille de route](../../ROADMAP-STABILISATION.md)
 
-Contenus prêts à copier pour le jalon J0 : les sections 1, 2 et 5 dans PR-05, les sections 3, 4 et 6 dans les réglages R-1 et R-6. Les comptes GitHub cités ont été vérifiés le 20 décembre 2026. Rôles cibles après R-8 (décision Q-03) : `Nomena-1918` et `WesleyRS-creator` administrateurs ; `VanilleSoa`, `AlphaTech23` et `tookNyAina0907` en `maintain`. Le rôle d'écriture suffit pour être *code owner*.
+Contenus prêts à copier pour le jalon J0 : les sections 1, 2 et 5 dans PR-05, les sections 3, 4 et 6 dans les réglages R-1 et R-6. Les comptes GitHub cités ont été vérifiés le 20 décembre 2026. Rôles cibles après R-8 (décision Q-03) : `Nomena-1918` et `WesleyRS-creator` administrateurs, ainsi que `FanantenanaR`, propriétaire de l'organisation ; `VanilleSoa`, `AlphaTech23` et `tookNyAina0907` en `maintain`. Le rôle d'écriture suffit pour être *code owner*.
 
 ---
 
@@ -103,6 +103,14 @@ Fichier `ruleset-branches-partagees.json`, appliqué par `gh api -X POST repos/s
         "strict_required_status_checks_policy": true,
         "required_status_checks": [{ "context": "gate" }]
       }
+    },
+    {
+      "type": "code_scanning",
+      "parameters": {
+        "code_scanning_tools": [
+          { "tool": "CodeQL", "security_alerts_threshold": "high_or_higher", "alerts_threshold": "errors" }
+        ]
+      }
     }
   ]
 }
@@ -115,7 +123,7 @@ Fichier `ruleset-branches-partagees.json`, appliqué par `gh api -X POST repos/s
 
 ### 3.2. `main`
 
-Mêmes règles, avec `include: ["refs/heads/main"]`. On y ajoute un garde-fou qui refuse toute PR vers `main` ne venant pas de `dev` ou d'une branche `hotfix/…`. C'est une tâche de `ci.yml`, rendue obligatoire avec `gate` :
+Mêmes règles, avec `include: ["refs/heads/main"]`. On y ajoute un garde-fou qui refuse toute PR vers `main` ne venant pas de `dev` ou d'une branche `hotfix/…` de ce dépôt. C'est une tâche de `ci.yml`, ajoutée aux `needs` de `gate` (ignorée hors de `main`). Pas de merge queue sur `main` : `merge_group` ne donne pas la branche source.
 
 ```yaml
   garde-main:
@@ -125,7 +133,11 @@ Mêmes règles, avec `include: ["refs/heads/main"]`. On y ajoute un garde-fou qu
     steps:
       - env:
           HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
+          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "Vers main, seules les branches de ce dépôt sont autorisées (reçu : $HEAD_REPO)"; exit 1
+          fi
           case "$HEAD_REF" in
             dev|hotfix/*) echo "Source autorisée : $HEAD_REF" ;;
             *) echo "Vers main, seules dev et hotfix/* sont autorisées (reçu : $HEAD_REF)"; exit 1 ;;
