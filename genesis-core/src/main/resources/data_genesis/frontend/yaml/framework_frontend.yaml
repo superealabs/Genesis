@@ -9945,7 +9945,7 @@
       // src/models/${toKebabCase(className)}/${toKebabCase(className)}.service.ts
       import type { ${majStart(className)} } from './${toKebabCase(className)}.model';
       import type { FilterState } from '@/types/filter';
-      import { getById, search {{#if !isView}},create,remove, update{{/if}} } from "@/services/api";
+      import { getById, search, create, remove, update } from "@/services/api";
       {{#if isParentTable=true and hasChildrenForm=true}}
       import axios from 'axios';
       const API_BASE = import.meta.env.VITE_API_BASE as string;

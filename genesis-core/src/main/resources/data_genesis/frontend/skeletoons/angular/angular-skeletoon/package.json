@@ -19,13 +19,13 @@
     "@angular/platform-browser": "^22.3.4",
     "@angular/platform-browser-dynamic": "^22.3.4",
     "@angular/router": "^22.3.4",
-    "@ckeditor/ckeditor5-angular": "^8.0.0",
+    "@ckeditor/ckeditor5-angular": "^13.1.0",
     "ckeditor5": "^49.3.1",
     "leaflet": "^1.9.4",
     "rxjs": "~7.8.0",
     "sweetalert2": "^11.22.5",
     "tslib": "^2.3.0",
-    "zone.js": "~0.14.3"
+    "zone.js": "~0.16.0"
   },
   "devDependencies": {
     "@angular-devkit/build-angular": "^22.3.2",
@@ -39,6 +39,6 @@
     "karma-coverage": "~2.2.0",
     "karma-jasmine": "~5.1.0",
     "karma-jasmine-html-reporter": "~2.1.0",
-    "typescript": "~5.4.2"
+    "typescript": "~6.0.0"
   }
 }

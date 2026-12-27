@@ -39,7 +39,6 @@ import axios from 'axios';
 import { use } from 'i18next';
 
 interface FormFieldConfig extends ConfiguredFieldConfig {
-    type: string;
     label: string;
     type: 'text' | 'number' | 'Date' | 'datetime' | 'time' | 'timeTz' | 'checkbox' | 'select' | 'interval' | 'Uint8Array' | 'file';
     required?: boolean;
@@ -83,7 +82,7 @@ export default function GenericFormBuilder<T extends Record<string, any>>({
     const { enqueueSnackbar } = useSnackbar();
     const navigate = useNavigate();
     const [formData, setFormData] = useState<Partial<T>>(() => {
-        const defaults: Partial<T> = { ...(initialData || {}) };
+        const defaults = { ...(initialData || {}) } as Partial<T>;
         Object.entries(fields).forEach(([key, config]) => {
             if (defaults[key as keyof T] === undefined && config.component === 'color') {
                 defaults[key as keyof T] = '#000000' as T[keyof T];
@@ -447,15 +446,6 @@ export default function GenericFormBuilder<T extends Record<string, any>>({
                                                 <input
                                                     type="file"
                                                     accept={config.accept}
-                                                    onChange={(e) => handleChange(key, e.target.files?.[0] ?? null)}
-                                                />
-                                                <img
-                                                    src={bytesToUrl(formData[key] as number[])}
-                                                    alt={key}
-                                                    style={{
-                                                        maxWidth: "200px",
-                                                        maxHeight: "200px",
-                                                        objectFit: "contain"
                                                     onChange={(e) => {
                                                         const file = e.target.files?.[0] ?? null;
                                                         e.target.value = '';
