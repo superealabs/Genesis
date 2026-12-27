@@ -33,27 +33,25 @@ contiennent que des restes ignorés par Git. `build/`, `generated/`, `output/` e
 ## 2. Commandes
 
 JDK 21 obligatoire. Le shell choisit parfois Java 8 : définir `JAVA_HOME` avant
-toute commande. `gradlew` n'est pas versionné tant que PR-02 n'est pas fusionnée
-(il est ignoré par un `.gitignore` global). Il faut donc soit une copie locale de
-`gradlew`, soit Gradle 9.5.1 installé.
+toute commande.
 
 | But | Commande |
 |---|---|
 | Compiler Core | `./gradlew :genesis-core:compileJava` |
-| Tests rapides, sans ressource externe (38 tests verts au 20/12) | `./gradlew :genesis-core:test --tests 'engine.*' --tests 'utils.*' --tests 'org.labs.genesis.config.*'` |
+| Tests sans ressource externe, ceux de la CI | `./gradlew test` |
+| Tests liés à un poste (tag `local`) | `./gradlew :genesis-core:localTest --tests '<classe>'` |
 | Lancer l'IDE avec le plugin | `./gradlew :genesis-intellij:runIde` |
 | Lancer la CLI | `./gradlew :genesis-cli:runGenesisCLI` |
 
-Ces tests exigent une ressource externe : vérifier leurs prérequis avant de les
-lancer et ne pas les considérer comme cassés s'ils échouent sans elle.
+Les tests marqués `@Tag("local")` exigent une ressource externe et sont exclus de
+`test`. Vérifier leurs prérequis avant de les lancer et ne pas les considérer
+comme cassés s'ils échouent sans elle.
 
 - `database.TableMetadataTest*` : une base de données réelle.
-- `project.GenesisCoreTest` : bases et chemins locaux.
+- `project.GenesisCoreTest` et deux tests de `frontend.FrontEndTest` : bases et
+  chemins locaux.
 - `merge.MergeTest` et `sub.PostGenerationTest` : un projet généré sur le poste
-  d'un stagiaire (`/home/itu-chan-alex/...`). Ils échouent ailleurs.
-- `frontend.FrontEndTest` et
-  `org.labs.genesis.connexion.ScriptDatabaseGenerationTest` : des chemins ou des
-  connexions locaux.
+  d'un stagiaire (`/home/itu-chan-alex/...`).
 - Appels LLM : `genesis-core.properties`, ignoré par Git, et un exemple dans
   `genesis-core.properties.example`.
 

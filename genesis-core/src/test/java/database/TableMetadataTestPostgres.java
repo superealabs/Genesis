@@ -1,7 +1,7 @@
 
 package database;
 
-import org.junit.jupiter.api.Disabled;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.labs.genesis.config.Constantes;
 import org.labs.genesis.config.langage.generator.project.ProjectGenerator;
@@ -11,7 +11,7 @@ import org.labs.genesis.connexion.model.TableMetadata;
 import java.sql.Connection;
 import java.util.Arrays;
 
-@Disabled("Temporaire : nécessite une base PostgreSQL locale")
+@Tag("local")
 public class TableMetadataTestPostgres {
 
     Credentials credentials;
