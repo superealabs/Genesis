@@ -1,7 +1,9 @@
 package database;
 
+import org.junit.jupiter.api.Tag;
 import org.labs.genesis.connexion.Credentials;
 
+@Tag("local")
 public class TableMetadataTestSQLServer {
 
     Credentials credentials;

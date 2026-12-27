@@ -48,8 +48,16 @@ subprojects {
     }
 
     tasks {
+        // Les tests « local » dépendent d'une base ou de fichiers propres à un poste.
         test {
-            useJUnitPlatform()
+            useJUnitPlatform { excludeTags("local") }
+        }
+        register<Test>("localTest") {
+            group = "verification"
+            description = "Lance à la main les tests liés à un poste (tag « local »)."
+            testClassesDirs = sourceSets["test"].output.classesDirs
+            classpath = sourceSets["test"].runtimeClasspath
+            useJUnitPlatform { includeTags("local") }
         }
     }
 }

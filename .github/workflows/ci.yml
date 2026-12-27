@@ -32,16 +32,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
 
       # Une seule exécution : build de tous les modules, JAR de la CLI et vérification du plugin.
-      # Le filtre --tests s'applique à :genesis-core:test, que build réutilise.
-      - name: Build, tests portables de Core, CLI et plugin IntelliJ
-        # Liste explicite tant que PR-04 n'a pas marqué les tests non portables (tag « local »).
+      # Les tests marqués « local » sont exclus par Gradle (PR-04).
+      - name: Build, tests, CLI et plugin IntelliJ
         run: >
-          ./gradlew :genesis-core:test
-          --tests 'engine.*'
-          --tests 'utils.*'
-          --tests 'frontend.VueParentChildFormTest'
-          --tests 'org.labs.genesis.config.*'
-          --tests 'org.labs.genesis.connexion.ScriptDatabaseGenerationTest'
+          ./gradlew
           build
           :genesis-cli:shadowJar
           :genesis-intellij:verifyPlugin
