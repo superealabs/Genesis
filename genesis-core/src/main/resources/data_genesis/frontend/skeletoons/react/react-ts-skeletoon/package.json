@@ -5,7 +5,7 @@
   "dependencies": {
     "@emotion/react": "^11.11.4",
     "@emotion/styled": "^11.11.5",
-    "@ckeditor/ckeditor5-react": "^9.0.0",
+    "@ckeditor/ckeditor5-react": "^12.0.0",
     "@mui/icons-material": "^5.18.0",
     "@mui/material": "^5.15.14",
     "@mui/x-date-pickers": "^8.9.2",
@@ -21,14 +21,14 @@
     "dayjs": "^1.11.13",
     "i18next": "^27.2.16",
     "i18next-browser-languagedetector": "^8.2.0",
+    "iso8601-duration": "^2.2.0",
     "leaflet": "^1.9.4",
     "notistack": "^3.0.2",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-i18next": "^14.1.0",
+    "react-i18next": "^18.0.5",
     "react-router-dom": "^6.22.3",
-    "react-scripts": "5.0.1",
-    "typescript": "^4.9.5",
+    "typescript": "^5.9.0",
     "web-vitals": "^2.1.4"
   },
   "scripts": {
@@ -37,12 +37,6 @@
     "preview": "vite preview",
     "panda": "panda --config panda.config.ts",
     "panda:dev": "panda --watch"
-  },
-  "eslintConfig": {
-    "extends": [
-      "react-app",
-      "react-app/jest"
-    ]
   },
   "browserslist": {
     "production": [
@@ -63,7 +57,7 @@
     "@linaria/rollup": "^5.0.4",
     "@types/node": "^24.1.0",
     "@types/leaflet": "^1.9.22",
-    "@vitejs/plugin-react": "^4.7.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "postcss": "^8.5.6",
     "postcss-cli": "^11.0.1",
     "vite": "^8.4.4"

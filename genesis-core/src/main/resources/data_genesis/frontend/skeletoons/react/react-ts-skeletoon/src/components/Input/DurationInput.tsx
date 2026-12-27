@@ -4,7 +4,7 @@ import { TextField, Stack, Box, Typography } from '@mui/material';
 
 interface Props {
     value: string;            // ISO-8601
-    onChange: (iso: string) => void;
+    onChange: (iso: string | null) => void;
     label?: string;
     error?: boolean;
     helperText?: string;
