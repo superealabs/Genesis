@@ -1,5 +1,16 @@
 val projectVersion = rootProject.version
 
+// Versions corrigées des dépendances transitives du plugin Gradle IntelliJ (N-27).
+buildscript {
+    dependencies {
+        constraints {
+            classpath("com.fasterxml.jackson.core:jackson-databind:2.21.7")
+            classpath("io.undertow:undertow-core:2.3.27.Final")
+            classpath("org.jsoup:jsoup:1.23.2")
+        }
+    }
+}
+
 plugins {
     id("org.jetbrains.intellij.platform") version "2.16.0"
 }

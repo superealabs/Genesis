@@ -1,3 +1,14 @@
+// Versions corrigées des dépendances transitives du plugin Shadow (N-27).
+buildscript {
+    dependencies {
+        constraints {
+            classpath("org.apache.logging.log4j:log4j-core:2.25.5")
+            classpath("org.apache.logging.log4j:log4j-api:2.25.5")
+            classpath("org.codehaus.plexus:plexus-utils:4.0.3")
+        }
+    }
+}
+
 plugins {
     id("java")
     id("com.gradleup.shadow") version "8.3.5" apply false
@@ -9,7 +20,7 @@ version = "0.0.1"
 extra["versions"] = mapOf(
     "junit" to "5.10.3",
     "lombok" to "1.18.36",
-    "jackson" to "2.18.1",
+    "jackson" to "2.18.11",
     "intellijPlugin" to "1.17.4",
     "javaparser" to "3.25.4"
 )
