@@ -91,7 +91,7 @@ Pourquoi un seul check : si l'on rendait obligatoires dix tâches dont certaines
 | Fichier | Déclencheurs | Exécuteur | Contenu | Bloquant |
 |---|---|---|---|---|
 | `ci.yml` | `pull_request`, `merge_group`, `push` sur les branches partagées | GitHub | L0, L1, L2, L3 (messages, empaquetage), L4/L5 sélectionnés, secrets, revue des dépendances, `gate` | Oui |
-| `codeql.yml` | `pull_request`, `push` sur `dev`, hebdomadaire | GitHub | Analyse CodeQL Java/Kotlin et JavaScript/TypeScript | Oui pour les alertes « élevée » et « critique » nouvelles |
+| `codeql.yml` | `pull_request`, `push` sur `dev`, hebdomadaire | GitHub | Analyse CodeQL Java/Kotlin et JavaScript/TypeScript | Oui pour les alertes « élevée » et « critique » nouvelles, par la règle `code_scanning` du ruleset (hors de `gate`) |
 | `apres-fusion.yml` | `push` sur `dev` | GitHub | Matrice de base complète (section 7.3 de la stratégie), installation des deux IDE | Bloque les fusions suivantes (règle « `dev` rouge ») |
 | `nuit.yml` | `schedule` à 22 h UTC (1 h à Antananarivo), `workflow_dispatch` | GitHub (Linux, Windows, macOS) | Triplets d'options, générateurs `isProd: false`, interfaces IDE, Firefox et WebKit | Ouvre ou met à jour une issue `nuit-rouge` |
 | `images-bibliotheque.yml` | `push` sur `dev` qui touche `sample-db/**`, `workflow_dispatch` | GitHub | Construit et publie les images pré-chargées PostgreSQL, MySQL et SQL Server sur `ghcr.io` | — |
@@ -103,7 +103,7 @@ Cible à atteindre au fil des jalons. Les versions d'actions sont à **épingler
 
 La version réellement en place est `.github/workflows/ci.yml` (PR-03). Elle diffère de ce squelette sur deux points :
 
-- **tests de Core en liste explicite** (7 classes portables) jusqu'à PR-04 ;
+- **actions épinglées par SHA** : les `@v4` ci-dessous sont à remplacer par les SHA de `ci.yml` ;
 - **gitleaks lancé en ligne de commande**, binaire officiel à l'empreinte vérifiée : `gitleaks-action` exige une licence pour les dépôts d'organisation.
 
 `verifyPlugin` vérifie le plugin contre l'IDE de compilation (`ides { current() }`). Les bornes 251 à 262 arrivent avec PR-40b.
@@ -165,7 +165,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sgbd: [pg16, mysql84, mssql2022, oraclefree23]
+        sgbd: [pg16, mysql84, mssql2022, oracle23ai]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -277,7 +277,7 @@ Hors CI, sur le Mac de Nomena : voir la [section 1.2](#12-quand-lancer-oracle-19
 | J3 | Comparaison dashboard du SQL au navigateur, tests de plateforme IntelliJ, matrice MVC et dashboard | PR-53, PR-55 |
 | J4 | L2 (`genesis-api`, contrat REST), L3 VS Code, VSIX construit et installé | PR-60, PR-61, PR-63, PR-64 |
 | J5 | Nuxt et Siteback | PR-70 |
-| J7 | Variantes de versions (JDK 25, Spring Boot 4.1, .NET 10) dans la matrice | PR-90 à PR-95 |
+| J7 | Variantes de versions (JDK 25, Spring Boot 4.1, .NET 10) dans la matrice | PR-90 à PR-96 |
 | J8 | `livraison.yml`, campagne de version candidate | PR-100 |
 
 ---

@@ -372,6 +372,8 @@ genesis-core/src/main/resources/data_genesis/
 
 ## 🗺 Roadmap
 
+Plan de travail en cours : [feuille de route de stabilisation](docs/ROADMAP-STABILISATION.md).
+
 ### ✅ Fonctionnalités complétées
 - [x] 🔌 Plugin IntelliJ IDEA
 - [x] 💻 CLI interactive
