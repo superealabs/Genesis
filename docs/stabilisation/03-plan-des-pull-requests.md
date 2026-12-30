@@ -23,7 +23,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 **Responsable** Nomena · **Avant** toute autre action
 
 - ~~Chaque personne du [tableau des responsables](../ROADMAP-STABILISATION.md#5-qui-fait-quoi) confirme son temps disponible.~~ **Fait le 20 décembre 2026** : les quatre stagiaires sont disponibles, 1 à 2 heures par jour, bénévolement.
-- Ouvrir les issues N-01 à N-27 et N-29 (R-9), les milestones J0 à J8, les libellés et le Project « Stabilisation » (R-6).
+- Ouvrir les issues N-01 à N-27 et N-29 à N-31 (R-9), les milestones J0 à J8, les libellés et le Project « Stabilisation » (R-6).
 
 ### PR-01 · Publier la feuille de route V3
 
@@ -121,7 +121,7 @@ Objectif : rendre les règles applicables et disposer d'une première CI avant t
 | R-6 | Organisation du travail | Milestones J0–J8, libellés de l'annexe D, Project « Stabilisation » avec colonnes À faire / En cours / En relecture / Fusionné / Vérifié après fusion. |
 | R-7 | Photographie de référence | **Fait le 21 décembre 2026.** L0 de Core (78 tests, 19 échecs dus à l'environnement, 7 classes portables vertes) et génération Spring REST de Bibliothèque (311 fichiers, compilation Maven, 41/41 listes conformes). Rapports dans la release brouillon `reference-dev-54ac8a9f`, visible des membres ayant le droit d'écriture. Tout écart futur se mesure par rapport à elle. |
 | R-8 | Rôles du dépôt | Décision Q-03. `admin` : `Nomena-1918`, `WesleyRS-creator`. `maintain` : `VanilleSoa`, `AlphaTech23`, `tookNyAina0907`. `write` : tous les autres contributeurs (11 administrateurs et 7 `maintain` actuels). `read` inchangé (`Dinamx`, `Pymkly`). `FanantenanaR` reste administrateur en tant que propriétaire de l'organisation `superealabs` (accepté par Nomena). Vérifier ensuite avec `gh api repos/superealabs/Genesis/collaborators`. |
-| R-9 | Issues N-01 à N-27 et N-29 | Voir l'annexe A. Tout constat ultérieur suit la règle D-09 ([annexe A, section 5](annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09)). |
+| R-9 | Issues N-01 à N-27 et N-29 à N-31 | Voir l'annexe A. Tout constat ultérieur suit la règle D-09 ([annexe A, section 5](annexes/A-tracabilite.md#5-ne-rien-laisser-filer-décision-d-09)). |
 
 **J0 est terminé** quand R-1 est actif, `CI / gate` est vert et obligatoire sur `dev`, PR-01 à PR-09 sont fusionnées et R-7 est archivé.
 
@@ -185,10 +185,14 @@ Objectif : corriger ce qui fausse déjà la génération sur `dev`, avec l'ancie
 
 ### PR-15 · Générer un backend seul sans port frontend
 
-> `fix/n02-backend-sans-frontend` → `dev` · squash · Vanille / Myah · Taille S · Issues Closes N-02, Closes N-25
+> `fix/n02-backend-sans-frontend` → `dev` · squash · Nomena / Vanille · Taille S · Issues Closes N-02, Closes N-25
 
-- **Pourquoi** : `FrontendGenerationModel.java:27` applique `Integer.parseInt` à un port nul. La génération échoue en laissant 328 fichiers partiels. De même, `ProjectGenerator.initGit` lève une `NullPointerException` sans `GitConfiguration` (N-25).
-- **À faire** : ne construire la configuration frontend que si un frontend est demandé. Le nettoyage après un échec est traité par PR-15b.
+- **Pourquoi** : `FrontendGenerationModel.java:27` applique `Integer.parseInt` à un port nul. La génération échoue en laissant 328 fichiers partiels. De même, `ProjectGenerator.initGit` lève une `NullPointerException` sans `GitConfiguration` (N-25). La synchronisation d'un projet échoue de la même façon, car un contexte rechargé n'a ni Git ni Docker.
+- **À faire** :
+  - sans frontend demandé (option désactivée ou aucun framework choisi), ignorer un port absent ou invalide ;
+  - avec un frontend, prendre le port par défaut de son framework si aucun n'est choisi, et refuser un port invalide avant toute écriture ;
+  - sans configuration Git ou Docker, considérer Git ou Docker comme désactivé.
+- **Hors sujet** : le nettoyage après un échec (PR-15b), les types en mode script (PR-15c) et les choix perdus en multi-projets (PR-15d).
 - **Tests exigés** : port absent, vide, invalide et valide, croisés avec frontend activé et désactivé. Contexte sans configuration Git ni Docker : génération réussie, Git et Docker considérés comme désactivés.
 
 ### PR-15b · Rendre la génération de projet atomique
@@ -207,6 +211,22 @@ Objectif : corriger ce qui fausse déjà la génération sur `dev`, avec l'ancie
 - **Point d'attention** : la PR #323 change l'arborescence de sortie. Reprendre sa méthode `getDestinationParentFolder()` à l'identique pour limiter les conflits.
 - **Tests exigés** : erreur au milieu de la génération, erreur de Git, annulation et deuxième projet en erreur, avec une destination restée dans son état initial. Dossier existant préservé. Seconde tentative réussie. Dossier abandonné supprimé, dossier d'une génération en cours conservé. Fichiers identiques à ceux de `dev` après un succès.
 - **Terminé quand** : ces tests sont verts et, dans IntelliJ, un échec n'ouvre rien et une seconde tentative réussit.
+
+### PR-15c · Reconnaître les types SQL en mode script avec un frontend
+
+> `fix/n30-types-script-frontend` → `dev` · squash · Nomena / Myah · Taille S · Issue Closes N-30
+
+- **Pourquoi** : le mode script met les types en majuscules, alors que `databases.json` les déclare en minuscules pour PostgreSQL et SQL Server. La recherche ne trouve rien et la génération du frontend s'arrête.
+- **À faire** : chercher le type sans tenir compte de la casse, dans une seule méthode de `Database`. Ajouter `INTEGER` pour SQL Server.
+- **Tests exigés** : `INTEGER`, `VARCHAR` et `TEXT`, en majuscules et en minuscules, sur les quatre bases, avec le type backend et le type frontend. Génération complète d'un projet PostgreSQL avec React à partir d'un script.
+
+### PR-15d · Transmettre le port, Git et Docker à chaque projet en multi-projets
+
+> `fix/n31-options-multi-projets` → `dev` · squash · à attribuer (Nomena par défaut) · Taille S · Issue Closes N-31 · Après PR-15b
+
+- **Pourquoi** : en multi-projets, l'assistant IntelliJ enregistre le port du frontend, Git et Docker dans le contexte principal seulement. Les projets générés ne les reçoivent pas.
+- **À faire** : appliquer ces choix à chaque contexte de la liste. Décider avec Nomena du nom des dépôts et des conteneurs quand il y a plusieurs projets.
+- **Tests exigés** : deux projets avec Git, Docker et un port choisi ; chaque projet reçoit sa configuration.
 
 ### PR-16 · Supprimer le mot de passe administrateur universel (REST)
 

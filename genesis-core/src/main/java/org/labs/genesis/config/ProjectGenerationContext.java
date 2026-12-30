@@ -117,6 +117,14 @@ public class ProjectGenerationContext {
         return copy;
     }
 
+    /** Sans port choisi, celui du framework frontend. */
+    public String getFrontendPort() {
+        if ((frontendPort == null || frontendPort.isBlank()) && frontendFramework != null) {
+            return frontendFramework.getDefaultPort();
+        }
+        return frontendPort;
+    }
+
     public ProjectGenerationContext setDatabase(Database database) {
         this.database = database;
         return this;
