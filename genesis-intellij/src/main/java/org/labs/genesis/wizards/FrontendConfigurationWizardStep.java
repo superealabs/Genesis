@@ -73,9 +73,7 @@ public class FrontendConfigurationWizardStep extends ModuleWizardStep {
         ProjectGenerationContext context = getTargetContext();
         synchronizeFrontendGeneration(context);
         if (context.getFramework() instanceof FrameworkMVC) {
-            context.setGenerateFrontendApp(true);
-            context.setGenerateViewsTemplates(true);
-            initializeMvcViewsTemplate(context);
+            configureMvcFrontend(context);
             frontendGenerationChoiceMade = false;
             return;
         }
@@ -90,16 +88,6 @@ public class FrontendConfigurationWizardStep extends ModuleWizardStep {
         updateBranding();
         context.getFrontendFramework().setFrontendLayout(this.frontendLayout);
         context.getFrontendFramework().setProjectBranding(this.branding);
-        if (context.getFramework() instanceof FrameworkMVC) {
-            ((FrameworkMVC) context.getFramework()).setFrontendLayout(this.frontendLayout);
-            ((FrameworkMVC) context.getFramework()).setProjectBranding(this.branding);
-
-            if (context.getFramework().getId() == Constantes.Django_ID) {
-                context.setViewsTemplate(((FrameworkMVC) context.getFramework()).findViewsTemplateById(2));
-            } else {
-                context.setViewsTemplate(((FrameworkMVC) context.getFramework()).findViewsTemplateById(1));
-            }
-        }
         frontendGenerationChoiceMade = false;
     }
     public void updateDataModelMulti(){
@@ -108,9 +96,7 @@ public class FrontendConfigurationWizardStep extends ModuleWizardStep {
                 ProjectGenerationContext newProjectGenerationContext = getTargetContext();
                 synchronizeFrontendGeneration(newProjectGenerationContext, true);
                 if (newProjectGenerationContext.getFramework() instanceof FrameworkMVC) {
-                    newProjectGenerationContext.setGenerateFrontendApp(true);
-                    newProjectGenerationContext.setGenerateViewsTemplates(true);
-                    initializeMvcViewsTemplate(newProjectGenerationContext);
+                    configureMvcFrontend(newProjectGenerationContext);
                     frontendGenerationChoiceMade = false;
                     Messages.showInfoMessage(
                             frontendConfigurationForm.getMainPanel(),
@@ -319,6 +305,27 @@ public class FrontendConfigurationWizardStep extends ModuleWizardStep {
             context.setViewsTemplate(frameworkMVC.findViewsTemplateById(templateId));
         }
         context.setGenerateViewsTemplates(true);
+    }
+
+    private void configureMvcFrontend(ProjectGenerationContext context) {
+        if (!(context.getFramework() instanceof FrameworkMVC frameworkMVC)) {
+            return;
+        }
+
+        context.setGenerateFrontendApp(true);
+        context.setGenerateViewsTemplates(true);
+
+        initializeMvcViewsTemplate(context);
+
+        if (context.getViewsTemplate() == null) {
+            throw new IllegalStateException("No views template available for " + frameworkMVC.getName());
+        }
+
+        updateLayout();
+        updateBranding();
+
+        frameworkMVC.setFrontendLayout(this.frontendLayout);
+        frameworkMVC.setProjectBranding(this.branding);
     }
 
     private void synchronizeFrontendGeneration(ProjectGenerationContext context) {

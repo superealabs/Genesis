@@ -18,7 +18,14 @@ dependencies {
     implementation("com.microsoft.sqlserver:mssql-jdbc:12.8.1.jre11")
     implementation("com.oracle.database.jdbc:ojdbc8:23.5.0.24.07")
     implementation("org.eclipse.jgit:org.eclipse.jgit:6.10.0.202406032230-r")
-
+    // Generated Spring MVC source validation
+    testImplementation(platform("org.springframework:spring-framework-bom:6.2.1"))
+    testImplementation("org.springframework:spring-tx")
+    testImplementation("org.springframework:spring-webmvc")
+    testImplementation("jakarta.persistence:jakarta.persistence-api:3.1.0")
+    testImplementation("org.hibernate.orm:hibernate-core:6.6.5.Final")
+    testImplementation("org.thymeleaf:thymeleaf:3.1.3.RELEASE")
+    testImplementation("org.thymeleaf:thymeleaf-spring6:3.1.3.RELEASE")
     // Logging
     testImplementation("org.slf4j:slf4j-simple:2.0.12")
 

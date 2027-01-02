@@ -55,10 +55,11 @@ class PostgreSqlSelectionAliasesIntegrationTest {
     @BeforeEach
     void createIsolatedFixture() throws Exception {
         String url = System.getenv("GENESIS_TEST_POSTGRES_URL");
-        assertTrue(url.endsWith("/issue_4"), "Selection alias integration tests may only connect to issue_4");
+        assertTrue(url.matches("jdbc:postgresql:.*/genesis_pr323_validation(?:\\?.*)?"),
+                "Selection alias integration tests may only connect to genesis_pr323_validation");
         connection = DriverManager.getConnection(url, System.getenv("GENESIS_TEST_POSTGRES_USER"),
                 System.getenv("GENESIS_TEST_POSTGRES_PASSWORD"));
-        assertEquals("issue_4", connection.getCatalog());
+        assertEquals("genesis_pr323_validation", connection.getCatalog());
         connection.setAutoCommit(false);
         schema = "genesis_issue282_" + UUID.randomUUID().toString().replace("-", "");
         execute("CREATE SCHEMA \"" + schema + "\"");

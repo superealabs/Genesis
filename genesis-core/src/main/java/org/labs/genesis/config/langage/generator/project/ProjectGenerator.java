@@ -781,6 +781,7 @@ public class ProjectGenerator {
     }
 
     public void generateProject(ProjectGenerationContext context, ProgressReporter indicator) throws Exception {
+        validateMvcConfigurationBeforeWrite(context);
         validateDashboardConfigurationBeforeWrite(context);
         if (context.isGenerateProjectStructure()) {
             generateFullProject(context, indicator);
@@ -1090,5 +1091,27 @@ public class ProjectGenerator {
         HashMap<String, Object> dashboardMetadata = SpringMvcDashboardMetadataProvider.getDashboardHashMap(dashboardModel);
 
         viewsGenerator.generateDashboardView(framework, context.getFrameworkConfiguration(), context.getLanguage(), viewsTemplate, dashboardMetadata, entities.toArray(new TableMetadata[0]), context.getDestinationParentFolder(), context.getProjectName(), context.getGroupLink());
+    }
+
+    private void validateMvcConfigurationBeforeWrite(ProjectGenerationContext context) {
+        if (!context.isGenerateProjectStructure()) {
+            return;
+        }
+
+        if (!(context.getFramework() instanceof FrameworkMVC frameworkMVC)) {
+            return;
+        }
+
+        if (context.getViewsTemplate() == null) {
+            throw new IllegalStateException("MVC views template is not configured.");
+        }
+
+        if (frameworkMVC.getFrontendLayout() == null) {
+            throw new IllegalStateException("MVC frontend layout is not configured.");
+        }
+
+        if (frameworkMVC.getProjectBranding() == null) {
+            throw new IllegalStateException("MVC project branding is not configured.");
+        }
     }
 }

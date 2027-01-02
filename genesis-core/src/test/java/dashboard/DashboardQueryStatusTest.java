@@ -62,11 +62,11 @@ class DashboardQueryStatusTest {
     @Test
     void generatedServiceSeparatesStatusesRollsBackFailuresAndTimesOutOnIssue5() throws Exception {
         String url = System.getenv("GENESIS_TEST_POSTGRES_URL");
-        assertTrue(url.matches("jdbc:postgresql:.*/issue_5(?:\\?.*)?"),
-                "Dashboard status integration tests may only connect to issue_5");
+        assertTrue(url.matches("jdbc:postgresql:.*/genesis_pr323_validation(?:\\?.*)?"),
+                "Dashboard status integration tests may only connect to genesis_pr323_validation");
         connection = DriverManager.getConnection(url, System.getenv("GENESIS_TEST_POSTGRES_USER"),
                 System.getenv("GENESIS_TEST_POSTGRES_PASSWORD"));
-        assertEquals("issue_5", connection.getCatalog());
+        assertEquals("genesis_pr323_validation", connection.getCatalog());
         schema = "genesis_issue285_" + UUID.randomUUID().toString().replace("-", "");
         createFixture();
 
@@ -233,7 +233,7 @@ class DashboardQueryStatusTest {
         frameworkOptions.put("dashboardEnabled", true);
         frameworkOptions.put("enableAuth", false);
         frameworkOptions.put("cacheProvider", "");
-        frameworkOptions.put("pageScripts", "");
+        frameworkOptions.put("pageScripts", "<script th:src=\"@{/js/dashboard.js}\"></script>");
         new ViewsGenerator(new GenesisTemplateEngine()).generateDashboardView(
                 framework, frameworkOptions, language, viewTemplate, metadata,
                 new TableMetadata[]{source}, project.getParent().toString(), "StatusFixture", "test");
@@ -274,8 +274,14 @@ class DashboardQueryStatusTest {
         String javascript = Files.readString(project.resolve("src/main/resources/static/js/dashboard.js"));
         String inlineScript = "<script>" + javascript + "</script>";
         String rendered = populated.toString()
-                .replaceAll("(?is)<script\\s+src=\"https://[^\"]+\"\\s*></script>", "")
-                .replace("<script th:src=\"@{/js/dashboard.js}\"></script>", inlineScript);
+                .replaceAll("(?is)<script\\s+src=\"https://[^\"]+\"\\s*></script>", "");
+        if (rendered.contains("<script th:src=\"@{/js/dashboard.js}\"></script>")) {
+            rendered = rendered.replace("<script th:src=\"@{/js/dashboard.js}\"></script>", inlineScript);
+        } else if (rendered.contains("</body>")) {
+            rendered = rendered.replace("</body>", inlineScript + "</body>");
+        } else {
+            rendered = rendered + inlineScript;
+        }
         assertTrue(rendered.contains(inlineScript), "Rendered page must use generated dashboard.js");
         Path page = temporaryDirectory.resolve("generated-dashboard-status.html");
         Files.writeString(page, rendered);

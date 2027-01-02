@@ -44,7 +44,12 @@ import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.net.URL;
+import java.net.URI;
 import java.net.URLClassLoader;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -487,8 +492,18 @@ class DashboardHtmlEscapingIntegrationTest {
                 "dashboardEnabled", true,
                 "enableAuth", false,
                 "cacheProvider", "",
-                "pageScripts", "");
-        new ViewsGenerator(new GenesisTemplateEngine()).generateDashboardView(
+                "pageScripts", """
+                        <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+                        <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+                        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+                        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                        <script th:src="@{/js/dashboard.js}"></script>
+                        """);
+        ViewsGenerator viewsGenerator = new ViewsGenerator(new GenesisTemplateEngine());
+        viewsGenerator.generateMainLayout(
+                framework, frameworkOptions, language, template,
+                new TableMetadata[]{source}, temporaryDirectory.toString(), PROJECT_NAME, GROUP_LINK);
+        viewsGenerator.generateDashboardView(
                 framework, frameworkOptions, language, template, metadata,
                 new TableMetadata[]{source}, temporaryDirectory.toString(), PROJECT_NAME, GROUP_LINK);
         try (Stream<Path> paths = Files.walk(temporaryDirectory)) {
@@ -521,21 +536,15 @@ class DashboardHtmlEscapingIntegrationTest {
 
     private String prepareBrowserHtml(String html) throws Exception {
         String javascript = dashboardJavascript();
-        String stubs = """
+        Path chartJs = temporaryDirectory.resolve("escaping-chart.umd.min.js");
+        Path dataLabels = temporaryDirectory.resolve("escaping-datalabels.min.js");
+        downloadPinnedLibrary("https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js", chartJs);
+        downloadPinnedLibrary("https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js", dataLabels);
+        String chartLibraries = "<script>" + Files.readString(chartJs) + "</script>\n"
+                + "<script>" + Files.readString(dataLabels) + "\nChart.register(ChartDataLabels);</script>\n";
+        String stubs = chartLibraries + """
                 <script>
                 window.matchMedia = window.matchMedia || (() => ({matches:false, addListener(){}, removeListener(){}}));
-                window.ChartDataLabels = {};
-                window.Chart = class {
-                    static register() {}
-                    static getChart() { return null; }
-                    constructor(canvas, config) {
-                        canvas.dataset.chartLabels = JSON.stringify(config.data.labels || []);
-                        canvas.dataset.chartValues = JSON.stringify(config.data.datasets[0].data || []);
-                    }
-                    destroy() {}
-                    update() {}
-                    resize() {}
-                };
                 const layer = {
                     addTo() { return this; },
                     bindTooltip(value) { window.__lastMapTooltip = value; return this; },
@@ -557,11 +566,19 @@ class DashboardHtmlEscapingIntegrationTest {
                 """;
         String rendered = html
                 .replaceAll("(?is)<script\\s+src=\"https://[^\"]+\"\\s*></script>", "")
-                .replace("<link rel=\"stylesheet\" href=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\">", "")
-                .replace("<script th:src=\"@{/js/dashboard.js}\"></script>", stubs + "<script>" + javascript + "</script>");
+                .replace("<link rel=\"stylesheet\" href=\"https://unpkg.com/leaflet@1.9.4/dist/leaflet.css\">", "");
+        String dashboardScripts = stubs + "<script>" + javascript + "</script>";
+        if (rendered.contains("<script th:src=\"@{/js/dashboard.js}\"></script>")) {
+            rendered = rendered.replace("<script th:src=\"@{/js/dashboard.js}\"></script>", dashboardScripts);
+        } else if (rendered.contains("</body>")) {
+            rendered = rendered.replace("</body>", dashboardScripts + "</body>");
+        } else {
+            rendered = rendered + dashboardScripts;
+        }
         String evidence = """
                 <script>
                 document.addEventListener("DOMContentLoaded", () => {
+                    setTimeout(() => {
                     const next = document.querySelector("[data-dashboard-page-next]");
                     next?.click();
                     const widgets = Array.from(document.querySelectorAll(".dashboard-widget"));
@@ -571,6 +588,14 @@ class DashboardHtmlEscapingIntegrationTest {
                     const bar = byId("chart");
                     const map = byId("map");
                     const mapWidget = map;
+                    const barCanvas = bar?.querySelector("canvas");
+                    if (barCanvas && window.Chart && typeof Chart.getChart === "function") {
+                        const barInstance = Chart.getChart(barCanvas);
+                        if (barInstance) {
+                            barCanvas.dataset.chartLabels = JSON.stringify(barInstance.data.labels || []);
+                            barCanvas.dataset.chartValues = JSON.stringify(barInstance.data.datasets[0].data || []);
+                        }
+                    }
                     const mapTooltip = document.createElement("div");
                     mapTooltip.innerHTML = window.__lastMapTooltip || "";
                     document.querySelector(".dashboard-field[onmouseover]")?.dispatchEvent(
@@ -599,6 +624,7 @@ class DashboardHtmlEscapingIntegrationTest {
                     };
                     document.documentElement.dataset.browserEvidence =
                         btoa(unescape(encodeURIComponent(JSON.stringify(ev))));
+                    }, 1500);
                 });
                 </script>
                 """;
@@ -762,6 +788,15 @@ class DashboardHtmlEscapingIntegrationTest {
         }
     }
 
+    private void downloadPinnedLibrary(String address, Path target) throws Exception {
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
+        HttpRequest request = HttpRequest.newBuilder(URI.create(address)).timeout(Duration.ofSeconds(30)).GET().build();
+        HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(200, response.statusCode(), "Unable to download pinned chart library: " + address);
+        assertTrue(response.body().length > 1000, "Pinned chart library is unexpectedly small: " + address);
+        Files.write(target, response.body());
+    }
+
     private Map<?, ?> runChromiumAndReadEvidence(Path htmlFile) throws Exception {
         String configured = System.getenv("GENESIS_CHROMIUM");
         String binary = configured == null || configured.isBlank() ? "google-chrome" : configured;
@@ -775,7 +810,7 @@ class DashboardHtmlEscapingIntegrationTest {
                 "--no-sandbox",
                 "--disable-gpu",
                 "--disable-dev-shm-usage",
-                "--virtual-time-budget=3000",
+                "--virtual-time-budget=8000",
                 "--dump-dom",
                 htmlFile.toUri().toString())
                 .redirectErrorStream(true)

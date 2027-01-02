@@ -5104,7 +5104,7 @@
             @GetMapping
             public String index(Model model) {
                 model.addAttribute("pageTitle","Dashboard");
-                var dashboardResults = dashboardService.loadDashboard();
+                Map<String, DashboardService.DashboardResult> dashboardResults = dashboardService.loadDashboard();
   
                 List<String> visualizationIds = ${dashboardVisualizationIdsJava};
                 List<?> dashboardResultsByIndex = visualizationIds
@@ -5546,8 +5546,8 @@
             const othersLabel = getDashboardOtherLabel(locale) + " (" + grouped.length + ")";
 
             return {
-                labels: kept.map(item => item.label).concat(othersLabel),
-                values: kept.map(item => item.value).concat(othersValue),
+                labels: [othersLabel, ...kept.map(item => item.label)],
+                values: [othersValue, ...kept.map(item => item.value)],
                 groupedCount: grouped.length
             };
         }

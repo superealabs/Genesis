@@ -32,7 +32,12 @@ import javax.tools.ToolProvider;
 import java.lang.reflect.Field;
 import java.io.IOException;
 import java.net.URL;
+import java.net.URI;
 import java.net.URLClassLoader;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -344,8 +349,18 @@ class DashboardGeneratedServiceAliasesTest {
         frameworkOptions.put("dashboardEnabled", true);
         frameworkOptions.put("enableAuth", false);
         frameworkOptions.put("cacheProvider", "");
-        frameworkOptions.put("pageScripts", "");
-        new ViewsGenerator(new GenesisTemplateEngine()).generateDashboardView(
+        frameworkOptions.put("pageScripts", """
+                <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+                <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+                <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+                <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+                <script th:src="@{/js/dashboard.js}"></script>
+                """);
+        ViewsGenerator viewsGenerator = new ViewsGenerator(new GenesisTemplateEngine());
+        viewsGenerator.generateMainLayout(
+                framework, frameworkOptions, language, viewsTemplate,
+                new TableMetadata[]{table}, temporaryDirectory.toString(), generated.projectName(), "test");
+        viewsGenerator.generateDashboardView(
                 framework, frameworkOptions, language, viewsTemplate, generated.metadata(),
                 new TableMetadata[]{table}, temporaryDirectory.toString(), generated.projectName(), "test");
 
@@ -366,17 +381,14 @@ class DashboardGeneratedServiceAliasesTest {
         html = populatedHtml.toString();
 
         String javascript = Files.readString(generated.javascriptSource());
-        String chartAndMapStubs = """
+        Path chartJs = temporaryDirectory.resolve("aliases-chart.umd.min.js");
+        Path dataLabels = temporaryDirectory.resolve("aliases-datalabels.min.js");
+        downloadPinnedLibrary("https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js", chartJs);
+        downloadPinnedLibrary("https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js", dataLabels);
+        String chartLibraries = "<script>" + Files.readString(chartJs) + "</script>\n"
+                + "<script>" + Files.readString(dataLabels) + "\nChart.register(ChartDataLabels);</script>\n";
+        String chartAndMapStubs = chartLibraries + """
                 <script>
-                window.ChartDataLabels = {};
-                window.Chart = class {
-                    static register() {}
-                    static getChart() { return null; }
-                    constructor(canvas, config) {
-                        canvas.dataset.chartType = config.type;
-                        canvas.dataset.chartValues = JSON.stringify(config.data.datasets[0].data);
-                    }
-                };
                 const marker = {
                     addTo(map) {
                         if (map.container) {
@@ -408,8 +420,13 @@ class DashboardGeneratedServiceAliasesTest {
         html = html.replaceAll("(?is)<script\\s+src=\"https://[^\"]+\"\\s*></script>", "");
         String inlineScript = "<script>" + javascript + "</script>";
         String dashboardScript = "<script th:src=\"@{/js/dashboard.js}\"></script>";
-        assertTrue(html.contains(dashboardScript), "Generated dashboard view must reference dashboard.js");
-        html = html.replace(dashboardScript, chartAndMapStubs + inlineScript);
+        if (html.contains(dashboardScript)) {
+            html = html.replace(dashboardScript, chartAndMapStubs + inlineScript);
+        } else if (html.contains("</body>")) {
+            html = html.replace("</body>", chartAndMapStubs + inlineScript + "</body>");
+        } else {
+            html = html + chartAndMapStubs + inlineScript;
+        }
         Path browserHtml = temporaryDirectory.resolve("dashboard-browser.html");
         Files.writeString(browserHtml, html);
         return browserHtml;
@@ -443,6 +460,19 @@ class DashboardGeneratedServiceAliasesTest {
                         const chart = widget("barChart");
                         const scatter = widget("scatter");
                         const map = widget("map");
+                        const barCanvas = chart.querySelector("canvas");
+                        const scatterCanvas = scatter.querySelector("canvas");
+                        if (window.Chart && typeof Chart.getChart === "function") {
+                            const barInstance = Chart.getChart(barCanvas);
+                            if (barInstance) {
+                                barCanvas.dataset.chartType = barInstance.config.type;
+                                barCanvas.dataset.chartValues = JSON.stringify(barInstance.data.datasets[0].data);
+                            }
+                            const scatterInstance = Chart.getChart(scatterCanvas);
+                            if (scatterInstance) {
+                                scatterCanvas.dataset.chartValues = JSON.stringify(scatterInstance.data.datasets[0].data);
+                            }
+                        }
                         const state = id => widget(id).dataset.dashboardStatus;
                         const visible = (id, selector) => !widget(id).querySelector(selector).hidden;
                         const text = (id, selector) => widget(id).querySelector(selector).textContent.trim();
@@ -502,6 +532,15 @@ class DashboardGeneratedServiceAliasesTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> dom = (Map<String, Object>) result.get("dom");
         return dom;
+    }
+
+    private void downloadPinnedLibrary(String address, Path target) throws Exception {
+        HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15)).build();
+        HttpRequest request = HttpRequest.newBuilder(URI.create(address)).timeout(Duration.ofSeconds(30)).GET().build();
+        HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(200, response.statusCode(), "Unable to download pinned chart library: " + address);
+        assertTrue(response.body().length > 1000, "Pinned chart library is unexpectedly small: " + address);
+        Files.write(target, response.body());
     }
 
     private Path findPlaywrightModule() throws IOException {

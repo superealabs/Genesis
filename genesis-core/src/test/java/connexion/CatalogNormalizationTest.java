@@ -33,7 +33,7 @@ class CatalogNormalizationTest {
     }
 
     @ParameterizedTest(name = "{0}")
-    @CsvSource(value = {"postgres|issue_1|<null>|<null>|issue_1|issue_1",
+    @CsvSource(value = {"postgres-preserves-jdbc-null-catalogs|genesis_pr323_validation|<null>|<null>|<null>|<null>",
             "explicit-cross-catalog|local|local|remote|local|remote",
             "explicit-source-other|local|remote|remote|remote|remote",
             "both-null|<null>|<null>|<null>|<null>|<null>",

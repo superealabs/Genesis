@@ -59,13 +59,13 @@ class DashboardGeneratedJpaBindingTest {
     @Test
     void generatedDashboardServiceBindsTypedParametersThroughHibernateOnIssue4() throws Exception {
         String url = System.getenv("GENESIS_TEST_POSTGRES_URL");
-        assertTrue(url.matches("jdbc:postgresql:.*/issue_4(?:\\?.*)?"),
-                "Generated JPA tests may only connect to issue_4");
+        assertTrue(url.matches("jdbc:postgresql:.*/genesis_pr323_validation(?:\\?.*)?"),
+                "Generated JPA tests may only connect to genesis_pr323_validation");
         connection = DriverManager.getConnection(url, System.getenv("GENESIS_TEST_POSTGRES_USER"),
                 System.getenv("GENESIS_TEST_POSTGRES_PASSWORD"));
         assertNotNull(System.getenv("GENESIS_TEST_POSTGRES_USER"));
         assertNotNull(System.getenv("GENESIS_TEST_POSTGRES_PASSWORD"));
-        assertEquals("issue_4", connection.getCatalog());
+        assertEquals("genesis_pr323_validation", connection.getCatalog());
         schema = "genesis_issue283_jpa_" + UUID.randomUUID().toString().replace("-", "");
         createFixture();
 
