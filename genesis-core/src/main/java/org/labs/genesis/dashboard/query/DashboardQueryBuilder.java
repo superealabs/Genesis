@@ -299,12 +299,21 @@ public final class DashboardQueryBuilder {
                         filter.getOperator()
                 );
 
-        Object normalizedValue =
-                DashboardFilterValueNormalizer.normalize(
-                        type,
-                        operator,
-                        filter.getValue()
-                );
+        Object normalizedValue;
+        try {
+            normalizedValue = DashboardFilterValueNormalizer.normalize(
+                    type,
+                    operator,
+                    filter.getValue()
+            );
+        } catch (IllegalArgumentException exception) {
+            throw new IllegalArgumentException(
+                    "Invalid dashboard filter for field '" + column.getName()
+                            + "' with value '" + String.valueOf(filter.getValue()) + "': "
+                            + exception.getMessage(),
+                    exception
+            );
+        }
 
         filter.setNormalizedType(type);
         filter.setValue(normalizedValue);

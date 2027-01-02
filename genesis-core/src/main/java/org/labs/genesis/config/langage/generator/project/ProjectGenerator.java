@@ -11,7 +11,6 @@ import org.labs.genesis.config.langage.generator.indicator.NoOpProgressReporter;
 import org.labs.genesis.config.langage.generator.indicator.ProgressReporter;
 import org.labs.genesis.config.langage.generator.sync.builder.GenesisContextBuilder;
 import org.labs.genesis.config.langage.generator.sync.models.GenesisContextModel;
-import org.labs.genesis.connexion.model.RelationParameter;
 import org.labs.genesis.dashboard.generation.DashboardGenerationCapability;
 import org.labs.genesis.frontend.generator.ViewsGenerator;
 import org.labs.genesis.connexion.Credentials;
@@ -27,7 +26,6 @@ import org.labs.genesis.frontend.generator.frameworkFrontend.FrameworkFrontendMe
 import org.labs.genesis.frontend.generator.model.InterfaceLang;
 import org.labs.utils.FileUtils;
 import org.labs.utils.GitUtils;
-import org.labs.utils.StringUtils;
 
 import java.io.File;
 import java.io.IOException;
@@ -783,6 +781,7 @@ public class ProjectGenerator {
     }
 
     public void generateProject(ProjectGenerationContext context, ProgressReporter indicator) throws Exception {
+        validateDashboardConfigurationBeforeWrite(context);
         if (context.isGenerateProjectStructure()) {
             generateFullProject(context, indicator);
             generateGenesisfile(context, indicator);
@@ -791,6 +790,25 @@ public class ProjectGenerator {
         }
         initGit(context);
     }
+    public static void validateDashboardConfigurationBeforeWrite(ProjectGenerationContext context) throws Exception {
+        if (context == null || context.getDashboardConfiguration() == null
+                || !context.getDashboardConfiguration().isEnabled()) {
+            return;
+        }
+
+        List<TableMetadata> availableTables = context.getAllTables();
+        if ((availableTables == null || availableTables.isEmpty())
+                && context.getConnection() != null) {
+            context.setTables();
+            availableTables = context.getAllTables();
+        }
+
+        if (availableTables == null) {
+            availableTables = new java.util.ArrayList<>();
+        }
+        DashboardGenerationModelBuilder.build(context.getDashboardConfiguration(), availableTables);
+    }
+
     private  void generateFullBackendProject(ProjectGenerationContext context, List<TableMetadata> entities, boolean generateComponentOnly, ProgressReporter indicator) throws Exception {
         GenesisGenerator genesisGenerator = new APIGenerator(ProjectGenerator.engine);
         indicator.setProgress(0.4,"Generating backend components");

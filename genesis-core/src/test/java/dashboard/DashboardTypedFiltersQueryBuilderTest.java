@@ -13,6 +13,7 @@ import org.labs.genesis.dashboard.query.DashboardQueryPlan;
 
 import java.math.BigDecimal;
 import java.sql.Types;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -89,6 +90,34 @@ class DashboardTypedFiltersQueryBuilderTest {
         );
         assertTrue(error.getMessage().contains("Invalid dashboard filter value"));
         assertEquals("not-an-integer", ((DashboardFilter) config.getQueryOptions().getFilters().getFirst()).getValue());
+    }
+
+    @Test
+    void normalizesDateOnlyForTimestampFilterAndContextualizesInvalidValue() {
+        TableMetadata source = source();
+        source.setColumns(new ColumnMetadata[]{
+                column("id", "id", Types.INTEGER, "INTEGER"),
+                column("amount", "amount", Types.NUMERIC, "NUMERIC"),
+                column("dateVente", "date_vente", Types.TIMESTAMP, "TIMESTAMP")
+        });
+        DashboardVisualization config = config();
+        config.getQueryOptions().getFilters().add(
+                new DashboardFilter("dateVente", ">=", "2026-01-01", DashboardLogicalOperator.AND));
+
+        DashboardQueryPlan plan = DashboardQueryBuilder.build(config, source, List.of(source));
+        DashboardFilter normalized = (DashboardFilter) plan.getOptions().getFilters().getFirst();
+        assertEquals(DashboardFilterValueType.DATETIME, normalized.getNormalizedType());
+        assertEquals(LocalDateTime.of(2026, 1, 1, 0, 0), normalized.getValue());
+
+        config.getQueryOptions().getFilters().clear();
+        config.getQueryOptions().getFilters().add(
+                new DashboardFilter("dateVente", "=", "2026-02-30", DashboardLogicalOperator.AND));
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> DashboardQueryBuilder.build(config, source, List.of(source))
+        );
+        assertTrue(error.getMessage().contains("dateVente"));
+        assertTrue(error.getMessage().contains("2026-02-30"));
     }
 
     @Test

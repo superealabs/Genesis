@@ -2,6 +2,7 @@ package dashboard;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.labs.genesis.config.Constantes;
 import org.labs.genesis.config.ProjectGenerationContext;
 import org.labs.genesis.config.langage.FrameworkMVC;
@@ -63,6 +64,60 @@ class DashboardProjectGeneratorCapabilityTest {
         assertEquals(1, occurrences(layout, "chart.umd.min.js"));
         assertEquals(1, occurrences(layout, "/js/dashboard.js"));
         assertCrudViewsRemain(enabledFiles);
+    }
+
+    @Test
+    void invalidExternalJsonFilterIsRejectedBeforeAnyFileWrite() throws Exception {
+        Path destination = temporaryDirectory.resolve("invalid-external-json");
+        Files.createDirectories(destination);
+
+        String json = """
+                {
+                  "enabled": true,
+                  "pages": [{
+                    "id": "overview",
+                    "title": "Overview",
+                    "visualizations": [{
+                      "id": "date-filter",
+                      "title": "Date filter",
+                      "type": "TABLE",
+                      "dataSource": {"name": "vente", "type": "TABLE"},
+                      "fields": [{"key": "dateVente", "columnName": "date_vente", "role": "COLUMN"}],
+                      "queryOptions": {"filters": [{
+                        "columnName": "date_vente",
+                        "operator": "=",
+                        "value": "2026-02-30",
+                        "relationToPrevious": "AND"
+                      }]}
+                    }]
+                  }]
+                }
+                """;
+        DashboardConfiguration external = new ObjectMapper().readValue(json, DashboardConfiguration.class);
+
+        TableMetadata vente = new TableMetadata();
+        vente.setTableName("vente");
+        vente.setTableReference(new org.labs.genesis.connexion.model.ForeignKeyMetadata.TableReference(
+                "issue-test", "public", "vente"));
+        ColumnMetadata dateVente = new ColumnMetadata();
+        dateVente.setName("dateVente");
+        dateVente.setReferencedColumn("date_vente");
+        dateVente.setJdbcDataType(java.sql.Types.TIMESTAMP);
+        dateVente.setJdbcTypeName("TIMESTAMP");
+        vente.setColumns(new ColumnMetadata[]{dateVente});
+
+        ProjectGenerationContext context = new ProjectGenerationContext();
+        context.setDestinationFolder(destination.toString());
+        context.setProjectName("InvalidExternalJson");
+        context.setDashboardConfiguration(external);
+        context.setEntityTables(List.of(vente));
+
+        IllegalArgumentException error = assertThrows(
+                IllegalArgumentException.class,
+                () -> ProjectGenerator.validateDashboardConfigurationBeforeWrite(context)
+        );
+        assertTrue(error.getMessage().contains("2026-02-30"));
+        assertEquals(List.of(), regularFiles(destination));
     }
 
     @Test

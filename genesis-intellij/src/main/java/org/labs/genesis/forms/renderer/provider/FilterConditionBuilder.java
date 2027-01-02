@@ -243,6 +243,7 @@ public final class FilterConditionBuilder {
         };
     }
 
+    @SuppressWarnings("unchecked")
     private Condition between(Field<?> field, Kind kind, String rawValue) {
         if (rawValue == null) return null;
         String[] parts = rawValue.contains("..")
@@ -252,7 +253,7 @@ public final class FilterConditionBuilder {
         Object a = convert(kind, parts[0].trim());
         Object b = convert(kind, parts[1].trim());
         if (a == null || b == null) return null;
-        @SuppressWarnings("unchecked") Field<Comparable<Object>> f = (Field<Comparable<Object>>) field;
+        Field<Comparable<Object>> f = (Field<Comparable<Object>>) field;
         return f.between((Comparable<Object>) a, (Comparable<Object>) b);
     }
 
@@ -324,7 +325,11 @@ public final class FilterConditionBuilder {
     }
 
     private static LocalDateTime parseDateTime(String v) {
-        String iso = v.contains("T") ? v : v.replace(' ', 'T');
+        String trimmed = v.trim();
+        if (trimmed.matches("\\d{4}-\\d{2}-\\d{2}")) {
+            return parseDate(trimmed).atStartOfDay();
+        }
+        String iso = trimmed.contains("T") ? trimmed : trimmed.replace(' ', 'T');
         for (DateTimeFormatter f : List.of(
                 DateTimeFormatter.ISO_LOCAL_DATE_TIME,
                 DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"),

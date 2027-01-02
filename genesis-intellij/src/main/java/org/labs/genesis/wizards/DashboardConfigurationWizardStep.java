@@ -103,6 +103,16 @@ public class DashboardConfigurationWizardStep
                     .filter(candidate -> matchesSource(candidate.getTableName(), source)).findFirst().orElse(null);
             if (!DashboardMetadataValidator.isValid(visualization, table, availableTables))
                 throw new ConfigurationException("Les champs d'une visualisation ne correspondent pas aux métadonnées de sa source.");
+            try {
+                org.labs.genesis.dashboard.query.DashboardQueryBuilder.build(
+                        visualization, table, availableTables
+                );
+            } catch (IllegalArgumentException exception) {
+                String title = visualization.getTitle() == null
+                        ? "sans titre"
+                        : visualization.getTitle();
+                throw new ConfigurationException("Visualisation '" + title + "': " + exception.getMessage());
+            }
         }
         generationContextManager.getContext().setDashboardConfiguration(configuration);
         return true;

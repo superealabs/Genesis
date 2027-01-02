@@ -246,9 +246,7 @@ public final class DashboardFilterValueNormalizer {
                         LocalTime.parse(value);
 
                 case DATETIME ->
-                        LocalDateTime.parse(
-                                value.replace(' ', 'T')
-                        );
+                        parseDateTime(value);
 
                 case OFFSET_TIME ->
                         OffsetTime.parse(value);
@@ -312,6 +310,30 @@ public final class DashboardFilterValueNormalizer {
         }
 
         return result;
+    }
+
+    private static LocalDateTime parseDateTime(String value) {
+        String normalized = value.trim().replace(' ', 'T');
+        if (normalized.matches("\\d{4}-\\d{2}-\\d{2}")) {
+            return parseDate(normalized).atStartOfDay();
+        }
+
+        List<DateTimeFormatter> formats = List.of(
+                DateTimeFormatter.ISO_LOCAL_DATE_TIME,
+                DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss").withResolverStyle(ResolverStyle.STRICT),
+                DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss").withResolverStyle(ResolverStyle.STRICT),
+                DateTimeFormatter.ofPattern("uuuu/MM/dd HH:mm:ss").withResolverStyle(ResolverStyle.STRICT),
+                DateTimeFormatter.ofPattern("dd/MM/uuuu HH:mm:ss").withResolverStyle(ResolverStyle.STRICT)
+        );
+
+        for (DateTimeFormatter format : formats) {
+            try {
+                return LocalDateTime.parse(normalized, format);
+            } catch (java.time.format.DateTimeParseException ignored) {
+            }
+        }
+
+        throw new IllegalArgumentException("Invalid datetime: " + value);
     }
 
     private static LocalDate parseDate(String value) {

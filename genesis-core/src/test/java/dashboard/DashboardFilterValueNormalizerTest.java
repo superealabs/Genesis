@@ -63,6 +63,14 @@ class DashboardFilterValueNormalizerTest {
                 DashboardFilterValueNormalizer.convert(DashboardFilterValueType.TIME, "14:30:00.123456"));
         assertEquals(LocalDateTime.parse("2026-12-21T14:30:00.123456"),
                 DashboardFilterValueNormalizer.convert(DashboardFilterValueType.DATETIME, "2026-12-21 14:30:00.123456"));
+        assertEquals(LocalDateTime.of(2026, 1, 1, 0, 0),
+                DashboardFilterValueNormalizer.convert(DashboardFilterValueType.DATETIME, "2026-01-01"));
+        assertEquals(LocalDateTime.of(2026, 1, 1, 0, 0),
+                DashboardFilterValueNormalizer.convert(DashboardFilterValueType.DATETIME, "2026-01-01T00:00:00"));
+        assertEquals(LocalDateTime.of(2026, 1, 1, 10, 30),
+                DashboardFilterValueNormalizer.convert(DashboardFilterValueType.DATETIME, "2026-01-01T10:30:00"));
+        assertEquals(LocalDateTime.of(2026, 1, 1, 10, 30),
+                DashboardFilterValueNormalizer.convert(DashboardFilterValueType.DATETIME, "2026-01-01 10:30:00"));
         assertEquals(OffsetTime.parse("14:30:00.123456+03:00"),
                 DashboardFilterValueNormalizer.convert(DashboardFilterValueType.OFFSET_TIME, "14:30:00.123456+03:00"));
         assertEquals(OffsetDateTime.parse("2026-12-21T14:30:00.123456+03:00"),
@@ -259,6 +267,34 @@ class DashboardFilterValueNormalizerTest {
         Map<?, ?> value = FileUtils.fromJson(Map.class, config.toString());
 
         assertInstanceOf(Double.class, value.get("value"));
+    }
+
+    @Test
+    void rejectsInvalidDateTimeValuesAndAcceptsDateTimeLists() {
+        for (String invalid : List.of("2026-02-30", "abc")) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> DashboardFilterValueNormalizer.convert(DashboardFilterValueType.DATETIME, invalid));
+        }
+
+        List<?> between = (List<?>) DashboardFilterValueNormalizer.normalize(
+                DashboardFilterValueType.DATETIME,
+                DashboardFilterOperator.BETWEEN,
+                List.of("2026-01-01", "2026-01-02T10:30:00")
+        );
+        assertEquals(List.of(
+                LocalDateTime.of(2026, 1, 1, 0, 0),
+                LocalDateTime.of(2026, 1, 2, 10, 30)
+        ), between);
+
+        List<?> in = (List<?>) DashboardFilterValueNormalizer.normalize(
+                DashboardFilterValueType.DATETIME,
+                DashboardFilterOperator.IN,
+                List.of("2026-01-01", "2026-01-01 10:30:00")
+        );
+        assertEquals(List.of(
+                LocalDateTime.of(2026, 1, 1, 0, 0),
+                LocalDateTime.of(2026, 1, 1, 10, 30)
+        ), in);
     }
 
     @Test
