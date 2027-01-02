@@ -23,6 +23,8 @@ import org.labs.utils.StringUtils;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 
 @Getter
@@ -45,6 +47,7 @@ public class ProjectGenerationContext {
     private Project project;
     private Credentials credentials;
     private String destinationFolder;
+    private String resolvedProjectRootFolder;
     private String projectName;
     private String groupLink;
     private String projectPort;
@@ -87,6 +90,7 @@ public class ProjectGenerationContext {
         copy.setProject(this.project);
         copy.setCredentials(this.credentials);
         copy.setDestinationFolder(this.destinationFolder);
+        copy.setResolvedProjectRootFolder(this.resolvedProjectRootFolder);
         copy.setProjectName(this.projectName);
         copy.setGroupLink(this.groupLink);
         copy.setProjectPort(this.projectPort);
@@ -106,6 +110,7 @@ public class ProjectGenerationContext {
         copy.setConnection(this.connection);
         copy.setViewsTemplate(this.viewsTemplate);
         copy.setDashboardConfiguration(this.dashboardConfiguration);
+        copy.setGenerateViewsTemplates(this.generateViewsTemplates);
         return copy;
     }
 
@@ -197,7 +202,12 @@ public class ProjectGenerationContext {
     public Dictionary<String, List<TableMetadata>> splitTableByRelations() {
         Dictionary<String, List<TableMetadata>> splitTables = new java.util.Hashtable<>();
         List<TableMetadata> childTables = new java.util.ArrayList<>();
-        Set<TableMetadata> parentTablesSet = new HashSet<>();
+
+        if (this.entityTables == null) {
+            splitTables.put("PARENTS", new java.util.ArrayList<>());
+            splitTables.put("CHILDS", childTables);
+            return splitTables;
+        }
 
         for (TableMetadata table : this.entityTables) {
             if (table.getHasFk()) {
@@ -208,6 +218,21 @@ public class ProjectGenerationContext {
         splitTables.put("PARENTS", this.entityTables);
         splitTables.put("CHILDS", childTables);
         return splitTables;
+    }
+
+    public List<RelationParameter> reconcileRelationParameters() {
+        List<RelationParameter> compatibleRelations = new ArrayList<>();
+        if (relationParameters != null && entityTables != null) {
+            for (RelationParameter relation : relationParameters) {
+                if (relation != null && findTableByName(relation.getParentTable(), entityTables) != null
+                        && findTableByName(relation.getChildTable(), entityTables) != null
+                        && !compatibleRelations.contains(relation)) {
+                    compatibleRelations.add(relation);
+                }
+            }
+        }
+        relationParameters = compatibleRelations;
+        return autoDetectRelationParameters();
     }
 
     public List<RelationParameter> autoDetectRelationParameters() {
@@ -303,6 +328,9 @@ public class ProjectGenerationContext {
     }
 
     public TableMetadata findTableByName(String tableName, List<TableMetadata> tables) {
+        if (tableName == null || tables == null) {
+            return null;
+        }
         for (TableMetadata table : tables) {
             if (table.getTableName().equalsIgnoreCase(tableName)) {
                 return table;
@@ -322,7 +350,107 @@ public class ProjectGenerationContext {
     }
 
     public String getDestinationFolder() {
-        return destinationFolder+"/"+ StringUtils.toPascalCase(projectName);
+        return getProjectRootFolder();
+    }
+
+    public String getDestinationParentFolder() {
+        return destinationFolder;
+    }
+
+    public String getProjectRootFolder() {
+        if (resolvedProjectRootFolder != null && !resolvedProjectRootFolder.isBlank()) {
+            return Path.of(resolvedProjectRootFolder).normalize().toString();
+        }
+        if (destinationFolder == null || destinationFolder.isBlank()) {
+            return destinationFolder;
+        }
+        if (projectName == null || projectName.isBlank()) {
+            return Path.of(destinationFolder).normalize().toString();
+        }
+        return Path.of(destinationFolder)
+                .resolve(StringUtils.majStart(projectName))
+                .normalize()
+                .toString();
+    }
+
+    public void resolveSyncProjectRoot(Path contextDirectory) {
+        if (contextDirectory == null) {
+            throw new IllegalArgumentException("The synchronization project directory is required.");
+        }
+
+        Path contextRoot = contextDirectory.toAbsolutePath().normalize();
+        Path directRoot = contextRoot;
+        List<Path> historicalRoots = new ArrayList<>();
+        if (projectName != null && !projectName.isBlank()) {
+            for (String candidate : List.of(
+                    projectName,
+                    StringUtils.majStart(projectName),
+                    StringUtils.toPascalCase(projectName))) {
+                Path candidateRoot = contextRoot.resolve(candidate);
+                if (!historicalRoots.contains(candidateRoot)) {
+                    historicalRoots.add(candidateRoot);
+                }
+            }
+        }
+
+        boolean directSourceExists = Files.isDirectory(directRoot.resolve("src"));
+        List<Path> existingHistoricalRoots = historicalRoots.stream()
+                .filter(root -> Files.isDirectory(root.resolve("src")))
+                .toList();
+
+        if (directSourceExists && !existingHistoricalRoots.isEmpty()) {
+            throw new IllegalStateException("Ambiguous project source tree: both "
+                    + directRoot.resolve("src") + " and "
+                    + existingHistoricalRoots.getFirst().resolve("src") + " exist.");
+        }
+
+        if (existingHistoricalRoots.size() > 1) {
+            throw new IllegalStateException("Ambiguous project source tree: multiple historical roots exist: "
+                    + existingHistoricalRoots);
+        }
+
+        if (!existingHistoricalRoots.isEmpty()) {
+            resolvedProjectRootFolder = existingHistoricalRoots.getFirst().normalize().toString();
+        } else if (directSourceExists) {
+            resolvedProjectRootFolder = directRoot.normalize().toString();
+        } else {
+            throw new IllegalStateException("No source tree (src) found in project directory " + contextRoot);
+        }
+
+        destinationFolder = contextRoot.getParent() == null
+                ? contextRoot.normalize().toString()
+                : contextRoot.getParent().normalize().toString();
+    }
+
+    public void ensureTableMetadataLoaded() {
+        if (database == null || connection == null
+                || entityNames == null || entityNames.isEmpty()) {
+            return;
+        }
+        if (entityTables == null || entityTables.isEmpty()) {
+            setTables();
+        }
+    }
+
+    public void refreshTableMetadataAfterFrameworkChange() {
+        if (database == null || connection == null) {
+            return;
+        }
+        if ((entityNames == null || entityNames.isEmpty()) && entityTables != null && !entityTables.isEmpty()) {
+            setEntityNamesFromTables(entityTables);
+        }
+        if (entityNames == null || entityNames.isEmpty()) {
+            return;
+        }
+        setTables();
+    }
+
+    public void invalidateTableMetadataAfterDatabaseChange() {
+        entityNames = new ArrayList<>();
+        viewNames = new ArrayList<>();
+        entityTables = new ArrayList<>();
+        viewTables = new ArrayList<>();
+        relationParameters = new ArrayList<>();
     }
 
     public void applyTableRelations(){

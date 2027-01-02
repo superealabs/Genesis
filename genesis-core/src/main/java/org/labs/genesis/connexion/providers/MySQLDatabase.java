@@ -157,6 +157,8 @@ public class MySQLDatabase extends Database {
                 }
 
                 ColumnMetadata column = new ColumnMetadata();
+                column.setJdbcDataType(columns.getInt("DATA_TYPE"));
+                column.setJdbcTypeName(columns.getString("TYPE_NAME"));
                 String columnName = columns.getString("COLUMN_NAME");
                 String columnType = columns.getString("TYPE_NAME");
 

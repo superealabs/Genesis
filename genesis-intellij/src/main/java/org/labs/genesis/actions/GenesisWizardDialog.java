@@ -42,7 +42,7 @@ public class GenesisWizardDialog extends AbstractWizard<ModuleWizardStep> {
         SyncProjectLoaderWizardStep syncProjectLoaderWizardStep = new SyncProjectLoaderWizardStep(manager, relationshipConfigurationWizardStep, syncGenerationWizardStep);
 
         FrontendConfigurationWizardStep frontendConfigurationWizardStep = new FrontendConfigurationWizardStep(manager, listContexts);
-        InitializationWizardStep initializationWizardStep = new InitializationWizardStep(manager, listContexts, specificConfigurationWizardStep, frontendConfigurationWizardStep);
+        InitializationWizardStep initializationWizardStep = new InitializationWizardStep(manager, listContexts, specificConfigurationWizardStep, frontendConfigurationWizardStep, dashboardConfigurationWizardStep);
 
         stepsList.add(firstWizardStep);
         stepsList.add(ruleToCodeWizardStep);

@@ -9,6 +9,8 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Point2D;
 import java.util.List;
 import java.util.Locale;
+import java.awt.geom.Arc2D;
+import org.labs.genesis.forms.renderer.provider.ChartData;
 
 public class PieChartRenderer extends AbstractChartRenderer {
 
@@ -64,15 +66,22 @@ public class PieChartRenderer extends AbstractChartRenderer {
                 return;
             }
 
-            double[] values = data.values();
-            List<String> labels = data.labels();
+            if (!data.hasValidSeries()) {
+                drawEmptyMessage(g, width, height, "Données invalides");
+                return;
+            }
+
+            ChartData circularData = CircularChartDataHelper.prepare(data);
+
+            double[] values = circularData.values();
+            List<String> labels = circularData.labels();
 
             if (values == null || values.length == 0) {
                 drawEmptyMessage(g, width, height, "Aucune donnée");
                 return;
             }
 
-            if (!hasValidPositiveValues(values)) {
+            if (!hasValidPositiveValues(values) || !Double.isFinite(calculateTotal(values))) {
                 drawEmptyMessage(g, width, height, "Données invalides");
                 return;
             }
@@ -183,25 +192,25 @@ public class PieChartRenderer extends AbstractChartRenderer {
         }
 
         int segmentCount = countPositiveValues(values);
-        int[] angles = computeSliceAngles(values, total);
+        double[] angles = CircularChartDataHelper.computeSliceAngles(values, total);
         int[] colors = generateColors(segmentCount);
 
         drawDropShadow(g, pieX, pieY, size);
 
-        int startAngle = 90;
+        double startAngle = 90.0;
         int drawnSegment = 0;
 
         for (int i = 0; i < values.length; i++) {
             if (values[i] <= 0 || !Double.isFinite(values[i])) continue;
 
-            int angle = angles[i];
+            double angle = angles[i];
             if (angle <= 0) continue;
 
             Color baseColor = getColorForIndex(drawnSegment, colors);
             Paint gradient = createSliceGradient(baseColor, pieX, pieY, size);
 
             g.setPaint(gradient);
-            g.fillArc(pieX, pieY, size, size, startAngle, -angle);
+            g.fill(new Arc2D.Double(pieX, pieY, size, size, startAngle, -angle, Arc2D.PIE));
 
             drawSliceHighlight(g, pieX, pieY, size, startAngle, angle);
 
@@ -238,39 +247,6 @@ public class PieChartRenderer extends AbstractChartRenderer {
             if (Double.isFinite(value) && value > 0) total += value;
         }
         return total;
-    }
-
-    private int[] computeSliceAngles(double[] values, double total) {
-        int[] angles = new int[values.length];
-
-        for (int i = 0; i < values.length; i++) {
-            if (!Double.isFinite(values[i]) || values[i] <= 0) {
-                angles[i] = 0;
-                continue;
-            }
-            angles[i] = (int) Math.round(values[i] / total * 360);
-            if (angles[i] < 1) angles[i] = 1;
-        }
-
-        int sum = 0;
-        for (int angle : angles) sum += angle;
-
-        if (sum != 360) {
-            int largestIndex = -1;
-            int largestAngle = -1;
-            for (int i = 0; i < angles.length; i++) {
-                if (angles[i] > largestAngle) {
-                    largestAngle = angles[i];
-                    largestIndex = i;
-                }
-            }
-            if (largestIndex >= 0) {
-                angles[largestIndex] += 360 - sum;
-                if (angles[largestIndex] < 0) angles[largestIndex] = 0;
-            }
-        }
-
-        return angles;
     }
 
     // =========================== COLORS ===========================
@@ -335,7 +311,7 @@ public class PieChartRenderer extends AbstractChartRenderer {
     }
 
     // =========================== HIGHLIGHT ===========================
-    private void drawSliceHighlight(Graphics2D g, int x, int y, int size, int startAngle, int angle) {
+    private void drawSliceHighlight(Graphics2D g, int x, int y, int size, double startAngle, double angle) {
         if (size < 80 || angle < 12) return;
 
         Stroke oldStroke = g.getStroke();
@@ -343,8 +319,8 @@ public class PieChartRenderer extends AbstractChartRenderer {
             float stroke = Math.max(1f, size * 0.012f);
             g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.setColor(new Color(255, 255, 255, 38));
-            int highlightAngle = Math.max(1, (int) (angle * 0.62));
-            g.drawArc(x + 1, y + 1, size - 2, size - 2, startAngle - 3, -highlightAngle);
+            double highlightAngle = angle * 0.62;
+            g.draw(new Arc2D.Double(x + 1, y + 1, size - 2, size - 2, startAngle - 3, -highlightAngle, Arc2D.OPEN));
         } finally {
             g.setStroke(oldStroke);
         }

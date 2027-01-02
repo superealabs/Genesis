@@ -7,6 +7,7 @@ import org.labs.genesis.dashboard.generation.model.DashboardVisualizationGenerat
 import org.labs.genesis.dashboard.model.DashboardConfiguration;
 import org.labs.genesis.dashboard.model.DashboardPage;
 import org.labs.genesis.dashboard.model.DashboardVisualization;
+import org.labs.genesis.dashboard.query.DashboardPhysicalNames;
 import org.labs.genesis.dashboard.query.DashboardQueryBuilder;
 import org.labs.genesis.dashboard.query.DashboardQueryPlan;
 import org.labs.genesis.dashboard.rules.DashboardConfigurationValidator;
@@ -69,14 +70,10 @@ public final class DashboardGenerationModelBuilder {
             throw new IllegalArgumentException("Dashboard visualization has no data source: " + visualization.getId());
         }
         String sourceName = visualization.getDataSource().getName();
-        return availableTables.stream()
-                .filter(table ->
-                        table != null
-                                && table.getTableName() != null
-                                && sourceName.equalsIgnoreCase(table.getTableName())
-                )
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("Dashboard source not found: " + sourceName));
+        return DashboardPhysicalNames.findSource(
+                visualization.getDataSource().getName(),
+                availableTables
+        );
     }
 
     private static void validateInputs(DashboardConfiguration configuration, List<TableMetadata> availableTables) {

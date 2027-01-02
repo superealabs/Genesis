@@ -1,7 +1,6 @@
 package org.labs.genesis.wizards;
 
 import com.intellij.ide.util.projectWizard.ModuleWizardStep;
-import com.intellij.openapi.options.ConfigurationException;
 import lombok.Setter;
 import org.labs.genesis.config.ProjectGenerationContext;
 import org.labs.genesis.connexion.model.RelationParameter;
@@ -12,7 +11,6 @@ import org.labs.genesis.forms.RelationshipConfigurationForm;
 import javax.swing.*;
 import java.util.Dictionary;
 import java.util.List;
-import java.util.Objects;
 
 public class RelationshipConfigurationWizardStep extends ModuleWizardStep {
     private final RelationshipConfigurationForm relationshipConfigurationForm;
@@ -22,6 +20,15 @@ public class RelationshipConfigurationWizardStep extends ModuleWizardStep {
     public RelationshipConfigurationWizardStep(GenerationContextManager generationContextManager){
         this.generationContextManager = generationContextManager;
         this.relationshipConfigurationForm = new RelationshipConfigurationForm();
+    }
+
+    @Override
+    public void updateStep() {
+        if (generationContextManager != null) {
+            ProjectGenerationContext context = generationContextManager.getContext();
+            context.ensureTableMetadataLoaded();
+            updateTableSelects(context);
+        }
     }
 
     @Override
@@ -52,8 +59,9 @@ public class RelationshipConfigurationWizardStep extends ModuleWizardStep {
     }
 
     public void updateTableSelects(ProjectGenerationContext context) {
+        context.ensureTableMetadataLoaded();
         this.relationshipConfigurationForm.populateSelect(context.splitTableByRelations());
-        List<RelationParameter> autoRelations = context.autoDetectRelationParameters();
+        List<RelationParameter> autoRelations = context.reconcileRelationParameters();
         this.relationshipConfigurationForm.setTableData(autoRelations);
     }
 

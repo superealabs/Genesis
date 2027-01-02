@@ -9,13 +9,13 @@ ${viewAnnotations}
     {{#each dashboardPages}}
     <section class="dashboard-section dashboard-page-sheet"
              data-dashboard-page
-             data-dashboard-page-id="${this.id}"
+             data-dashboard-page-id="${this.idHtmlAttr}"
              data-dashboard-page-index="${this.index}">
 
         <div class="dashboard-header">
             <div>
-                <h2 class="page-title">
-                    ${this.title}
+                <h2 class="page-title" th:inline="none">
+                    ${this.titleHtmlText}
                 </h2>
             </div>
         </div>
@@ -24,24 +24,24 @@ ${viewAnnotations}
 
             {{#each this.visualizations}}
             <article class="dashboard-widget"
-                    data-dashboard-id="${this.id}"
-                    data-dashboard-type="${this.typeLowerCase}"
+                    data-dashboard-id="${this.idHtmlAttr}"
+                    data-dashboard-type="${this.typeLowerCaseHtmlAttr}"
                     data-layout-x="${this.layoutX}"
                     data-layout-y="${this.layoutY}"
                     data-layout-width="${this.layoutWidth}"
                     data-layout-height="${this.layoutHeight}"
-                    data-marker-type="${this.markerType}"
-                     data-legend-x="${this.legendX}"
-                     data-legend-y="${this.legendY}"
-                     data-legend-title="${this.legendTitle}"
-                     data-value-prefix="${this.valuePrefix}"
-                     data-value-suffix="${this.valueSuffix}"
+                    data-marker-type="${this.markerTypeHtmlAttr}"
+                     data-legend-x="${this.legendXHtmlAttr}"
+                     data-legend-y="${this.legendYHtmlAttr}"
+                     data-legend-title="${this.legendTitleHtmlAttr}"
+                     data-value-prefix="${this.valuePrefixHtmlAttr}"
+                     data-value-suffix="${this.valueSuffixHtmlAttr}"
                      data-decimals="${this.decimals}"
-                     data-value-prefix-x="${this.valuePrefixX}"
-                     data-value-suffix-x="${this.valueSuffixX}"
+                     data-value-prefix-x="${this.valuePrefixXHtmlAttr}"
+                     data-value-suffix-x="${this.valueSuffixXHtmlAttr}"
                      data-decimals-x="${this.decimalsX}"
-                     data-value-prefix-y="${this.valuePrefixY}"
-                     data-value-suffix-y="${this.valueSuffixY}"
+                     data-value-prefix-y="${this.valuePrefixYHtmlAttr}"
+                     data-value-suffix-y="${this.valueSuffixYHtmlAttr}"
                      data-decimals-y="${this.decimalsY}"
 
                      style="
@@ -52,7 +52,7 @@ ${viewAnnotations}
                          ">
 
                 <div class="dashboard-widget-header">
-                    <h3>${this.title}</h3>
+                    <h3 th:inline="none">${this.titleHtmlText}</h3>
                 </div>
 
                 <div class="dashboard-widget-content">
@@ -61,16 +61,18 @@ ${viewAnnotations}
                     <div class="dashboard-fields" hidden>
                         {{#each this.fields}}
                         <span class="dashboard-field"
-                              data-key="${this.key}"
-                              data-column="${this.columnName}"
-                              data-role="${this.role}">
+                              data-key="${this.keyHtmlAttr}"
+                              data-logical-key="${this.logicalKeyHtmlAttr}"
+                              data-column="${this.columnNameHtmlAttr}"
+                              data-label="${this.labelHtmlAttr}"
+                              data-role="${this.roleHtmlAttr}">
                         </span>
                         {{/each}}{{removeLine}}
                     </div>
 
                     <!-- KPI -->
                     {{#if this.type = KPI}}
-                    <div class="dashboard-kpi">
+                    <div class="dashboard-kpi" data-dashboard-visual>
                         <span class="dashboard-kpi-value" data-dashboard-target>
                             -
                         </span>
@@ -78,7 +80,7 @@ ${viewAnnotations}
 
                     <!-- TABLE -->
                     {{elseIf this.type = TABLE}}
-                    <div class="dashboard-table-container">
+                    <div class="dashboard-table-container" data-dashboard-visual>
                         <table class="dashboard-table">
                             <thead></thead>
                             <tbody data-dashboard-target></tbody>
@@ -88,26 +90,65 @@ ${viewAnnotations}
                     <!-- MAP -->
                     {{elseIf this.type = MAP}}
                     <div class="dashboard-map-container"
+                         data-dashboard-visual
                          data-dashboard-target>
                     </div>
 
                     <!-- Tous les graphiques Chart.js -->
                     {{else}}
-                    <div class="dashboard-chart-container">
+                    <div class="dashboard-chart-container" data-dashboard-visual>
                         <canvas data-dashboard-target></canvas>
                     </div>
                     {{/if}}
 
                     <div class="dashboard-empty"
                          data-dashboard-empty
+                         data-i18n="dashboard_no_data"
+                         role="status"
                          hidden>
                         Aucune donnée disponible
                     </div>
 
+                    <div class="dashboard-error"
+                         data-dashboard-error
+                         role="alert"
+                         hidden>
+
+                        <div data-dashboard-error-message
+                             data-i18n="dashboard_query_error">
+                            Impossible de charger les données.
+                        </div>
+
+                        <div data-dashboard-timeout-message
+                             data-i18n="dashboard_query_timeout"
+                             hidden>
+                            Le délai de chargement a été dépassé.
+                        </div>
+
+                        <div data-dashboard-interrupted-message
+                             data-i18n="dashboard_query_interrupted"
+                             hidden>
+                            La requête a été interrompue.
+                        </div>
+
+                        <div class="dashboard-error-reference"
+                             data-dashboard-error-reference
+                             hidden>
+
+                            <span data-i18n="dashboard_error_reference">
+                                Référence
+                            </span>
+
+                            <code data-dashboard-correlation-id></code>
+
+                        </div>
+
+                    </div>
+
                     <script type="application/json"
-                            id="dashboard-data-${this.id}"
+                            id="dashboard-data-${this.idHtmlAttr}"
                             th:inline="javascript">
-                        /*[[$[thymeleafDollar]{dashboardData['${this.id}']}]]*/ []
+                        /*[[$[thymeleafDollar]{dashboardResultsByIndex[${this.renderIndex}]}]]*/ null
                     </script>
                 </div>
 
@@ -148,11 +189,4 @@ ${viewAnnotations}
     {{/if}}
 
 </section>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
-<script th:src="@{/js/dashboard.js}"></script>
-
 ${viewEnd}

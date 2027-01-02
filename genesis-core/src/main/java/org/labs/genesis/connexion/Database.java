@@ -220,6 +220,8 @@ public abstract class Database {
             Map<String, Object> frameworkValidationAnnotations = framework.getModel().getValidationAnnotations();
             while (columns.next()) {
                 ColumnMetadata column = new ColumnMetadata();
+                column.setJdbcDataType(columns.getInt("DATA_TYPE"));
+                column.setJdbcTypeName(columns.getString("TYPE_NAME"));
                 String columnName = columns.getString("COLUMN_NAME");
                 String columnType = columns.getString("TYPE_NAME");
 

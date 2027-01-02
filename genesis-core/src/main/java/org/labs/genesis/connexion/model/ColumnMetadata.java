@@ -48,6 +48,8 @@ public class ColumnMetadata {
     private int columnSize;
     private Boolean isParentForeignKey = false;
     private Map<String, Object> validationAnnotations = new HashMap<>();
+    private Integer jdbcDataType;
+    private String jdbcTypeName;
 
     @Override
     public boolean equals(Object obj) {

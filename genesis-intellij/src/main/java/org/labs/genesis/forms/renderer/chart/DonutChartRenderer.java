@@ -9,6 +9,7 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Point2D;
 import java.util.List;
 import java.util.Locale;
+import java.awt.geom.Arc2D;
 
 public class DonutChartRenderer extends AbstractChartRenderer {
 
@@ -40,11 +41,18 @@ public class DonutChartRenderer extends AbstractChartRenderer {
                 return;
             }
 
-            double[] values = data.values();
-            List<String> labels = data.labels();
+            if (!data.hasValidSeries()) {
+                drawEmptyMessage(g, width, height, "Données invalides");
+                return;
+            }
+
+            ChartData circularData = CircularChartDataHelper.prepare(data);
+
+            double[] values = circularData.values();
+            List<String> labels = circularData.labels();
 
             // Vérifier que les données sont valides
-            if (!hasValidPositiveValues(values)) {
+            if (!hasValidPositiveValues(values) || !Double.isFinite(calculateTotal(values))) {
                 drawEmptyMessage(g, width, height, "Données invalides");
                 return;
             }
@@ -140,17 +148,17 @@ public class DonutChartRenderer extends AbstractChartRenderer {
 
         drawDropShadow(g, x, y, size);
 
-        int startAngle = 90;
-        int[] angles = computeSliceAngles(values, total);
+        double startAngle = 90.0;
+        double[] angles = CircularChartDataHelper.computeSliceAngles(values, total);
 
         for (int i = 0; i < values.length; i++) {
-            int angle = angles[i];
+            double angle = angles[i];
             if (angle <= 0) continue;
 
             Color baseColor = getColorForIndex(i, colors);
             Paint gradient = createSliceGradient(baseColor, x, y, size);
             g.setPaint(gradient);
-            g.fillArc(x, y, size, size, startAngle, -angle);
+            g.fill(new Arc2D.Double(x, y, size, size, startAngle, -angle, Arc2D.PIE));
 
             drawSliceHighlight(g, x, y, size, startAngle, angle);
 
@@ -175,15 +183,6 @@ public class DonutChartRenderer extends AbstractChartRenderer {
             if (v > 0) total += v;
         }
         return total;
-    }
-
-    private int[] computeSliceAngles(double[] values, double total) {
-        int[] angles = new int[values.length];
-        for (int i = 0; i < values.length; i++) {
-            angles[i] = (int) Math.round(values[i] / total * 360);
-            if (angles[i] < 1 && values[i] > 0) angles[i] = 1;
-        }
-        return angles;
     }
 
     private int[] generateColors(int count) {
@@ -236,31 +235,62 @@ public class DonutChartRenderer extends AbstractChartRenderer {
         );
     }
 
-    private void drawSliceHighlight(Graphics2D g, int x, int y, int size, int startAngle, int angle) {
+    private void drawSliceHighlight(Graphics2D g, int x, int y, int size, double startAngle, double angle) {
         if (size < 80 || angle < 12) return;
 
-        Stroke old = g.getStroke();
+        Stroke oldStroke = g.getStroke();
         try {
             float stroke = Math.max(1f, size * 0.012f);
             g.setStroke(new BasicStroke(stroke, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.setColor(new Color(255, 255, 255, 38));
-            int highlightAngle = Math.max(1, (int) (angle * 0.62));
-            g.drawArc(x + 1, y + 1, size - 2, size - 2, startAngle - 3, -highlightAngle);
+            double highlightAngle = angle * 0.62;
+            g.draw(new Arc2D.Double(x + 1, y + 1, size - 2, size - 2, startAngle - 3, -highlightAngle, Arc2D.OPEN));
         } finally {
-            g.setStroke(old);
+            g.setStroke(oldStroke);
         }
     }
 
     // =========================== GAPS ===========================
-    private void drawSliceGaps(Graphics2D g, int x, int y, int size, int[] angles) {
+    private void drawSliceGaps(Graphics2D g, int x, int y, int size, double[] angles) {
+        double smallestAngle = Double.POSITIVE_INFINITY;
+        int positiveCount = 0;
+
+        for (double angle : angles) {
+            if (angle > 0 && Double.isFinite(angle)) {
+                smallestAngle = Math.min(smallestAngle, angle);
+                positiveCount++;
+            }
+        }
+
+        if (positiveCount <= 1 || size < 100) {
+            return;
+        }
+
+        double smallestShare = smallestAngle / 360.0;
+
+        float gapWidth;
+
+        if (smallestShare < 0.01) {
+            gapWidth = 0f;
+        } else if (smallestShare < 0.03) {
+            gapWidth = 0.5f;
+        } else if (smallestShare < 0.08) {
+            gapWidth = 1f;
+        } else {
+            gapWidth = 2f;
+        }
+
+        if (gapWidth <= 0) {
+            return;
+        }
+
         Stroke old = g.getStroke();
         try {
-            float gapWidth = Math.max(1.5f, Math.min(4.5f, size * 0.018f));
             g.setStroke(new BasicStroke(gapWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.setColor(GAP_COLOR);
 
-            int startAngle = 90;
-            for (int angle : angles) {
+            double startAngle = 90.0;
+            for (double angle : angles) {
                 if (angle > 0) {
                     drawGapLine(g, x, y, size, startAngle);
                     startAngle -= angle;
@@ -388,6 +418,9 @@ public class DonutChartRenderer extends AbstractChartRenderer {
             int row = i / columns;
             int itemX = x + col * colWidth;
             int itemY = y + row * rowHeight;
+            if (itemY + rowHeight > y + height) {
+                break;
+            }
             drawLegendItem(g, itemX, itemY, colWidth, rowHeight, i, false, labels, values, colors);
         }
     }
@@ -408,6 +441,9 @@ public class DonutChartRenderer extends AbstractChartRenderer {
         int validIndex = 0;
         for (int i = 0; i < labels.size(); i++) {
             if (values[i] <= 0) continue;
+            if (startY + (validIndex + 1) * rowHeight > y + height) {
+                break;
+            }
             drawLegendItem(g, x, startY + validIndex * rowHeight, width, rowHeight, i, true, labels, values, colors);
             validIndex++;
         }

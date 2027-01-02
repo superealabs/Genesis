@@ -5,7 +5,9 @@ import org.labs.genesis.config.langage.*;
 import org.labs.genesis.connexion.Credentials;
 import org.labs.genesis.connexion.Database;
 import org.labs.genesis.engine.GenesisTemplateEngine;
+import org.labs.utils.StringUtils;
 
+import java.nio.file.Path;
 import java.util.*;
 
 public class ProjectMetadataProvider {
@@ -15,6 +17,12 @@ public class ProjectMetadataProvider {
         HashMap<String, Object> metadata = new HashMap<>();
         metadata.put("destinationFolder", destinationFolder);
         metadata.put("projectName", projectName);
+        metadata.put("projectRootFolder", destinationFolder == null || projectName == null || projectName.isBlank()
+                ? destinationFolder
+                : Path.of(destinationFolder)
+                        .resolve(StringUtils.majStart(projectName))
+                        .normalize()
+                        .toString());
         metadata.put("groupLink", groupLink);
         metadata.put("groupLinkPath", groupLink.replace(".", "/"));
         return metadata;

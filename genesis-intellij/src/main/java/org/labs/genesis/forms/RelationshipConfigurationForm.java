@@ -47,13 +47,19 @@ public class RelationshipConfigurationForm {
     }
 
     public void populateSelect(Dictionary<String,List<TableMetadata>> relations) {
-        List<TableMetadata> parents = relations.get("PARENTS");
-        List<TableMetadata> children = relations.get("CHILDS");
+        List<TableMetadata> parents = relations == null ? null : relations.get("PARENTS");
+        List<TableMetadata> children = relations == null ? null : relations.get("CHILDS");
+        if (parents == null) {
+            parents = new ArrayList<>();
+        }
+        if (children == null) {
+            children = new ArrayList<>();
+        }
         if (parents.isEmpty() || children.isEmpty()) {
             skipCheckBox.setSelected(true);
         }
-        childSelect.setModel(new DefaultComboBoxModel(children.toArray()));
-        parentSelect.setModel(new DefaultComboBoxModel(parents.toArray()));
+        childSelect.setModel(new DefaultComboBoxModel<>(children.toArray(new TableMetadata[0])));
+        parentSelect.setModel(new DefaultComboBoxModel<>(parents.toArray(new TableMetadata[0])));
     }
 
     private void initializeListners(){

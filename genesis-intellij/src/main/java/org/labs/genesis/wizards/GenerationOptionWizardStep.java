@@ -45,8 +45,13 @@ public class GenerationOptionWizardStep extends ModuleWizardStep {
     @Override
     public void updateStep() {
         SwingUtilities.invokeLater(() -> {
+            ProjectGenerationContext context = generationContextManager.getContext();
+            generationOptionForm.setProjectGenerationContext(context);
             boolean isMultiProject = !listProjectGenerationContexts.isEmpty();
             generationOptionForm.refreshUI(isMultiProject);
+            if (context.getConnection() != null) {
+                generationOptionForm.refreshTableAndViewForSelectedContext();
+            }
         });
     }
     @Override
@@ -96,6 +101,7 @@ public class GenerationOptionWizardStep extends ModuleWizardStep {
                 throw new IllegalArgumentException("Error, one or more projects don't have option.");
             }
             generationContextManager.getContext().setTables();
+            generationContextManager.getContext().reconcileRelationParameters();
             updateRelationsOptionsOnEntityChange(generationContextManager.getContext().splitTableByRelations());
             specificConfigurationWizardStep.onTablesAndViewsSelected(handleSelectAll(selectedValues, generationOptionForm.getAllTableNames()), handleSelectAll(selectedViewValues, generationOptionForm.getAllViewsNames()));
         } catch (Exception e) {

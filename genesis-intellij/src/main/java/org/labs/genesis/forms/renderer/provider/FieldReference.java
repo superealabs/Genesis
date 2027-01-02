@@ -1,6 +1,7 @@
 package org.labs.genesis.forms.renderer.provider;
 
 import java.util.Objects;
+import org.labs.genesis.dashboard.query.DashboardPhysicalNames;
 
 /** A qualified database field selected by a visualization. */
 public record FieldReference(
@@ -21,20 +22,35 @@ public record FieldReference(
     }
 
     public static FieldReference parse(String value, String defaultTable) {
-        if (value == null || value.isBlank()) return null;
-        String raw = value.trim();
-        if (raw.regionMatches(true, 0, "COLUMN:", 0, 7)) raw = raw.substring(7).trim();
-        String[] parts = raw.split("\\.");
-        if (parts.length >= 2) {
-            String table = parts[parts.length - 2];
-            String column = parts[parts.length - 1];
-            String schema = parts.length >= 3 ? parts[parts.length - 3] : null;
-            String datasource = parts.length >= 4 ? parts[parts.length - 4] : null;
-            return new FieldReference(datasource, schema, table, column, null);
+        if (value == null || value.isBlank()) {
+            return null;
         }
-        return defaultTable == null || defaultTable.isBlank()
-                ? null
-                : new FieldReference(null, null, defaultTable, raw, null);
+
+        var parts = DashboardPhysicalNames.parse(value);
+        int size = parts.size();
+        if (size > 4) {
+            throw new IllegalArgumentException("Invalid field reference: " + value);
+        }
+
+        if (size == 1) {
+            return defaultTable == null || defaultTable.isBlank()
+                    ? null
+                    : new FieldReference(
+                    null,
+                    null,
+                    defaultTable,
+                    parts.getFirst().value(),
+                    null
+            );
+        }
+
+        return new FieldReference(
+                size == 4 ? parts.get(0).value() : null,
+                size >= 3 ? parts.get(size - 3).value() : null,
+                parts.get(size - 2).value(),
+                parts.getLast().value(),
+                null
+        );
     }
 
     @Override

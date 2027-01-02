@@ -55,6 +55,9 @@ public class VisualizationConfig {
             VisualizationFilterCondition copy = new VisualizationFilterCondition(
                     condition.getColumn(), condition.getOperator(), condition.getValue());
             copy.setRelationToPrevious(condition.getRelationToPrevious());
+                copy.setScope(condition.getScope());
+                copy.setSelectionAlias(condition.getSelectionAlias());
+                copy.setSelectionSignature(condition.getSelectionSignature());
             return copy;
         }
         if (value instanceof VisualizationFilterGroup group) {

@@ -76,7 +76,7 @@ public class FrameworkFrontendMetadataProvider {
 
     public  static String  getWebappFolder(ProjectGenerationContext context){
         Map<String, Object> metadata = new HashMap<>();
-        metadata.put("destinationFolder", context.getDestinationFolder());
+        metadata.put("destinationFolder", context.getDestinationParentFolder());
         metadata.put("projectName", context.getProjectName());
         metadata.put("webappFolder", context.getWebappFolder());
         return engine.simpleRender(Constantes.WEBAPP_DIR_TEMPLATE, metadata);

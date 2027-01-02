@@ -44,13 +44,13 @@ class DashboardIntegrationTest {
         DashboardQueryPlan plan = DashboardQueryBuilder.build(chart, vente);
         assertEquals("vente", plan.getSource().getName());
         assertEquals(2, plan.getSelections().size());
-        assertEquals("produit", plan.getGroupBy().get(0));
+        assertEquals("vente.produit", plan.getGroupBy().get(0));
         assertEquals(StatisticType.SUM, plan.getSelections()
                         .get(1)
                         .getStatisticExpression()
                         .getStatistic()
         );
-        assertEquals("montant", plan.getSelections()
+        assertEquals("vente.montant", plan.getSelections()
                         .get(1)
                         .getStatisticExpression()
                         .getColumnName()

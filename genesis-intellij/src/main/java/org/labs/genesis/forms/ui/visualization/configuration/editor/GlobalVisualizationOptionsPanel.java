@@ -4,7 +4,9 @@ import com.intellij.icons.AllIcons;
 import org.labs.genesis.forms.renderer.provider.DataProvider;
 import org.labs.genesis.forms.theme.DashboardTheme;
 import org.labs.genesis.forms.ui.common.RoundedBorder;
+import org.labs.genesis.forms.ui.visualization.DashboardVisualizationMapper.SelectionTarget;
 import org.labs.genesis.forms.ui.visualization.model.*;
+import org.labs.genesis.dashboard.model.DashboardFilterScope;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -37,14 +39,24 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
     private final OptionalNumberEditor limitEditor = new OptionalNumberEditor();
     private final JComboBox<String> aggregationCombo = new JComboBox<>(DataProvider.AGGREGATIONS);
     private final ColumnDropField sortColumnField = new ColumnDropField();
+    private final JComboBox<SelectionTarget> sortSelectionCombo = new JComboBox<>();
     private final JComboBox<String> sortDirectionCombo = new JComboBox<>(SORT_OPTIONS);
     private final JPanel filtersContainer = new JPanel();
     private final List<FilterEditorRow> filterRows = new ArrayList<>();
+    private List<SelectionTarget> selectionTargets;
     private final JButton addFilterButton = new JButton("+ Add filter");
     private Runnable changeListener;
     private JPanel aggregationPanel;
+    private String sortSelectionAlias;
+    private String sortSelectionSignature;
+    private boolean restoringSortSelection;
 
     public GlobalVisualizationOptionsPanel() {
+        this(List.of());
+    }
+
+    public GlobalVisualizationOptionsPanel(List<SelectionTarget> selectionTargets) {
+        this.selectionTargets = selectionTargets == null ? List.of() : List.copyOf(selectionTargets);
         setOpaque(false);
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
         setAlignmentX(Component.LEFT_ALIGNMENT);
@@ -67,6 +79,9 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
         styleField(sortColumnField);
         sortColumnField.setAlignmentX(Component.LEFT_ALIGNMENT);
         sortPanel.add(sortColumnField);
+        configureSelectionCombo(sortSelectionCombo);
+        sortPanel.add(Box.createVerticalStrut(6));
+        sortPanel.add(styleField(sortSelectionCombo));
         sortPanel.add(Box.createVerticalStrut(6));
         sortPanel.add(styleField(sortDirectionCombo));
         add(sortPanel);
@@ -85,7 +100,31 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
         addFilterButton.addActionListener(e -> addFilterRow());
         limitEditor.setValueChangeListener(value -> notifyChange());
         aggregationCombo.addActionListener(e -> notifyChange());
-        sortColumnField.setColumnChangeListener(value -> notifyChange());
+        sortColumnField.setColumnChangeListener(value -> {
+            SelectionTarget selected = (SelectionTarget) sortSelectionCombo.getSelectedItem();
+            if (sortSelectionAlias != null
+                    && (selected == null || selected.alias() == null || !selected.columnName().equals(value))) {
+                sortSelectionAlias = null;
+                sortSelectionSignature = null;
+                sortSelectionCombo.setSelectedIndex(0);
+            }
+            notifyChange();
+        });
+        sortSelectionCombo.addActionListener(e -> {
+            if (restoringSortSelection) {
+                return;
+            }
+            SelectionTarget selected = (SelectionTarget) sortSelectionCombo.getSelectedItem();
+            if (selected != null && selected.alias() != null) {
+                sortSelectionAlias = selected.alias();
+                sortSelectionSignature = selected.signature();
+                sortColumnField.restoreValue(selected.columnName());
+            } else {
+                sortSelectionAlias = null;
+                sortSelectionSignature = null;
+            }
+            notifyChange();
+        });
         sortDirectionCombo.addActionListener(e -> notifyChange());
 
         addFilterRow();
@@ -95,12 +134,65 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
         aggregationPanel.setVisible(visible);
     }
 
+    public void refreshSelectionTargets(List<SelectionTarget> targets) {
+        this.selectionTargets = targets == null ? List.of() : List.copyOf(targets);
+
+        restoringSortSelection = true;
+        try {
+            sortSelectionCombo.removeAllItems();
+            sortSelectionCombo.addItem(new SelectionTarget(null, null, null, "Physical column", false));
+            for (SelectionTarget target : selectionTargets) {
+                sortSelectionCombo.addItem(target);
+            }
+
+            if (sortSelectionAlias == null || sortSelectionAlias.isBlank()) {
+                sortSelectionCombo.setSelectedIndex(0);
+            } else {
+                boolean restored = false;
+                for (int i = 1; i < sortSelectionCombo.getItemCount(); i++) {
+                    SelectionTarget target = sortSelectionCombo.getItemAt(i);
+                    if (sortSelectionAlias.equals(target.alias())
+                            && (sortSelectionSignature == null || sortSelectionSignature.equals(target.signature()))) {
+                        sortSelectionCombo.setSelectedIndex(i);
+                        restored = true;
+                        break;
+                    }
+                }
+                if (!restored) {
+                    sortSelectionCombo.addItem(new SelectionTarget(
+                            sortSelectionAlias,
+                            sortSelectionSignature,
+                            sortColumnField.getColumnName(),
+                            "Unavailable selection: " + sortSelectionAlias,
+                            true));
+                    sortSelectionCombo.setSelectedIndex(sortSelectionCombo.getItemCount() - 1);
+                }
+            }
+        } finally {
+            restoringSortSelection = false;
+        }
+
+        for (FilterEditorRow row : filterRows) {
+            row.refreshSelectionTargets();
+        }
+        revalidate();
+        repaint();
+    }
+
     public Object getLimitValue() {
         return limitEditor.getValue();
     }
 
     public String getSortColumn() {
         return sortColumnField.getColumnName();
+    }
+
+    public String getSortSelectionAlias() {
+        return sortSelectionAlias;
+    }
+
+    public String getSortSelectionSignature() {
+        return sortSelectionSignature;
     }
 
     public String getAggregation() {
@@ -131,6 +223,28 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
 
     public void setSortColumn(String value) {
         sortColumnField.restoreValue(value);
+    }
+
+    public void setSortSelectionAlias(String alias, String signature) {
+        sortSelectionAlias = alias;
+        sortSelectionSignature = signature;
+        restoringSortSelection = true;
+        try {
+            if (alias == null || alias.isBlank()) {
+                sortSelectionCombo.setSelectedIndex(0);
+                return;
+            }
+            for (int i = 1; i < sortSelectionCombo.getItemCount(); i++) {
+                SelectionTarget target = sortSelectionCombo.getItemAt(i);
+                if (alias.equals(target.alias()) && (signature == null || signature.equals(target.signature()))) {
+                    sortSelectionCombo.setSelectedIndex(i);
+                    return;
+                }
+            }
+            sortSelectionCombo.setSelectedIndex(0);
+        } finally {
+            restoringSortSelection = false;
+        }
     }
 
     public void setAggregation(String aggregation) {
@@ -294,6 +408,13 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
         }
     }
 
+    private void configureSelectionCombo(JComboBox<SelectionTarget> combo) {
+        combo.addItem(new SelectionTarget(null, null, null, "Physical column", false));
+        for (SelectionTarget target : selectionTargets) {
+            combo.addItem(target);
+        }
+    }
+
     /**
      * Une ligne de filtre = une petite carte à part entière, avec son propre
      * fond et sa bordure arrondie, pour bien la distinguer visuellement des
@@ -303,12 +424,22 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
     private class FilterEditorRow {
         private final JPanel component = new JPanel();
         private final JPanel relationPanel = new JPanel(new BorderLayout());
+        private final JComboBox<DashboardFilterScope> scopeCombo = new JComboBox<>(new DashboardFilterScope[]{
+                DashboardFilterScope.ROW,
+                DashboardFilterScope.AGGREGATE
+        });
         private final JComboBox<FilterLogicalOperator> relationCombo =
                 new JComboBox<>(new FilterLogicalOperator[]{FilterLogicalOperator.AND, FilterLogicalOperator.OR});
         private final ColumnDropField columnField = new ColumnDropField();
+        private final JComboBox<SelectionTarget> selectionCombo = new JComboBox<>();
         private final JComboBox<String> operatorCombo = new JComboBox<>(FILTER_OPERATORS);
         private final JTextField valueField = new JTextField();
         private final JButton removeButton = new JButton(AllIcons.Actions.Close);
+        private String selectionAlias;
+        private String selectionSignature;
+        private boolean restoringSelection;
+        private boolean restoringScope;
+        private DashboardFilterScope scope = DashboardFilterScope.ROW;
 
         FilterEditorRow() {
             component.setOpaque(true);
@@ -337,6 +468,34 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
             relationCombo.addActionListener(e -> notifyChange());
             relationPanel.add(relationCombo, BorderLayout.WEST);
 
+            scopeCombo.setForeground(DashboardTheme.TEXT);
+            scopeCombo.setBackground(DashboardTheme.SURFACE_2);
+            scopeCombo.setFont(DashboardTheme.getFont(10));
+            scopeCombo.setRenderer(new DefaultListCellRenderer() {
+                @Override
+                public Component getListCellRendererComponent(
+                        JList<?> list, Object value, int index, boolean selected, boolean focus) {
+                    super.getListCellRendererComponent(list, value, index, selected, focus);
+                    setText(scopeLabel((DashboardFilterScope) value));
+                    return this;
+                }
+            });
+            styleField(scopeCombo);
+            scopeCombo.addActionListener(e -> {
+                if (restoringScope) {
+                    return;
+                }
+                DashboardFilterScope selected = (DashboardFilterScope) scopeCombo.getSelectedItem();
+                if (selected == null || selected == scope) {
+                    return;
+                }
+                scope = selected;
+                selectionAlias = null;
+                selectionSignature = null;
+                updateScopeControls();
+                notifyChange();
+            });
+
             // En-tête de carte : bouton supprimer aligné à droite.
             JPanel headerRow = new JPanel(new BorderLayout());
             headerRow.setOpaque(false);
@@ -361,6 +520,23 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
 
             columnField.putClientProperty("JTextField.placeholderText", "Column");
             styleField(columnField);
+            updateScopeControls();
+            styleField(selectionCombo);
+            selectionCombo.addActionListener(e -> {
+                if (restoringSelection) {
+                    return;
+                }
+                SelectionTarget selected = (SelectionTarget) selectionCombo.getSelectedItem();
+                if (selected != null && selected.alias() != null) {
+                    selectionAlias = selected.alias();
+                    selectionSignature = selected.signature();
+                    columnField.restoreValue(selected.columnName());
+                } else {
+                    selectionAlias = null;
+                    selectionSignature = null;
+                }
+                notifyChange();
+            });
 
             operatorCombo.setFont(DashboardTheme.getFont(11));
             styleField(operatorCombo);
@@ -377,12 +553,25 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
                 @Override public void removeUpdate(DocumentEvent e) { notifyChange(); }
                 @Override public void changedUpdate(DocumentEvent e) { notifyChange(); }
             });
-            columnField.setColumnChangeListener(value -> notifyChange());
+            columnField.setColumnChangeListener(value -> {
+                SelectionTarget selected = (SelectionTarget) selectionCombo.getSelectedItem();
+                if (selectionAlias != null
+                        && (selected == null || selected.alias() == null || !selected.columnName().equals(value))) {
+                    selectionAlias = null;
+                    selectionSignature = null;
+                    selectionCombo.setSelectedIndex(0);
+                }
+                notifyChange();
+            });
 
             component.add(relationPanel);
             component.add(headerRow);
             component.add(Box.createVerticalStrut(6));
+            component.add(scopeCombo);
+            component.add(Box.createVerticalStrut(6));
             component.add(columnField);
+            component.add(Box.createVerticalStrut(6));
+            component.add(selectionCombo);
             component.add(Box.createVerticalStrut(6));
             component.add(operatorCombo);
             component.add(Box.createVerticalStrut(6));
@@ -398,6 +587,78 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
             valueField.setVisible(needsValue);
             if (!needsValue) {
                 valueField.setText("");
+            }
+        }
+
+        private String scopeLabel(DashboardFilterScope value) {
+            if (value == DashboardFilterScope.ROW) return "Filter rows (WHERE)";
+            if (value == DashboardFilterScope.AGGREGATE) return "Filter aggregated result (HAVING)";
+            return "Legacy automatic scope (historical)";
+        }
+
+        private void updateScopeControls() {
+            restoringSelection = true;
+            try {
+                selectionCombo.removeAllItems();
+                if (scope == DashboardFilterScope.AGGREGATE) {
+                    selectionCombo.addItem(new SelectionTarget(null, null, null, "Select aggregate", false));
+                    for (SelectionTarget target : selectionTargets) {
+                        if (target.aggregated()) {
+                            selectionCombo.addItem(target);
+                        }
+                    }
+                } else {
+                    configureSelectionCombo(selectionCombo);
+                }
+                restoringScope = true;
+                scopeCombo.setSelectedItem(scope);
+                restoringScope = false;
+            } finally {
+                restoringSelection = false;
+            }
+            boolean aggregate = scope == DashboardFilterScope.AGGREGATE;
+            columnField.setEnabled(!aggregate);
+            selectionCombo.setEnabled(aggregate || scope == DashboardFilterScope.LEGACY_AUTO);
+            if (!aggregate && scope == DashboardFilterScope.ROW) {
+                selectionAlias = null;
+                selectionSignature = null;
+            }
+        }
+
+        private void refreshSelectionTargets() {
+            String alias = selectionAlias;
+            String signature = selectionSignature;
+            updateScopeControls();
+            selectionAlias = alias;
+            selectionSignature = signature;
+            restoringSelection = true;
+            try {
+                restoreSelectionIdentity();
+            } finally {
+                restoringSelection = false;
+            }
+        }
+
+        private void restoreSelectionIdentity() {
+            if (selectionAlias == null || selectionAlias.isBlank()) {
+                return;
+            }
+            restoringSelection = true;
+            try {
+                for (int i = 1; i < selectionCombo.getItemCount(); i++) {
+                    SelectionTarget target = selectionCombo.getItemAt(i);
+                    if (selectionAlias.equals(target.alias())
+                            && (selectionSignature == null || selectionSignature.equals(target.signature()))) {
+                        selectionCombo.setSelectedIndex(i);
+                        return;
+                    }
+                }
+                selectionCombo.addItem(new SelectionTarget(selectionAlias, selectionSignature,
+                        columnField.getColumnName(), "Unavailable selection: " + selectionAlias,
+                        scope == DashboardFilterScope.AGGREGATE));
+                selectionCombo.setSelectedIndex(selectionCombo.getItemCount() - 1);
+            } finally {
+                restoringSelection = false;
             }
         }
 
@@ -417,6 +678,11 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
                 return;
             }
             columnField.setColumn(condition.getColumn());
+            scope = condition.getScope() == null ? DashboardFilterScope.LEGACY_AUTO : condition.getScope();
+            updateScopeControls();
+            selectionAlias = condition.getSelectionAlias();
+            selectionSignature = condition.getSelectionSignature();
+            restoreSelectionIdentity();
             if (condition.getOperator() != null) {
                 operatorCombo.setSelectedItem(condition.getOperator());
             }
@@ -445,6 +711,9 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
 
             VisualizationFilterCondition condition = new VisualizationFilterCondition();
             condition.setColumn(column);
+            condition.setSelectionAlias(selectionAlias);
+            condition.setSelectionSignature(selectionSignature);
+            condition.setScope(scope);
             condition.setOperator(operator);
             condition.setValue(value);
             condition.setRelationToPrevious((FilterLogicalOperator) relationCombo.getSelectedItem());

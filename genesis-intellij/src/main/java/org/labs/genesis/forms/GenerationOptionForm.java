@@ -14,7 +14,6 @@ import org.labs.genesis.services.tablename.TableNamePaginatorStrategy;
 import javax.swing.*;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
-import java.awt.event.ItemEvent;
 import java.sql.Connection;
 import java.util.List;
 import java.util.ArrayList;
@@ -73,6 +72,10 @@ public class GenerationOptionForm {
         }
     }
 
+    public void setProjectGenerationContext(ProjectGenerationContext context) {
+        this.projectGenerationContext = context;
+    }
+
     public void refreshUI(boolean isMultiProject) {
         if (isMultiProject) {
             addListProject();
@@ -117,7 +120,7 @@ public class GenerationOptionForm {
 
     }
 
-    private void refreshTableAndViewForSelectedContext() {
+    public void refreshTableAndViewForSelectedContext() {
         if (projectGenerationContext == null) return;
 
         paginationIndex = 0;
