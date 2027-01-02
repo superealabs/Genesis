@@ -5509,6 +5509,49 @@
             };
         }
 
+        function getDashboardOtherLabel(locale) {
+            const language = String(locale || document.documentElement.lang || localStorage.getItem("lang") || "en")
+                .toLowerCase();
+            if (language.startsWith("fr")) return "Autres";
+            if (language.startsWith("es")) return "Otros";
+            if (language.startsWith("de")) return "Andere";
+            return "Other";
+        }
+
+        function prepareCircularCategoryData(labels, values, locale) {
+            const MAX_CIRCULAR_SECTIONS = 12;
+            const originalCount = labels.length;
+            if (originalCount <= MAX_CIRCULAR_SECTIONS) {
+                return { labels: labels.slice(), values: values.slice(), groupedCount: 0 };
+            }
+
+            const indexed = labels.map((label, index) => {
+                const rawValue = values[index];
+                const numericValue = rawValue == null || rawValue === "" ? NaN : toDashboardNumber(rawValue);
+                return {
+                    label: String(label ?? ""),
+                    value: numericValue,
+                    index: index
+                };
+            }).map((item, index) => ({
+                ...item,
+                sortValue: Number.isFinite(item.value) ? Math.abs(item.value) : 0,
+                originalIndex: index
+            }));
+
+            indexed.sort((a, b) => b.sortValue - a.sortValue || a.originalIndex - b.originalIndex);
+            const kept = indexed.slice(0, MAX_CIRCULAR_SECTIONS - 1);
+            const grouped = indexed.slice(MAX_CIRCULAR_SECTIONS - 1);
+            const othersValue = grouped.reduce((sum, item) => sum + (Number.isFinite(item.value) ? item.value : 0), 0);
+            const othersLabel = getDashboardOtherLabel(locale) + " (" + grouped.length + ")";
+
+            return {
+                labels: kept.map(item => item.label).concat(othersLabel),
+                values: kept.map(item => item.value).concat(othersValue),
+                groupedCount: grouped.length
+            };
+        }
+
         function getDashboardPalette(count) {
             const primary = getDashboardPrimaryColor();
             const [r, g, b] = dashboardColorChannels(primary).map(value => value / 255);
@@ -5604,9 +5647,16 @@
                 showDashboardEmpty(widget);
                 return;
             }
-            const labels = chartRows.map(row => String(row[dimension.key]));
-            const values = chartRows.map(row => toDashboardNumber(row[measure.key]));
+            let labels = chartRows.map(row => String(row[dimension.key]));
+            let values = chartRows.map(row => toDashboardNumber(row[measure.key]));
             const circular = chartType === "pie" || chartType === "doughnut";
+            let groupedCount = 0;
+            if (circular) {
+                const prepared = prepareCircularCategoryData(labels, values, document.documentElement.lang);
+                labels = prepared.labels;
+                values = prepared.values;
+                groupedCount = prepared.groupedCount;
+            }
             if (circular && values.reduce((total, value) => total + Math.abs(value), 0) === 0) {
                 showDashboardEmpty(widget);
                 return;
@@ -5614,11 +5664,23 @@
             const theme = getDashboardChartTheme();
             const dataset = { label: visualOptions.legendY || measure.column || measure.key, data: values };
             if (circular) {
+                const totalAbsolute = values.reduce((sum, value) => sum + Math.abs(Number.isFinite(value) ? value : 0), 0);
+                const chartSize = Math.max(140, widget.querySelector("canvas")?.width || 400);
+                const smallestShare = totalAbsolute > 0
+                    ? Math.min(...values.map(value => Math.abs(Number.isFinite(value) ? value : 0) / totalAbsolute))
+                    : 1;
+                const adaptiveBorderWidth = smallestShare < 0.01 || chartSize < 180
+                    ? 0
+                    : smallestShare < 0.03
+                        ? 0.5
+                        : smallestShare < 0.08
+                            ? 1
+                            : 2;
                 Object.assign(dataset, {
                     backgroundColor: getDashboardPalette(values.length),
-                    borderColor: theme.background,
-                    borderWidth: 2,
-                    hoverOffset: 6
+                    borderColor: adaptiveBorderWidth > 0 ? theme.background : "transparent",
+                    borderWidth: adaptiveBorderWidth,
+                    hoverOffset: adaptiveBorderWidth > 0 ? 6 : 2
                 });
             } else if (chartType === "line") {
                 Object.assign(dataset, {
@@ -5658,19 +5720,22 @@
                     borderRadius: 4,
                     padding: 3,
                     font: { weight: "bold", size: 11 },
-                    display: "auto",
+                    display: function (context) {
+                        const values = context?.dataset?.data;
+                        const area = context?.chart?.chartArea;
+                        if (!Array.isArray(values) || !area) return false;
+                        const total = values.reduce((sum, current) => sum + Math.abs(Number.isFinite(current) ? current : 0), 0);
+                        const rawValue = Number(context?.dataset?.data?.[context.dataIndex]);
+                        const percentage = total > 0 && Number.isFinite(rawValue) ? (Math.abs(rawValue) / total) * 100 : 0;
+                        return percentage >= 5 && Math.min(area.width, area.height) >= 140;
+                    },
                     clamp: true,
                     formatter: function (value, context) {
                         const values = context?.dataset?.data;
-                        const area = context?.chart?.chartArea;
-                        if (!Array.isArray(values) || !area) {
-                            return "";
-                        }
-                        const total = values.reduce((sum, current) => sum + Math.abs(current), 0);
+                        if (!Array.isArray(values)) return null;
+                        const total = values.reduce((sum, current) => sum + Math.abs(Number.isFinite(current) ? current : 0), 0);
                         const percentage = total > 0 ? (Math.abs(value) / total) * 100 : 0;
-                        return percentage >= 5 && Math.min(area.width, area.height) >= 140
-                            ? Math.round(percentage) + "%"
-                            : "";
+                        return percentage >= 5 ? Math.round(percentage) + "%" : null;
                     }
                 };
             }
