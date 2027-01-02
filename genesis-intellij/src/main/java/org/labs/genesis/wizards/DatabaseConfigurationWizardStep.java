@@ -15,6 +15,7 @@ import javax.swing.*;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.labs.genesis.Utils.formatErrorMessageHtml;
 
@@ -144,43 +145,82 @@ public class DatabaseConfigurationWizardStep extends ModuleWizardStep {
      * @throws Exception If an error occurs during the connection.
      */
     private void updateContextAndEstablishConnection(Database selectedDatabase) throws Exception {
-        // Update database in the context
-        generationContextManager.getContext().setDatabase(selectedDatabase);
-
-        // Create credentials from the form inputs
+        ProjectGenerationContext context = generationContextManager.getContext();
+        Database previousDatabase = context.getDatabase();
+        Credentials previousCredentials = context.getCredentials();
         Credentials credentials = selectedDatabase.getCredentials();
-        generationContextManager.getContext().setCredentials(credentials);
 
-        // Close existing connection if any
-        if (generationContextManager.getContext().getConnection() != null) {
-            generationContextManager.getContext().getConnection().close();
+        boolean databaseChanged = previousDatabase != selectedDatabase
+                || previousDatabase == null
+                || !Objects.equals(databaseSignature(previousCredentials), databaseSignature(credentials));
+
+        if (!databaseChanged && context.getConnection() != null && context.getConnection().isValid(2)) {
+            context.setDatabase(selectedDatabase);
+            context.setCredentials(credentials);
+            return;
         }
-        /// TODO: Add an else block here to avoid the connection error at second startup
-        // Establish a new connection and update the context
-        generationContextManager.getContext().setConnection(selectedDatabase.getConnection(credentials));
+
+        if (databaseChanged) {
+            context.invalidateTableMetadataAfterDatabaseChange();
+        }
+
+        context.setDatabase(selectedDatabase);
+        context.setCredentials(credentials);
+
+        if (context.getConnection() != null) {
+            context.getConnection().close();
+        }
+        context.setConnection(selectedDatabase.getConnection(credentials));
+    }
+
+    private String databaseSignature(Credentials credentials) {
+        if (credentials == null) {
+            return "";
+        }
+        return String.join("|",
+                nullToEmpty(credentials.getDatabaseName()),
+                nullToEmpty(credentials.getSchemaName()),
+                nullToEmpty(credentials.getHost()),
+                nullToEmpty(credentials.getPort()),
+                nullToEmpty(credentials.getUser()),
+                nullToEmpty(credentials.getSID()));
+    }
+
+    private String nullToEmpty(String value) {
+        return value == null ? "" : value;
     }
     private void updateContextAndEstablishConnection(Database selectedDatabase , ProjectGenerationContext projectGenerationContext) throws Exception {
-        // Update database in the context
-        projectGenerationContext.setDatabase(selectedDatabase);
-
-        // Create credentials from the form inputs
+        Database previousDatabase = projectGenerationContext.getDatabase();
+        Credentials previousCredentials = projectGenerationContext.getCredentials();
         Credentials credentials = selectedDatabase.getCredentials();
+
+        boolean databaseChanged = previousDatabase == null
+                || previousDatabase != selectedDatabase
+                || !Objects.equals(databaseSignature(previousCredentials), databaseSignature(credentials));
+
+        if (!databaseChanged && projectGenerationContext.getConnection() != null
+                && projectGenerationContext.getConnection().isValid(2)) {
+            projectGenerationContext.setDatabase(selectedDatabase);
+            projectGenerationContext.setCredentials(credentials);
+            return;
+        }
+
+        if (databaseChanged) {
+            projectGenerationContext.invalidateTableMetadataAfterDatabaseChange();
+        }
+
+        projectGenerationContext.setDatabase(selectedDatabase);
         projectGenerationContext.setCredentials(credentials);
 
-        // Close existing connection if any
         if (projectGenerationContext.getConnection() != null) {
             try {
                 if (!projectGenerationContext.getConnection().isClosed()) {
                     projectGenerationContext.getConnection().close();
-                    System.out.println("Info: Previous database connection successfully closed.");
                 }
             } catch (Exception e) {
-                System.out.println("Info: Previous database connection could not be closed cleanly (" + e.getMessage() + "). Proceeding with new connection.");
-                throw new ConfigurationException("Info: Previous database connection could not be closed cleanly (" + e.getMessage() + "). Proceeding with new connection.");
+                throw new ConfigurationException("Previous database connection could not be closed cleanly: " + e.getMessage());
             }
         }
-        
-        // Establish a new connection and update the context
         projectGenerationContext.setConnection(selectedDatabase.getConnection(credentials));
     }
 

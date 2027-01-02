@@ -98,9 +98,22 @@ public class InitializationWizardStep extends ModuleWizardStep {
                 .setProject(buildTool)
                 .setGroupLink(groupId);
 
+        if (frameworkChanged) {
+            try {
+                context.refreshTableMetadataAfterFrameworkChange();
+            } catch (RuntimeException exception) {
+                Messages.showErrorDialog(
+                        newProjectPanel.getMainPanel(),
+                        "The table metadata could not be refreshed after the framework change: " + exception.getMessage(),
+                        "Metadata refresh error"
+                );
+            }
+        }
+
         specificConfigurationWizardStep.onFrameworkSelected(selectedFramework);
-        context.setGenerateFrontendApp(selectedFramework.getUseFrontendApp());
+        context.setGenerateFrontendApp(selectedFramework instanceof FrameworkMVC || Boolean.TRUE.equals(selectedFramework.getUseFrontendApp()));
         if (selectedFramework instanceof FrameworkMVC) {
+            context.setGenerateViewsTemplates(true);
             frontendConfigurationWizardStep.onFrameworkMVCSelected((FrameworkMVC) selectedFramework);
         } else {
             frontendConfigurationWizardStep.onFrameworkSelected();
@@ -216,8 +229,9 @@ public class InitializationWizardStep extends ModuleWizardStep {
                         .setGroupLink(groupId);
 
                 specificConfigurationWizardStep.onFrameworkSelected(framework);
-                newProjectGenerationContext.setGenerateFrontendApp(framework.getUseFrontendApp());
+                newProjectGenerationContext.setGenerateFrontendApp(framework instanceof FrameworkMVC || Boolean.TRUE.equals(framework.getUseFrontendApp()));
                 if (framework instanceof FrameworkMVC) {
+                    newProjectGenerationContext.setGenerateViewsTemplates(true);
                     frontendConfigurationWizardStep.onFrameworkMVCSelected((FrameworkMVC) framework);
                 } else {
                     frontendConfigurationWizardStep.onFrameworkSelected();

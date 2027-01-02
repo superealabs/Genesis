@@ -199,7 +199,12 @@ public class ProjectGenerationContext {
     public Dictionary<String, List<TableMetadata>> splitTableByRelations() {
         Dictionary<String, List<TableMetadata>> splitTables = new java.util.Hashtable<>();
         List<TableMetadata> childTables = new java.util.ArrayList<>();
-        Set<TableMetadata> parentTablesSet = new HashSet<>();
+
+        if (this.entityTables == null) {
+            splitTables.put("PARENTS", new java.util.ArrayList<>());
+            splitTables.put("CHILDS", childTables);
+            return splitTables;
+        }
 
         for (TableMetadata table : this.entityTables) {
             if (table.getHasFk()) {
@@ -210,6 +215,21 @@ public class ProjectGenerationContext {
         splitTables.put("PARENTS", this.entityTables);
         splitTables.put("CHILDS", childTables);
         return splitTables;
+    }
+
+    public List<RelationParameter> reconcileRelationParameters() {
+        List<RelationParameter> compatibleRelations = new ArrayList<>();
+        if (relationParameters != null && entityTables != null) {
+            for (RelationParameter relation : relationParameters) {
+                if (relation != null && findTableByName(relation.getParentTable(), entityTables) != null
+                        && findTableByName(relation.getChildTable(), entityTables) != null
+                        && !compatibleRelations.contains(relation)) {
+                    compatibleRelations.add(relation);
+                }
+            }
+        }
+        relationParameters = compatibleRelations;
+        return autoDetectRelationParameters();
     }
 
     public List<RelationParameter> autoDetectRelationParameters() {
@@ -305,6 +325,9 @@ public class ProjectGenerationContext {
     }
 
     public TableMetadata findTableByName(String tableName, List<TableMetadata> tables) {
+        if (tableName == null || tables == null) {
+            return null;
+        }
         for (TableMetadata table : tables) {
             if (table.getTableName().equalsIgnoreCase(tableName)) {
                 return table;
@@ -342,6 +365,37 @@ public class ProjectGenerationContext {
                 .resolve(StringUtils.majStart(projectName))
                 .normalize()
                 .toString();
+    }
+
+    public void ensureTableMetadataLoaded() {
+        if (database == null || connection == null
+                || entityNames == null || entityNames.isEmpty()) {
+            return;
+        }
+        if (entityTables == null || entityTables.isEmpty()) {
+            setTables();
+        }
+    }
+
+    public void refreshTableMetadataAfterFrameworkChange() {
+        if (database == null || connection == null) {
+            return;
+        }
+        if ((entityNames == null || entityNames.isEmpty()) && entityTables != null && !entityTables.isEmpty()) {
+            setEntityNamesFromTables(entityTables);
+        }
+        if (entityNames == null || entityNames.isEmpty()) {
+            return;
+        }
+        setTables();
+    }
+
+    public void invalidateTableMetadataAfterDatabaseChange() {
+        entityNames = new ArrayList<>();
+        viewNames = new ArrayList<>();
+        entityTables = new ArrayList<>();
+        viewTables = new ArrayList<>();
+        relationParameters = new ArrayList<>();
     }
 
     public void applyTableRelations(){

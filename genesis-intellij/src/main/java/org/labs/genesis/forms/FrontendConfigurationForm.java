@@ -346,6 +346,14 @@ public class FrontendConfigurationForm {
 
     public void updateFormWithFrameworkMVCOptions(FrameworkMVC frameworkMVC) {
         configureMVCOptions(frameworkMVC);
+        frontendGeneration.setSelected(false);
+        enableForm();
+        frontendGeneration.setEnabled(false);
+    }
+
+    public void updateFormWithWebApiOptions() {
+        frontendGeneration.setEnabled(true);
+        enableForm();
     }
 
     public void updateFormWithFrontendFrameworkOptions() {
