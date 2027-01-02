@@ -2,6 +2,7 @@ package org.labs.genesis.config.langage.generator.sync;
 
 import lombok.Getter;
 import lombok.Setter;
+import org.labs.genesis.config.Constantes;
 import org.labs.genesis.config.ProjectGenerationContext;
 import org.labs.genesis.config.langage.Framework;
 import org.labs.genesis.config.langage.Language;
@@ -30,8 +31,9 @@ import org.labs.genesis.frontend.generator.IFrontendGenerator;
 import org.labs.genesis.remover.FrontendRemover;
 import org.labs.genesis.remover.IAPIRemover;
 import org.labs.genesis.remover.IFrontendRemover;
-import org.labs.utils.FileUtils;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.util.*;
 
@@ -54,15 +56,30 @@ public class SyncGenerator extends ProjectGenerator {
     }
 
     public ProjectGenerationContext loadProjectContext(String projectDirectory) throws Exception {
-        GenesisContextModel contextModel = loadGenesisFile(projectDirectory);
+        Path selectedDirectory = Path.of(projectDirectory).toAbsolutePath().normalize();
+        Path contextDirectory = resolveContextDirectory(selectedDirectory);
+
+        GenesisContextModel contextModel = loadGenesisFile(contextDirectory.toString());
         GenesisContextBuilder contextBuilder = new GenesisContextBuilder();
         ProjectGenerationContext projectGenerationContext = contextBuilder.buildProjectGenerationContext(contextModel);
-        try{
-            projectGenerationContext.setDestinationFolder(projectDirectory.substring(0, projectDirectory.lastIndexOf("/")));
-        }catch(Exception e){
-            projectGenerationContext.setDestinationFolder(projectDirectory.substring(0, projectDirectory.lastIndexOf("\\")));
-        }
+        projectGenerationContext.resolveSyncProjectRoot(contextDirectory);
         return projectGenerationContext;
+    }
+
+    private Path resolveContextDirectory(Path selectedDirectory) {
+        Path directContext = selectedDirectory.resolve(Constantes.GENESIS_CONTEXT_FILE);
+        if (Files.isRegularFile(directContext)) {
+            return selectedDirectory;
+        }
+
+        Path parentContext = selectedDirectory.getParent() == null
+                ? null
+                : selectedDirectory.getParent().resolve(Constantes.GENESIS_CONTEXT_FILE);
+        if (parentContext != null && Files.isRegularFile(parentContext)) {
+            return selectedDirectory.getParent();
+        }
+
+        throw new IllegalArgumentException("Genesis context file not found. Please select a valid project directory.");
     }
 
     public void evaluateDatabaseChanges(ProjectGenerationContext initialContext, IDatabaseEvaluator[] evaluators) throws Exception {

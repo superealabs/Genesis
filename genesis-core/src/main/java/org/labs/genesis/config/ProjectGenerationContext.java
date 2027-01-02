@@ -23,6 +23,7 @@ import org.labs.utils.StringUtils;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.*;
 
@@ -46,6 +47,7 @@ public class ProjectGenerationContext {
     private Project project;
     private Credentials credentials;
     private String destinationFolder;
+    private String resolvedProjectRootFolder;
     private String projectName;
     private String groupLink;
     private String projectPort;
@@ -88,6 +90,7 @@ public class ProjectGenerationContext {
         copy.setProject(this.project);
         copy.setCredentials(this.credentials);
         copy.setDestinationFolder(this.destinationFolder);
+        copy.setResolvedProjectRootFolder(this.resolvedProjectRootFolder);
         copy.setProjectName(this.projectName);
         copy.setGroupLink(this.groupLink);
         copy.setProjectPort(this.projectPort);
@@ -355,6 +358,9 @@ public class ProjectGenerationContext {
     }
 
     public String getProjectRootFolder() {
+        if (resolvedProjectRootFolder != null && !resolvedProjectRootFolder.isBlank()) {
+            return Path.of(resolvedProjectRootFolder).normalize().toString();
+        }
         if (destinationFolder == null || destinationFolder.isBlank()) {
             return destinationFolder;
         }
@@ -365,6 +371,55 @@ public class ProjectGenerationContext {
                 .resolve(StringUtils.majStart(projectName))
                 .normalize()
                 .toString();
+    }
+
+    public void resolveSyncProjectRoot(Path contextDirectory) {
+        if (contextDirectory == null) {
+            throw new IllegalArgumentException("The synchronization project directory is required.");
+        }
+
+        Path contextRoot = contextDirectory.toAbsolutePath().normalize();
+        Path directRoot = contextRoot;
+        List<Path> historicalRoots = new ArrayList<>();
+        if (projectName != null && !projectName.isBlank()) {
+            for (String candidate : List.of(
+                    projectName,
+                    StringUtils.majStart(projectName),
+                    StringUtils.toPascalCase(projectName))) {
+                Path candidateRoot = contextRoot.resolve(candidate);
+                if (!historicalRoots.contains(candidateRoot)) {
+                    historicalRoots.add(candidateRoot);
+                }
+            }
+        }
+
+        boolean directSourceExists = Files.isDirectory(directRoot.resolve("src"));
+        List<Path> existingHistoricalRoots = historicalRoots.stream()
+                .filter(root -> Files.isDirectory(root.resolve("src")))
+                .toList();
+
+        if (directSourceExists && !existingHistoricalRoots.isEmpty()) {
+            throw new IllegalStateException("Ambiguous project source tree: both "
+                    + directRoot.resolve("src") + " and "
+                    + existingHistoricalRoots.getFirst().resolve("src") + " exist.");
+        }
+
+        if (existingHistoricalRoots.size() > 1) {
+            throw new IllegalStateException("Ambiguous project source tree: multiple historical roots exist: "
+                    + existingHistoricalRoots);
+        }
+
+        if (!existingHistoricalRoots.isEmpty()) {
+            resolvedProjectRootFolder = existingHistoricalRoots.getFirst().normalize().toString();
+        } else if (directSourceExists) {
+            resolvedProjectRootFolder = directRoot.normalize().toString();
+        } else {
+            throw new IllegalStateException("No source tree (src) found in project directory " + contextRoot);
+        }
+
+        destinationFolder = contextRoot.getParent() == null
+                ? contextRoot.normalize().toString()
+                : contextRoot.getParent().normalize().toString();
     }
 
     public void ensureTableMetadataLoaded() {
