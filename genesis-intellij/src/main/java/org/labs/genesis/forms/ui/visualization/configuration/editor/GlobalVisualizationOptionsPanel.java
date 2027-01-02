@@ -6,6 +6,7 @@ import org.labs.genesis.forms.theme.DashboardTheme;
 import org.labs.genesis.forms.ui.common.RoundedBorder;
 import org.labs.genesis.forms.ui.visualization.DashboardVisualizationMapper.SelectionTarget;
 import org.labs.genesis.forms.ui.visualization.model.*;
+import org.labs.genesis.dashboard.model.DashboardFilterScope;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -42,7 +43,7 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
     private final JComboBox<String> sortDirectionCombo = new JComboBox<>(SORT_OPTIONS);
     private final JPanel filtersContainer = new JPanel();
     private final List<FilterEditorRow> filterRows = new ArrayList<>();
-    private final List<SelectionTarget> selectionTargets;
+    private List<SelectionTarget> selectionTargets;
     private final JButton addFilterButton = new JButton("+ Add filter");
     private Runnable changeListener;
     private JPanel aggregationPanel;
@@ -131,6 +132,51 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
 
     public void setAggregationVisible(boolean visible) {
         aggregationPanel.setVisible(visible);
+    }
+
+    public void refreshSelectionTargets(List<SelectionTarget> targets) {
+        this.selectionTargets = targets == null ? List.of() : List.copyOf(targets);
+
+        restoringSortSelection = true;
+        try {
+            sortSelectionCombo.removeAllItems();
+            sortSelectionCombo.addItem(new SelectionTarget(null, null, null, "Physical column", false));
+            for (SelectionTarget target : selectionTargets) {
+                sortSelectionCombo.addItem(target);
+            }
+
+            if (sortSelectionAlias == null || sortSelectionAlias.isBlank()) {
+                sortSelectionCombo.setSelectedIndex(0);
+            } else {
+                boolean restored = false;
+                for (int i = 1; i < sortSelectionCombo.getItemCount(); i++) {
+                    SelectionTarget target = sortSelectionCombo.getItemAt(i);
+                    if (sortSelectionAlias.equals(target.alias())
+                            && (sortSelectionSignature == null || sortSelectionSignature.equals(target.signature()))) {
+                        sortSelectionCombo.setSelectedIndex(i);
+                        restored = true;
+                        break;
+                    }
+                }
+                if (!restored) {
+                    sortSelectionCombo.addItem(new SelectionTarget(
+                            sortSelectionAlias,
+                            sortSelectionSignature,
+                            sortColumnField.getColumnName(),
+                            "Unavailable selection: " + sortSelectionAlias,
+                            true));
+                    sortSelectionCombo.setSelectedIndex(sortSelectionCombo.getItemCount() - 1);
+                }
+            }
+        } finally {
+            restoringSortSelection = false;
+        }
+
+        for (FilterEditorRow row : filterRows) {
+            row.refreshSelectionTargets();
+        }
+        revalidate();
+        repaint();
     }
 
     public Object getLimitValue() {
@@ -363,7 +409,7 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
     }
 
     private void configureSelectionCombo(JComboBox<SelectionTarget> combo) {
-        combo.addItem(new SelectionTarget(null, null, null, "Physical column"));
+        combo.addItem(new SelectionTarget(null, null, null, "Physical column", false));
         for (SelectionTarget target : selectionTargets) {
             combo.addItem(target);
         }
@@ -378,6 +424,10 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
     private class FilterEditorRow {
         private final JPanel component = new JPanel();
         private final JPanel relationPanel = new JPanel(new BorderLayout());
+        private final JComboBox<DashboardFilterScope> scopeCombo = new JComboBox<>(new DashboardFilterScope[]{
+                DashboardFilterScope.ROW,
+                DashboardFilterScope.AGGREGATE
+        });
         private final JComboBox<FilterLogicalOperator> relationCombo =
                 new JComboBox<>(new FilterLogicalOperator[]{FilterLogicalOperator.AND, FilterLogicalOperator.OR});
         private final ColumnDropField columnField = new ColumnDropField();
@@ -388,6 +438,8 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
         private String selectionAlias;
         private String selectionSignature;
         private boolean restoringSelection;
+        private boolean restoringScope;
+        private DashboardFilterScope scope = DashboardFilterScope.ROW;
 
         FilterEditorRow() {
             component.setOpaque(true);
@@ -416,6 +468,34 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
             relationCombo.addActionListener(e -> notifyChange());
             relationPanel.add(relationCombo, BorderLayout.WEST);
 
+            scopeCombo.setForeground(DashboardTheme.TEXT);
+            scopeCombo.setBackground(DashboardTheme.SURFACE_2);
+            scopeCombo.setFont(DashboardTheme.getFont(10));
+            scopeCombo.setRenderer(new DefaultListCellRenderer() {
+                @Override
+                public Component getListCellRendererComponent(
+                        JList<?> list, Object value, int index, boolean selected, boolean focus) {
+                    super.getListCellRendererComponent(list, value, index, selected, focus);
+                    setText(scopeLabel((DashboardFilterScope) value));
+                    return this;
+                }
+            });
+            styleField(scopeCombo);
+            scopeCombo.addActionListener(e -> {
+                if (restoringScope) {
+                    return;
+                }
+                DashboardFilterScope selected = (DashboardFilterScope) scopeCombo.getSelectedItem();
+                if (selected == null || selected == scope) {
+                    return;
+                }
+                scope = selected;
+                selectionAlias = null;
+                selectionSignature = null;
+                updateScopeControls();
+                notifyChange();
+            });
+
             // En-tête de carte : bouton supprimer aligné à droite.
             JPanel headerRow = new JPanel(new BorderLayout());
             headerRow.setOpaque(false);
@@ -440,7 +520,7 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
 
             columnField.putClientProperty("JTextField.placeholderText", "Column");
             styleField(columnField);
-            configureSelectionCombo(selectionCombo);
+            updateScopeControls();
             styleField(selectionCombo);
             selectionCombo.addActionListener(e -> {
                 if (restoringSelection) {
@@ -487,6 +567,8 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
             component.add(relationPanel);
             component.add(headerRow);
             component.add(Box.createVerticalStrut(6));
+            component.add(scopeCombo);
+            component.add(Box.createVerticalStrut(6));
             component.add(columnField);
             component.add(Box.createVerticalStrut(6));
             component.add(selectionCombo);
@@ -508,6 +590,78 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
             }
         }
 
+        private String scopeLabel(DashboardFilterScope value) {
+            if (value == DashboardFilterScope.ROW) return "Filter rows (WHERE)";
+            if (value == DashboardFilterScope.AGGREGATE) return "Filter aggregated result (HAVING)";
+            return "Legacy automatic scope (historical)";
+        }
+
+        private void updateScopeControls() {
+            restoringSelection = true;
+            try {
+                selectionCombo.removeAllItems();
+                if (scope == DashboardFilterScope.AGGREGATE) {
+                    selectionCombo.addItem(new SelectionTarget(null, null, null, "Select aggregate", false));
+                    for (SelectionTarget target : selectionTargets) {
+                        if (target.aggregated()) {
+                            selectionCombo.addItem(target);
+                        }
+                    }
+                } else {
+                    configureSelectionCombo(selectionCombo);
+                }
+                restoringScope = true;
+                scopeCombo.setSelectedItem(scope);
+                restoringScope = false;
+            } finally {
+                restoringSelection = false;
+            }
+            boolean aggregate = scope == DashboardFilterScope.AGGREGATE;
+            columnField.setEnabled(!aggregate);
+            selectionCombo.setEnabled(aggregate || scope == DashboardFilterScope.LEGACY_AUTO);
+            if (!aggregate && scope == DashboardFilterScope.ROW) {
+                selectionAlias = null;
+                selectionSignature = null;
+            }
+        }
+
+        private void refreshSelectionTargets() {
+            String alias = selectionAlias;
+            String signature = selectionSignature;
+            updateScopeControls();
+            selectionAlias = alias;
+            selectionSignature = signature;
+            restoringSelection = true;
+            try {
+                restoreSelectionIdentity();
+            } finally {
+                restoringSelection = false;
+            }
+        }
+
+        private void restoreSelectionIdentity() {
+            if (selectionAlias == null || selectionAlias.isBlank()) {
+                return;
+            }
+            restoringSelection = true;
+            try {
+                for (int i = 1; i < selectionCombo.getItemCount(); i++) {
+                    SelectionTarget target = selectionCombo.getItemAt(i);
+                    if (selectionAlias.equals(target.alias())
+                            && (selectionSignature == null || selectionSignature.equals(target.signature()))) {
+                        selectionCombo.setSelectedIndex(i);
+                        return;
+                    }
+                }
+                selectionCombo.addItem(new SelectionTarget(selectionAlias, selectionSignature,
+                        columnField.getColumnName(), "Unavailable selection: " + selectionAlias,
+                        scope == DashboardFilterScope.AGGREGATE));
+                selectionCombo.setSelectedIndex(selectionCombo.getItemCount() - 1);
+            } finally {
+                restoringSelection = false;
+            }
+        }
+
         public JPanel getComponent() {
             return component;
         }
@@ -524,23 +678,11 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
                 return;
             }
             columnField.setColumn(condition.getColumn());
+            scope = condition.getScope() == null ? DashboardFilterScope.LEGACY_AUTO : condition.getScope();
+            updateScopeControls();
             selectionAlias = condition.getSelectionAlias();
             selectionSignature = condition.getSelectionSignature();
-            if (selectionAlias != null) {
-                restoringSelection = true;
-                try {
-                    for (int i = 1; i < selectionCombo.getItemCount(); i++) {
-                        SelectionTarget target = selectionCombo.getItemAt(i);
-                        if (selectionAlias.equals(target.alias())
-                                && (selectionSignature == null || selectionSignature.equals(target.signature()))) {
-                            selectionCombo.setSelectedIndex(i);
-                            break;
-                        }
-                    }
-                } finally {
-                    restoringSelection = false;
-                }
-            }
+            restoreSelectionIdentity();
             if (condition.getOperator() != null) {
                 operatorCombo.setSelectedItem(condition.getOperator());
             }
@@ -571,6 +713,7 @@ public class GlobalVisualizationOptionsPanel extends JPanel {
             condition.setColumn(column);
             condition.setSelectionAlias(selectionAlias);
             condition.setSelectionSignature(selectionSignature);
+            condition.setScope(scope);
             condition.setOperator(operator);
             condition.setValue(value);
             condition.setRelationToPrevious((FilterLogicalOperator) relationCombo.getSelectedItem());

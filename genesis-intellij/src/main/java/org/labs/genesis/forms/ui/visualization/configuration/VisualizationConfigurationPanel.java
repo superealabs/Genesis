@@ -174,6 +174,7 @@ public class VisualizationConfigurationPanel extends JPanel {
                 // Stocker les en-têtes séparément
                 Map<String, String> headersMap = columnsPanel.getColumnsWithHeaders();
                 targetComponent.updateConfig("columnsHeaders", headersMap);
+                refreshSelectionTargets();
             });
             return;
         }
@@ -186,7 +187,10 @@ public class VisualizationConfigurationPanel extends JPanel {
             if (existingValue != null && !existingValue.isEmpty()) {
                 row.restoreValue(existingValue);
             }
-            row.setChangeListener(() -> targetComponent.updateConfig(key, row.getStorageValue()));
+            row.setChangeListener(() -> {
+                targetComponent.updateConfig(key, row.getStorageValue());
+                refreshSelectionTargets();
+            });
             return;
         }
 
@@ -204,7 +208,10 @@ public class VisualizationConfigurationPanel extends JPanel {
             if (existingColumn != null && !existingColumn.isEmpty()) {
                 columnDropField.restoreValue(existingColumn);
             }
-            columnDropField.setColumnChangeListener(value -> targetComponent.updateConfig(key, value));
+            columnDropField.setColumnChangeListener(value -> {
+                targetComponent.updateConfig(key, value);
+                refreshSelectionTargets();
+            });
             return;
         }
 
@@ -224,7 +231,12 @@ public class VisualizationConfigurationPanel extends JPanel {
             if (existingValue != null) {
                 comboBox.setSelectedItem(existingValue);
             }
-            comboBox.addActionListener(e -> targetComponent.updateConfig(key, comboBox.getSelectedItem()));
+            comboBox.addActionListener(e -> {
+                targetComponent.updateConfig(key, comboBox.getSelectedItem());
+                if ("xAggregation".equals(key) || "yAggregation".equals(key)) {
+                    refreshSelectionTargets();
+                }
+            });
         } else if (editor instanceof JSpinner spinner) {
             Object existingValue = targetComponent.getConfigObject(key);
             if (existingValue instanceof Number number) {
@@ -433,7 +445,20 @@ public class VisualizationConfigurationPanel extends JPanel {
                     globalOptionsPanel.getSortSelectionSignature(),
                     globalOptionsPanel.getFilters()
             );
+            refreshSelectionTargets();
         });
+    }
+
+    private void refreshSelectionTargets() {
+        if (globalOptionsPanel == null) {
+            return;
+        }
+        globalOptionsPanel.refreshSelectionTargets(
+                org.labs.genesis.forms.ui.visualization.DashboardVisualizationMapper.selectionTargets(
+                        targetComponent,
+                        targetComponent.getContext()
+                )
+        );
     }
 
     private JComponent createEditor(VisualizationParameter parameter) {

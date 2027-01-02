@@ -21,7 +21,11 @@ import java.util.Map;
 public final class DashboardVisualizationMapper {
     private DashboardVisualizationMapper() { }
 
-    public record SelectionTarget(String alias, String signature, String columnName, String label) {
+    public record SelectionTarget(String alias, String signature, String columnName, String label, boolean aggregated) {
+        public SelectionTarget(String alias, String signature, String columnName, String label) {
+            this(alias, signature, columnName, label, false);
+        }
+
         @Override
         public String toString() {
             return label;
@@ -59,7 +63,8 @@ public final class DashboardVisualizationMapper {
                 selection.getAlias(),
                 DashboardSelectionResolver.signature(selection),
                 selection.getColumnName(),
-                expression + " — " + selection.getKey());
+            expression + " — " + selection.getKey(),
+            selection.isAggregated());
     }
 
     public static DashboardVisualization map(DashboardVisualComponent component, ProjectGenerationContext context) {
@@ -145,6 +150,7 @@ public final class DashboardVisualizationMapper {
         );
         filter.setSelectionAlias(condition.getSelectionAlias());
         filter.setSelectionSignature(condition.getSelectionSignature());
+        filter.setScope(condition.getScope());
         return filter;
     }
 

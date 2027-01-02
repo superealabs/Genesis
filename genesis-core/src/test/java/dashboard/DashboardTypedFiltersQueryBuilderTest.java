@@ -29,7 +29,7 @@ class DashboardTypedFiltersQueryBuilderTest {
         DashboardFilter amount = new DashboardFilter("totalAmount", ">", "12.30", DashboardLogicalOperator.OR);
         amount.setSelectionSignature(null);
         DashboardFilterGroup inner = new DashboardFilterGroup();
-        inner.setOperator(DashboardLogicalOperator.OR);
+        inner.setOperator(DashboardLogicalOperator.AND);
         inner.addChild(id);
         inner.addChild(amount);
         DashboardFilterGroup root = new DashboardFilterGroup();
@@ -44,7 +44,7 @@ class DashboardTypedFiltersQueryBuilderTest {
         DashboardFilter normalizedId = (DashboardFilter) normalizedInner.getChildren().get(0);
         DashboardFilter normalizedAmount = (DashboardFilter) normalizedInner.getChildren().get(1);
         assertEquals(DashboardLogicalOperator.AND, normalizedRoot.getOperator());
-        assertEquals(DashboardLogicalOperator.OR, normalizedInner.getOperator());
+        assertEquals(DashboardLogicalOperator.AND, normalizedInner.getOperator());
         assertEquals(10, normalizedId.getValue());
         assertEquals(DashboardFilterValueType.INTEGER, normalizedId.getNormalizedType());
         assertEquals(new BigDecimal("12.30"), normalizedAmount.getValue());

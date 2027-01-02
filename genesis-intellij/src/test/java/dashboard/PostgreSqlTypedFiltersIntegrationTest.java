@@ -11,7 +11,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.labs.genesis.config.Constantes;
 import org.labs.genesis.connexion.model.ColumnMetadata;
 import org.labs.genesis.connexion.model.ForeignKeyMetadata.TableReference;
 import org.labs.genesis.connexion.model.TableMetadata;
@@ -20,6 +19,7 @@ import org.labs.genesis.dashboard.query.DashboardFilterOperator;
 import org.labs.genesis.dashboard.query.DashboardFilterValueType;
 import org.labs.genesis.dashboard.query.DashboardQueryBuilder;
 import org.labs.genesis.dashboard.query.DashboardQueryPlan;
+import org.labs.genesis.dashboard.query.DashboardQuerySelection;
 import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcDashboardQueryRenderer;
 import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcRenderedQuery;
 import org.labs.genesis.forms.renderer.provider.JooqDashboardQueryRenderer;
@@ -64,7 +64,11 @@ class PostgreSqlTypedFiltersIntegrationTest {
                 + "(2, 1.10000000, DATE '2026-01-02', TIME '08:00:00.123456', TIMESTAMP '2026-01-02 08:00:00.123456', true, '001'), "
                 + "(10, 2.20000000, DATE '2026-02-03', TIME '09:00:00.654321', TIMESTAMP '2026-02-03 09:00:00.654321', false, 'alpha%_!omega'), "
                 + "(42, 0.123456789012345678901234567890, DATE '2026-03-04', TIME '10:00:00.987654', TIMESTAMP '2026-03-04 10:00:00.987654', true, NULL)");
-        sale = loadMetadata();
+        execute("CREATE TABLE amende ("
+                + "id integer PRIMARY KEY, montant numeric(38,30) NOT NULL)");
+        execute("INSERT INTO amende (id, montant) "
+                + "SELECT id, 4.5 FROM generate_series(1, 20) AS id");
+        sale = loadMetadata("vente", schema);
         assertEquals(Types.INTEGER, sale.getColumns()[0].getJdbcDataType());
         assertEquals("int4", sale.getColumns()[0].getJdbcTypeName());
         assertEquals(Types.NUMERIC, sale.getColumns()[1].getJdbcDataType());
@@ -87,13 +91,14 @@ class PostgreSqlTypedFiltersIntegrationTest {
         }
     }
 
-    private TableMetadata loadMetadata() throws SQLException {
+    private TableMetadata loadMetadata(String tableName, String metadataSchema) throws SQLException {
         TableMetadata table = new TableMetadata();
-        table.setTableName("vente");
+        table.setTableName(tableName);
         table.setConnectionCatalog(connection.getCatalog());
-        table.setTableReference(new TableReference(connection.getCatalog(), schema, "vente"));
+        table.setTableReference(new TableReference(connection.getCatalog(), metadataSchema, tableName));
         List<ColumnMetadata> columns = new ArrayList<>();
-        try (ResultSet rows = connection.getMetaData().getColumns(connection.getCatalog(), schema, "vente", null)) {
+        try (ResultSet rows = connection.getMetaData().getColumns(
+                connection.getCatalog(), metadataSchema, tableName, null)) {
             while (rows.next()) {
                 ColumnMetadata column = new ColumnMetadata();
                 column.setName(rows.getString("COLUMN_NAME"));
@@ -121,6 +126,221 @@ class PostgreSqlTypedFiltersIntegrationTest {
         table.setColumns(columns.toArray(ColumnMetadata[]::new));
         return table;
     }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"spring", "jooq"})
+        void kpiRowAndAggregateFiltersUseWhereAndHavingWithIsolatedFixture(String engine) throws Exception {
+        TableMetadata amende = loadMetadata("amende", schema);
+        DashboardVisualization sumRows = aggregateVisualization("amende", "montant", StatisticType.SUM, "sumAmount");
+        DashboardFilter rowThreshold = scopedFilter(
+            sumRows, "amende.montant", ">=", "5", DashboardFilterScope.ROW, null);
+        sumRows.getQueryOptions().getFilters().add(rowThreshold);
+        DashboardQueryPlan sumRowsPlan = DashboardQueryBuilder.build(sumRows, amende, List.of(amende));
+        DashboardFilter normalizedRow = (DashboardFilter) sumRowsPlan.getOptions().getFilters().getFirst();
+        assertNull(normalizedRow.getSelectionAlias());
+        assertNull(normalizedRow.getSelectionSignature());
+        assertEquals(DashboardFilterScope.ROW, normalizedRow.getScope());
+        assertTrue(renderedSql(engine, sumRowsPlan).toLowerCase(Locale.ROOT).contains(" where "));
+        assertFalse(renderedSql(engine, sumRowsPlan).toLowerCase(Locale.ROOT).contains(" having "));
+        ExecutedResult sumRowsResult = execute(engine, sumRowsPlan);
+        assertEquals(1, sumRowsResult.rows().size());
+        assertNull(sumRowsResult.rows().getFirst().getFirst());
+
+        DashboardVisualization countRows = aggregateVisualization(
+            "amende", "montant", StatisticType.COUNT, "countAmount");
+        countRows.getQueryOptions().getFilters().add(scopedFilter(
+            countRows, "amende.montant", ">=", "5", DashboardFilterScope.ROW, null));
+        ExecutedResult countRowsResult = execute(engine,
+            DashboardQueryBuilder.build(countRows, amende, List.of(amende)));
+        assertEquals(0L, ((Number) countRowsResult.rows().getFirst().getFirst()).longValue());
+
+        DashboardVisualization sumAggregate = aggregateVisualization(
+            "amende", "montant", StatisticType.SUM, "sumAmount");
+        sumAggregate.getQueryOptions().getFilters().add(scopedFilter(
+            sumAggregate, "amende.montant", ">=", "5", DashboardFilterScope.AGGREGATE, "sumAmount"));
+        DashboardQueryPlan sumAggregatePlan = DashboardQueryBuilder.build(sumAggregate, amende, List.of(amende));
+        assertTrue(renderedSql(engine, sumAggregatePlan).toLowerCase(Locale.ROOT).contains(" having "));
+        assertFalse(renderedSql(engine, sumAggregatePlan).toLowerCase(Locale.ROOT).contains(" where "));
+        ExecutedResult sumAggregateResult = execute(engine, sumAggregatePlan);
+        assertEquals(1, sumAggregateResult.rows().size());
+        assertDecimalEquals("90.00", sumAggregateResult.rows().getFirst().getFirst());
+
+        DashboardVisualization noAggregateMatch = aggregateVisualization(
+            "amende", "montant", StatisticType.SUM, "sumAmount");
+        noAggregateMatch.getQueryOptions().getFilters().add(scopedFilter(
+            noAggregateMatch, "amende.montant", ">=", "100", DashboardFilterScope.AGGREGATE, "sumAmount"));
+        assertTrue(execute(engine, DashboardQueryBuilder.build(noAggregateMatch, amende, List.of(amende)))
+            .rows().isEmpty());
+
+        assertEquals(DashboardVisualizationType.KPI, sumRows.getType());
+        assertEquals(DashboardVisualizationType.KPI, sumAggregate.getType());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"spring", "jooq"})
+        void normalizesEveryAggregateAndKeepsSameColumnSelectionsIndependent(String engine) throws Exception {
+        TableMetadata amende = loadMetadata("amende", schema);
+        DashboardVisualization statistics = new DashboardVisualization();
+        statistics.setType(DashboardVisualizationType.KPI);
+        statistics.setDataSource(new DashboardDataSource("amende", DashboardSourceType.TABLE));
+        for (StatisticType statistic : List.of(StatisticType.SUM, StatisticType.AVG, StatisticType.MIN,
+            StatisticType.MAX, StatisticType.COUNT, StatisticType.COUNT_DISTINCT)) {
+            statistics.getFields().add(aggregateField("value" + statistic, "amende.montant", statistic));
+        }
+        ExecutedResult aggregateResult = execute(engine,
+            DashboardQueryBuilder.build(statistics, amende, List.of(amende)));
+        List<Object> values = aggregateResult.rows().getFirst();
+        assertDecimalEquals("90.00", values.get(0));
+        assertDecimalEquals("4.5000000000000000", values.get(1));
+        assertDecimalEquals("4.50", values.get(2));
+        assertDecimalEquals("4.50", values.get(3));
+        assertEquals(20L, ((Number) values.get(4)).longValue());
+        assertEquals(1L, ((Number) values.get(5)).longValue());
+
+        DashboardVisualization duplicateSelections = aggregateVisualization(
+            "amende", "montant", StatisticType.SUM, "sumAmount");
+        duplicateSelections.getFields().add(aggregateField("averageAmount", "amende.montant", StatisticType.AVG));
+        duplicateSelections.getQueryOptions().getFilters().add(scopedFilter(
+            duplicateSelections, "amende.montant", ">=", "5", DashboardFilterScope.AGGREGATE, "sumAmount"));
+        List<Object> duplicateValues = execute(engine,
+            DashboardQueryBuilder.build(duplicateSelections, amende, List.of(amende)))
+            .rows().getFirst();
+        assertDecimalEquals("90.00", duplicateValues.get(0));
+        assertDecimalEquals("4.5000000000000000", duplicateValues.get(1));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"spring", "jooq"})
+        void rowFiltersCanUseUnselectedColumnsAndTypedInBetweenValues(String engine) throws Exception {
+        TableMetadata amende = loadMetadata("amende", schema);
+        DashboardVisualization sumByRows = aggregateVisualization(
+            "amende", "montant", StatisticType.SUM, "sumAmount");
+        sumByRows.getQueryOptions().getFilters().add(scopedFilter(
+            sumByRows, "amende.id", ">", "18", DashboardFilterScope.ROW, null));
+        assertDecimalEquals("9.00", execute(engine,
+            DashboardQueryBuilder.build(sumByRows, amende, List.of(amende)))
+            .rows().getFirst().getFirst());
+
+        DashboardVisualization inFilter = aggregateVisualization(
+            "amende", "montant", StatisticType.COUNT, "countAmount");
+        inFilter.getQueryOptions().getFilters().add(scopedFilter(
+            inFilter, "amende.montant", "in", "4.5", DashboardFilterScope.ROW, null));
+        assertEquals(20L, ((Number) execute(engine,
+            DashboardQueryBuilder.build(inFilter, amende, List.of(amende)))
+            .rows().getFirst().getFirst()).longValue());
+
+        DashboardVisualization betweenFilter = aggregateVisualization(
+            "amende", "montant", StatisticType.COUNT, "countAmount");
+        betweenFilter.getQueryOptions().getFilters().add(scopedFilter(
+            betweenFilter, "amende.montant", "between", "4..5", DashboardFilterScope.ROW, null));
+        assertEquals(20L, ((Number) execute(engine,
+            DashboardQueryBuilder.build(betweenFilter, amende, List.of(amende)))
+            .rows().getFirst().getFirst()).longValue());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"spring", "jooq"})
+        void rowAndAggregateFiltersCombineWithAndAndMixedOrIsRejected(String engine) throws Exception {
+        TableMetadata amende = loadMetadata("amende", schema);
+        DashboardVisualization combined = aggregateVisualization(
+            "amende", "montant", StatisticType.SUM, "sumAmount");
+        combined.getQueryOptions().getFilters().add(scopedFilter(
+            combined, "amende.id", ">", "18", DashboardFilterScope.ROW, null));
+        combined.getQueryOptions().getFilters().add(scopedFilter(
+            combined, "amende.montant", ">=", "9", DashboardFilterScope.AGGREGATE, "sumAmount"));
+        ExecutedResult combinedResult = execute(engine,
+            DashboardQueryBuilder.build(combined, amende, List.of(amende)));
+        assertEquals(1, combinedResult.rows().size());
+        assertDecimalEquals("9.00", combinedResult.rows().getFirst().getFirst());
+
+        DashboardVisualization mixedOr = aggregateVisualization(
+            "amende", "montant", StatisticType.SUM, "sumAmount");
+        DashboardFilter row = scopedFilter(mixedOr, "amende.id", ">", "18", DashboardFilterScope.ROW, null);
+        DashboardFilter aggregate = scopedFilter(
+            mixedOr, "amende.montant", ">=", "9", DashboardFilterScope.AGGREGATE, "sumAmount");
+        aggregate.setRelationToPrevious(DashboardLogicalOperator.OR);
+        mixedOr.getQueryOptions().getFilters().addAll(List.of(row, aggregate));
+        assertThrows(IllegalArgumentException.class,
+            () -> DashboardQueryBuilder.build(mixedOr, amende, List.of(amende)));
+
+        DashboardVisualization directMixedOr = aggregateVisualization(
+            "amende", "montant", StatisticType.SUM, "sumAmount");
+        DashboardQueryPlan directPlan = DashboardQueryBuilder.build(directMixedOr, amende, List.of(amende));
+        DashboardFilter directRow = scopedFilter(
+            directMixedOr, "amende.id", ">", "18", DashboardFilterScope.ROW, null);
+        DashboardFilter directAggregate = scopedFilter(
+            directMixedOr, "amende.montant", ">=", "9", DashboardFilterScope.AGGREGATE, "sumAmount");
+        directAggregate.setRelationToPrevious(DashboardLogicalOperator.OR);
+        directPlan.getOptions().getFilters().addAll(List.of(directRow, directAggregate));
+        assertThrows(IllegalArgumentException.class, () -> renderedSql(engine, directPlan));
+
+        DashboardVisualization nestedMixedOr = aggregateVisualization(
+            "amende", "montant", StatisticType.SUM, "sumAmount");
+        DashboardFilterGroup inner = new DashboardFilterGroup();
+        inner.setOperator(DashboardLogicalOperator.AND);
+        inner.addChild(scopedFilter(nestedMixedOr, "amende.id", ">", "18", DashboardFilterScope.ROW, null));
+        inner.addChild(scopedFilter(nestedMixedOr, "amende.montant", ">=", "9", DashboardFilterScope.AGGREGATE, "sumAmount"));
+        DashboardFilterGroup outer = new DashboardFilterGroup();
+        outer.setOperator(DashboardLogicalOperator.OR);
+        outer.addChild(inner);
+        outer.addChild(new DashboardFilter("amende.id", "=", "1", DashboardLogicalOperator.AND));
+        nestedMixedOr.getQueryOptions().getFilters().add(outer);
+        assertThrows(IllegalArgumentException.class,
+            () -> DashboardQueryBuilder.build(nestedMixedOr, amende, List.of(amende)));
+        }
+
+        private DashboardVisualization aggregateVisualization(
+            String table,
+            String column,
+            StatisticType statistic,
+            String key
+        ) {
+        DashboardVisualization visualization = new DashboardVisualization();
+        visualization.setType(DashboardVisualizationType.KPI);
+        visualization.setDataSource(new DashboardDataSource(table, DashboardSourceType.TABLE));
+        visualization.getFields().add(aggregateField(key, table + "." + column, statistic));
+        return visualization;
+        }
+
+        private DashboardField aggregateField(String key, String column, StatisticType statistic) {
+        DashboardField field = new DashboardField(key, column, DashboardFieldRole.MEASURE);
+        field.setStatistic(statistic);
+        return field;
+        }
+
+        private DashboardFilter scopedFilter(
+            DashboardVisualization visualization,
+            String column,
+            String operator,
+            Object value,
+            DashboardFilterScope scope,
+            String selectionKey
+        ) {
+        DashboardFilter filter = new DashboardFilter(column, operator, value, DashboardLogicalOperator.AND);
+        filter.setScope(scope);
+        if (scope == DashboardFilterScope.AGGREGATE) {
+            DashboardQueryPlan selections = DashboardQueryBuilder.buildSelectionPlan(visualization);
+            DashboardQuerySelection selection = selections.getSelections().stream()
+                .filter(candidate -> selectionKey.equals(candidate.getKey()))
+                .findFirst().orElseThrow();
+            filter.setSelectionAlias(selection.getAlias());
+            filter.setSelectionSignature(org.labs.genesis.dashboard.query.DashboardSelectionResolver.signature(selection));
+        }
+        return filter;
+        }
+
+        private String renderedSql(String engine, DashboardQueryPlan plan) {
+        if ("spring".equals(engine)) {
+            return SpringMvcDashboardQueryRenderer.render(plan).getSql();
+        }
+        return new JooqDashboardQueryRenderer(connection, DSL.using(connection, SQLDialect.POSTGRES))
+            .render(plan).getSQL();
+        }
+
+        private void assertDecimalEquals(String expected, Object actual) {
+        assertNotNull(actual);
+        assertEquals(0, new BigDecimal(expected).compareTo(new BigDecimal(actual.toString())));
+        }
 
     @ParameterizedTest
     @ValueSource(strings = {"spring", "jooq"})

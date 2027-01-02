@@ -15,6 +15,7 @@ import org.labs.genesis.connexion.model.*;
 import org.labs.genesis.dashboard.model.*;
 import org.labs.genesis.dashboard.query.*;
 import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcDashboardQueryRenderer;
+import org.labs.genesis.dashboard.technology.springmvc.query.SpringMvcRenderedQuery;
 import org.labs.genesis.forms.renderer.provider.JooqDashboardQueryRenderer;
 import org.labs.utils.FileUtils;
 
@@ -215,6 +216,52 @@ class PostgreSqlCompositeJoinIntegrationTest {
         assertEquals("vente", joins.getFirst().getTable());
         assertEquals(DashboardJoinType.LEFT, joins.getFirst().getType());
         assertEquals(2, joins.getFirst().getConditions().size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"spring", "jooq"})
+    void rowFilterOnUnselectedJoinedTableUsesPhysicalWhereColumn(String engine) throws Exception {
+        TableMetadata sale = load("vente");
+        TableMetadata client = load("client");
+        DashboardVisualization visualization = new DashboardVisualization();
+        visualization.setType(DashboardVisualizationType.KPI);
+        visualization.setDataSource(new DashboardDataSource("vente", DashboardSourceType.TABLE));
+        DashboardField total = new DashboardField("total", "vente.montant", DashboardFieldRole.MEASURE);
+        total.setStatistic(StatisticType.SUM);
+        visualization.getFields().add(total);
+
+        DashboardFilter filter = new DashboardFilter("client.site", "=", "1", DashboardLogicalOperator.AND);
+        filter.setScope(DashboardFilterScope.ROW);
+        visualization.getQueryOptions().getFilters().add(filter);
+
+        DashboardQueryPlan plan = DashboardQueryBuilder.build(visualization, sale, List.of(sale, client));
+        DashboardFilter normalized = (DashboardFilter) plan.getOptions().getFilters().getFirst();
+        assertEquals("client.site", normalized.getColumnName());
+        assertNull(normalized.getSelectionAlias());
+        assertNull(normalized.getSelectionSignature());
+        assertEquals(List.of("client"), plan.getJoins().stream().map(DashboardJoin::getTable).toList());
+
+        if ("spring".equals(engine)) {
+            SpringMvcRenderedQuery query = SpringMvcDashboardQueryRenderer.render(plan);
+            assertTrue(query.getSql().toLowerCase(Locale.ROOT).contains(" where "), query.getSql());
+            assertFalse(query.getSql().toLowerCase(Locale.ROOT).contains(" having "), query.getSql());
+            try (PreparedStatement statement = connection.prepareStatement(query.getSql().replaceAll("\\?\\d+", "?"))) {
+                for (int i = 0; i < query.getParameters().size(); i++) {
+                    statement.setObject(i + 1, query.getParameters().get(i));
+                }
+                try (ResultSet rows = statement.executeQuery()) {
+                    assertTrue(rows.next());
+                    assertEquals(0, new BigDecimal("100").compareTo(rows.getBigDecimal(1)));
+                    assertFalse(rows.next());
+                }
+            }
+        } else {
+            var dsl = DSL.using(connection, SQLDialect.POSTGRES);
+            var query = new JooqDashboardQueryRenderer(connection, dsl).render(plan);
+            assertTrue(query.getSQL().toLowerCase(Locale.ROOT).contains(" where "), query.getSQL());
+            assertFalse(query.getSQL().toLowerCase(Locale.ROOT).contains(" having "), query.getSQL());
+            assertEquals(0, new BigDecimal("100").compareTo(dsl.fetch(query).getFirst().get(0, BigDecimal.class)));
+        }
     }
 
     @ParameterizedTest

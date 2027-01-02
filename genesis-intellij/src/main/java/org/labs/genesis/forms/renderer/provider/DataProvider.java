@@ -13,6 +13,7 @@ import org.labs.genesis.forms.ui.visualization.DashboardVisualizationMapper;
 import org.labs.genesis.forms.ui.visualization.model.VisualizationConfig;
 import org.labs.genesis.forms.ui.visualization.model.VisualizationItem;
 import org.labs.genesis.forms.ui.visualization.model.VisualizationParameter;
+import org.labs.genesis.forms.renderer.metric.KpiRenderer;
 
 import java.sql.Connection;
 import java.util.ArrayList;
@@ -840,14 +841,13 @@ public class DataProvider {
             }
 
             for (Record record : result) {
+                Object rawValue = record.get(measureField);
 
-                chartValues.add(
-                        toDouble(
-                                record.get(
-                                        measureField
-                                )
-                        )
-                );
+                if (item.rendererClass == KpiRenderer.class && rawValue == null) {
+                    continue;
+                }
+
+                chartValues.add(toDouble(rawValue));
             }
         }
 

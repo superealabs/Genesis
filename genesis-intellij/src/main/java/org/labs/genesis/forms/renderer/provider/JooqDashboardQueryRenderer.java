@@ -26,6 +26,9 @@ public final class JooqDashboardQueryRenderer implements DashboardQueryRenderer<
         if (plan == null || plan.getSource() == null || plan.getSource().getName() == null) {
             throw new IllegalArgumentException("Dashboard query source is required");
         }
+        if (plan.getOptions() != null) {
+            DashboardFilterResolver.validateLogicalScopes(plan.getOptions().getFilters(), plan);
+        }
         SelectQuery<Record> query = dsl.selectQuery();
         String sourceName = plan.getSource().getName();
         query.addFrom(physicalTable(plan, sourceName));
@@ -264,24 +267,16 @@ public final class JooqDashboardQueryRenderer implements DashboardQueryRenderer<
                 && (filter.getSelectionAlias() == null || filter.getSelectionAlias().isBlank())) {
             return null;
         }
-        DashboardQuerySelection selection = DashboardSelectionResolver.resolve(
-                plan,
-                filter.getColumnName(),
-                filter.getSelectionAlias(),
-                filter.getSelectionSignature()
-        );
-        String target = selection == null
-                ? filter.getColumnName()
-                : DashboardSelectionResolver.physicalColumn(selection);
-        FieldReference reference = FieldReference.parse(target, defaultTable);
+        DashboardFilterResolver.Resolution resolution = DashboardFilterResolver.resolve(plan, filter);
+        DashboardQuerySelection selection = resolution.selection();
+        FieldReference reference = FieldReference.parse(resolution.physicalColumn(), defaultTable);
         if (reference == null) {
-            throw new IllegalArgumentException("Invalid dashboard filter column: " + target);
+            throw new IllegalArgumentException("Invalid dashboard filter column: " + resolution.physicalColumn());
         }
-        Field<?> field = selection != null && selection.getStatisticExpression() != null
+        Field<?> field = resolution.aggregate()
                 ? renderStatistic(selection.getStatisticExpression(), defaultTable)
                 : qualified(reference);
-        return new ResolvedFilter(selection, reference, field,
-                selection != null && selection.isAggregated());
+        return new ResolvedFilter(selection, reference, field, resolution.aggregate());
     }
 
     private FilterSplit splitGroup(DashboardFilterGroup group, DashboardQueryPlan plan, String defaultTable) {

@@ -33,6 +33,9 @@ public final class SpringMvcDashboardQueryRenderer {
     private SpringMvcRenderedQuery renderPlan(
             DashboardQueryPlan plan
     ) {
+        if (plan.getOptions() != null) {
+            DashboardFilterResolver.validateLogicalScopes(plan.getOptions().getFilters(), plan);
+        }
         String defaultTable = plan.getSource().getName();
         List<Object> parameters = new ArrayList<>();
         List<String> aliases = new ArrayList<>();
@@ -286,29 +289,16 @@ public final class SpringMvcDashboardQueryRenderer {
             return FilterSql.empty();
         }
 
-        DashboardQuerySelection sel = findSelection(
-                plan,
-                f.getColumnName(),
-                f.getSelectionAlias(),
-                f.getSelectionSignature()
-        );
-        String field = sel != null && sel.getStatisticExpression() != null
-                ? renderStatistic(sel.getStatisticExpression(), table)
-                : qualify(sel != null ? sel.getColumnName() : f.getColumnName(), table);
+        DashboardFilterResolver.Resolution resolved = DashboardFilterResolver.resolve(plan, f);
+        DashboardQuerySelection selection = resolved.selection();
+        String field = resolved.aggregate()
+            ? renderStatistic(selection.getStatisticExpression(), table)
+            : qualify(resolved.physicalColumn(), table);
 
         String condition = renderCondition(field, f.getOperator(), f.getNormalizedType(), f.getValue(), params, postgreSql);
         if (condition == null || condition.isBlank()) return FilterSql.empty();
 
-        return sel != null && sel.isAggregated() ? new FilterSql("", condition) : new FilterSql(condition, "");
-    }
-
-    private static DashboardQuerySelection findSelection(
-            DashboardQueryPlan plan,
-            String target,
-            String selectionAlias,
-            String selectionSignature
-    ) {
-        return DashboardSelectionResolver.resolve(plan, target, selectionAlias, selectionSignature);
+        return resolved.aggregate() ? new FilterSql("", condition) : new FilterSql(condition, "");
     }
 
     private static String renderCondition(

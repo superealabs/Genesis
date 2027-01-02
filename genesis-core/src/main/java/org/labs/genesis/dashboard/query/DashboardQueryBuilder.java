@@ -95,6 +95,10 @@ public final class DashboardQueryBuilder {
         DashboardQueryPlan plan = createPlan(normalized);
         normalizeSelectionTargets(normalized, plan, sourceTable, availableTables);
 
+        if (normalized.getQueryOptions() != null) {
+            DashboardFilterResolver.validateLogicalScopes(normalized.getQueryOptions().getFilters(), plan);
+        }
+
         if (!DashboardMetadataValidator.isValid(normalized, sourceTable, availableTables, plan)) {
             throw new IllegalArgumentException("Invalid dashboard metadata");
         }
@@ -182,6 +186,20 @@ public final class DashboardQueryBuilder {
             List<TableMetadata> availableTables
     ) {
         if (node instanceof DashboardFilter filter) {
+            if (filter.getScope() == DashboardFilterScope.ROW) {
+                String physicalColumn = physicalColumn(filter.getColumnName(), sourceTable, availableTables);
+                filter.setColumnName(physicalColumn);
+                filter.setSelectionAlias(null);
+                filter.setSelectionSignature(null);
+                return;
+            }
+            if (filter.getScope() == DashboardFilterScope.AGGREGATE) {
+                DashboardFilterResolver.Resolution resolved = DashboardFilterResolver.resolve(plan, filter);
+                filter.setColumnName(resolved.physicalColumn());
+                filter.setSelectionAlias(resolved.selection().getAlias());
+                filter.setSelectionSignature(DashboardSelectionResolver.signature(resolved.selection()));
+                return;
+            }
             normalizeSelectionTarget(filter.getColumnName(), filter.getSelectionAlias(), plan, sourceTable, availableTables,
                     filter.getSelectionSignature(), (column, alias, signature) -> {
                         filter.setColumnName(column);
@@ -261,17 +279,10 @@ public final class DashboardQueryBuilder {
         if (filter == null) {
             return;
         }
-        DashboardQuerySelection selection = DashboardSelectionResolver.resolve(
-                plan,
-                filter.getColumnName(),
-                filter.getSelectionAlias(),
-                filter.getSelectionSignature()
-        );
-        String physicalColumn = selection == null
-                ? filter.getColumnName()
-                : DashboardSelectionResolver.physicalColumn(selection);
-        ColumnMetadata column = DashboardPhysicalNames.findColumn(physicalColumn, sourceTable, availableTables).column();
-        normalizeTypedFilter(filter, column, selection);
+        DashboardFilterResolver.Resolution resolved = DashboardFilterResolver.resolve(plan, filter);
+        ColumnMetadata column = DashboardPhysicalNames.findColumn(
+            resolved.physicalColumn(), sourceTable, availableTables).column();
+        normalizeTypedFilter(filter, column, resolved.selection());
     }
 
     private static void normalizeTypedFilter(
@@ -409,7 +420,8 @@ public final class DashboardQueryBuilder {
                     filter.getRelationToPrevious(),
                     filter.getSelectionAlias(),
                     filter.getSelectionSignature(),
-                    null
+                        null,
+                        filter.getScope()
             );
         }
 

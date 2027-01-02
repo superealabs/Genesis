@@ -2,6 +2,7 @@ package org.labs.genesis.forms.ui.visualization.model;
 
 import lombok.Getter;
 import lombok.Setter;
+import org.labs.genesis.dashboard.model.DashboardFilterScope;
 
 @Getter
 @Setter
@@ -10,6 +11,7 @@ public class VisualizationFilterCondition implements VisualizationFilterNode {
     private String column;
     private String selectionAlias;
     private String selectionSignature;
+    private DashboardFilterScope scope = DashboardFilterScope.LEGACY_AUTO;
     private String operator = "is";
     private String value;
     private FilterLogicalOperator relationToPrevious = FilterLogicalOperator.AND;

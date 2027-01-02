@@ -38,6 +38,9 @@ public final class DashboardMetadataValidator {
         }
 
         try {
+            if (visualization.getQueryOptions() != null) {
+                DashboardFilterResolver.validateLogicalScopes(visualization.getQueryOptions().getFilters(), selections);
+            }
             for (DashboardField field : visualization.getFields()) {
                 if (field == null) {
                     return false;
@@ -109,10 +112,14 @@ public final class DashboardMetadataValidator {
             List<TableMetadata> availableTables
     ) {
         if (node instanceof DashboardFilter filter) {
-            return findTargetColumn(
-                    filter.getColumnName(), filter.getSelectionAlias(), filter.getSelectionSignature(),
-                    selections, sourceTable, availableTables
-            ) == null;
+            if (filter.getScope() == null || filter.getScope() == DashboardFilterScope.LEGACY_AUTO) {
+                return findTargetColumn(
+                        filter.getColumnName(), filter.getSelectionAlias(), filter.getSelectionSignature(),
+                        selections, sourceTable, availableTables
+                ) == null;
+            }
+            DashboardFilterResolver.Resolution resolved = DashboardFilterResolver.resolve(selections, filter);
+            return findPhysicalColumn(resolved.physicalColumn(), sourceTable, availableTables) == null;
         }
         if (node instanceof DashboardFilterGroup group && group.getChildren() != null) {
             for (DashboardFilterNode child : group.getChildren()) {

@@ -171,13 +171,8 @@ public final class DashboardJoinResolver {
             Set<String> tables
     ) {
         if (node instanceof DashboardFilter filter) {
-            String reference = resolveTarget(
-                    selections,
-                    filter.getColumnName(),
-                    filter.getSelectionAlias(),
-                    filter.getSelectionSignature()
-            );
-            addPhysicalTable(reference, source, availableTables, tables);
+            DashboardFilterResolver.Resolution resolved = DashboardFilterResolver.resolve(selections, filter);
+            addPhysicalTable(resolved.physicalColumn(), source, availableTables, tables);
         } else if (node instanceof DashboardFilterGroup group) {
             for (DashboardFilterNode child : group.getChildren()) {
                 collectPhysicalFilterTables(

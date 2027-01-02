@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.labs.genesis.dashboard.model.DashboardFilter;
 import org.labs.genesis.dashboard.model.DashboardFilterGroup;
 import org.labs.genesis.dashboard.model.DashboardFilterNode;
+import org.labs.genesis.dashboard.model.DashboardFilterScope;
 import org.labs.genesis.dashboard.model.DashboardVisualization;
 import org.labs.genesis.dashboard.model.DashboardEnums.DashboardLogicalOperator;
 import org.labs.utils.FileUtils;
@@ -122,6 +123,23 @@ class DashboardFilterNodeDeserializerTest {
                   {"operator":"AND","relationToPrevious":"OR"}
                 ]}}
                 """, DashboardVisualization.class));
+    }
+
+    @Test
+    void missingScopeRemainsLegacyAndExplicitScopeRoundTrips() throws Exception {
+      ObjectMapper mapper = new ObjectMapper();
+      DashboardFilter legacy = mapper.readValue(
+          "{\"columnName\":\"vente.amount\",\"operator\":\">=\",\"value\":5}",
+          DashboardFilter.class);
+      assertEquals(DashboardFilterScope.LEGACY_AUTO, legacy.getScope());
+
+      legacy.setScope(DashboardFilterScope.AGGREGATE);
+      legacy.setSelectionAlias("sumAmount");
+      legacy.setSelectionSignature("amount|SUM|vente.amount");
+      DashboardFilter restored = mapper.readValue(mapper.writeValueAsString(legacy), DashboardFilter.class);
+      assertEquals(DashboardFilterScope.AGGREGATE, restored.getScope());
+      assertEquals("sumAmount", restored.getSelectionAlias());
+      assertEquals("amount|SUM|vente.amount", restored.getSelectionSignature());
     }
 
     private static void assertDashboardFilters(DashboardVisualization dashboard) {
